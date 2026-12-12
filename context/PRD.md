@@ -1,0 +1,29 @@
+# Product requirements
+
+## Experience
+
+Give Lincoln a familiar stretch of the Berkshires to explore at his own pace. He should recognize the approach to the water, read a drop-off, choose a lure, feel a strike and get a good look at the fish. The lake should also be a pleasant place to stand still. Prioritize water, light, believable movement and quiet surroundings.
+
+The first level is **Stockbridge Bowl in Stockbridge, Massachusetts**, near Lenox. The longer-term idea is a series of real Berkshire lakes. Validate this one before generalizing the engine.
+
+## What to preserve
+
+| Player goal | Observable behavior |
+| --- | --- |
+| Visit the Bowl | Open one local HTML file in a desktop browser. Walk from the ramp or Town Beach, or cast from the opening dock. The third-person camera can orbit, aim and zoom. |
+| Fish today's conditions | Eastern time and season drive the light. The sky and guide use available weather at the lake. Show cached or unavailable conditions clearly. A failed weather request leaves the lake playable. |
+| Learn the water | The optional survey view reveals contours on the submerged terrain. The cast profile shows the lure sinking, bottom clearance and estimated cover. Turning it off restores the ordinary water view. |
+| Try a technique | Change lure, retrieve and rod action. Depth, cover, weather, light and recent temperature trends affect encounter chances. The guide and simulation use the same species profiles. |
+| Land a fish | A strike moves the rod and angler and gives a visible cue. Set the hook, manage tension, risk a break and bring the fish to hand. Keep the lake in view. Show species, length and estimated girth until explicit release. Log the catch once. |
+| Explore the shoreline | Walk, jog, sprint, wade or swim. Wet clothing slows travel. Sprint exhaustion forces a short rest. Swim exhaustion ends the outing and preserves the log. |
+| Explore by boat | Board, row a skiff or paddle a canoe, stand to fish, jump out and climb back aboard. Keep swimmers and boats appropriate to the season and conditions. |
+
+## Fidelity and limits
+
+Use the survey for the lakebed and mapped sources for shoreline, roads, buildings and relief. Preserve recognizable views at the two access areas. Label approximations honestly. The five playable docks, individual trees, building details, fish behavior and visitor routes include artistic or gameplay choices.
+
+This is a practice simulation. It cannot establish safe navigation, ice conditions, legal access or where a fish will be today. There is no measured water temperature, live vegetation inventory or seasonal ice simulation. See [lake sources](../README.md#what-corresponds-to-the-lake) and [fishing assumptions](../README.md#fishing-assumptions).
+
+## Scope
+
+Keep play local and single-player. A server account, cloud save, public deployment, time selector and additional lakes are outside the current scope. See [decisions](DECISIONS.md) for the reasons behind these boundaries.

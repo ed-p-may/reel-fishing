@@ -1,0 +1,16 @@
+# Decisions and rationale
+
+These are the working decisions as of December 12, 2026. Update the relevant entry when a decision changes. Keep numerical tuning and control bindings in the [player guide](../README.md).
+
+| Decision | Reason and consequence |
+| --- | --- |
+| Keep Three.js for now and use Blender for detailed assets | Preserve the browser game, existing water rendering and movement. Improve geometry, textures, shading and rigging within that workflow. Lincoln is the first editable Blender asset. |
+| Deliver a self-contained HTML file | Lincoln can play locally without installing a game engine or running a service. Keep processed data and the exported model in version control. Rebuild the HTML when inputs change. |
+| Start with one real lake | The survey and familiar approaches matter more than the number of levels. Use the west ramp and east beach for visual comparisons. Distinguish measured features from illustrative details. |
+| Always follow the lake's current time and weather | Practicing today's conditions is central to the game. Use Eastern time regardless of the player's location. Label stale or missing weather. Keep lighting overrides confined to development studies. |
+| Make underwater guidance optional | A quiet surface and a technical training view serve different moments. Drape lines over the bed and use the same depth source for the lure, profile and fishing model. |
+| Keep the catch in the lake scene | Seeing the fish in Lincoln's hand is the reward. The camera follows pickup. Repeated reeling inputs cannot dismiss it. The log provides later inspection. |
+| Separate jogging, sprinting and swimming | A longer stride addresses the rapid short-step appearance. Jogging is sustainable. Sprint exhaustion triggers a brief rest. Swimming has its own reserve and failure state. |
+| Keep source photos private | Use references to inform original assets. Exclude originals, camera metadata and review material from the repository and playable file. The character likeness is part of this private game. |
+
+The [current handoff](README.md#current-handoff) identifies the next discussion. It leaves the boat modeling method open.

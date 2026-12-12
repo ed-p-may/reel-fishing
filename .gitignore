@@ -1,0 +1,39 @@
+# Dependencies and local build products
+node_modules/
+.pnpm-store/
+dist/
+coverage/
+/Stockbridge Bowl.html
+*.log
+
+# Private references, working files and camera originals
+_private/
+reference_images/
+*.[Jj][Pp][Gg]
+*.[Jj][Pp][Ee][Gg]
+*.[Hh][Ee][Ii][Cc]
+*.[Hh][Ee][Ii][Ff]
+
+# Blender autosaves and Python preprocessing
+*.blend[0-9]*
+*.blend@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS and editor files
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~

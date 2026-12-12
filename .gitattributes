@@ -1,0 +1,4 @@
+# Preserve raw grid bytes and model files across platforms.
+*.bin binary
+*.blend binary
+*.glb binary

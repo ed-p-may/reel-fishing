@@ -1,0 +1,973 @@
+import * as T from 'three'
+import { height, offset, random } from './lake.js'
+import { ramp, leftEdge, rightEdge, east, west as westBounds } from './access.js'
+import { shrubs } from './woodland.js'
+
+const west = (u, r) => offset(ramp, -u, r)
+const V = (...args) => new T.Vector3(...args)
+const oak = 0x907453,
+  pine = 0xb5a17c,
+  silver = 0xc0b9a6,
+  dark = 0x514e47,
+  white = 0xe3e1d5
+
+// Same instancing and seasonal foliage as the rest of the woods.
+export function landmarkTrees(sets) {
+  const rng = random(204)
+  function add({ x, z }, h, id = 0) {
+    sets[id].push([x, height(x, z) - 0.4, z, h, rng() * 3])
+  }
+  for (const u of [17, 24, 38, 56, 62, 85, 90, 106, 122, 141])
+    add(west(u, 17 + rng() * 3), 15 + 8 * rng(), Math.floor(rng() * 3))
+  for (const u of [9, 13, 19, 23, 26, 29, 39]) add(west(u, -28 - rng() * 4), 17 + 6 * rng(), 1)
+  for (const [x, z, h, id] of [
+    [105, 979, 17, 1],
+    [66, 975, 17, 4],
+    [59, 972, 17, 4],
+    [62, 974, 17, 5],
+    [73, 978, 19, 1],
+    [52, 963, 14, 1],
+    [49, 967, 17, 1],
+    [114, 919, 20, 3],
+    [87, 925, 19, 4],
+    [102, 936, 19, 3],
+    [136, 953, 18, 4],
+    [143, 962, 17, 5],
+    [154, 961, 14, 4],
+    [151, 951, 20, 5],
+    [119, 919, 16, 1],
+  ])
+    add({ x, z }, h, id)
+}
+
+const limits = []
+export function obstructed(x, z) {
+  if (!east(x, z) && !westBounds(x, z)) return false
+  return limits.some(
+    ([a, b, c, s, w, d]) =>
+      Math.abs((x - a) * c - (z - b) * s) < w && Math.abs((x - a) * s + (z - b) * c) < d,
+  )
+}
+
+// A small twig atlas keeps the outer crown translucent without thousands
+// of cylinders. Each spray follows the last segment of a real 3D branch.
+function sprayMaterial(month) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 512
+  const ctx = canvas.getContext('2d'),
+    r = random(306)
+  const bare = month < 4 || month >= 11
+  ctx.lineCap = 'round'
+  function branch(x, y, a, len, level) {
+    const endX = x + len * Math.sin(a),
+      endY = y - len * Math.cos(a)
+    const midX = (x + endX) * 0.5 + r() * len * 0.14,
+      midY = (y + endY) * 0.5
+    ctx.strokeStyle = '#514337'
+    ctx.lineWidth = 0.54 + level ** 2 * 0.122
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(midX, midY)
+    ctx.lineTo(endX, endY)
+    ctx.stroke()
+    if (level) {
+      branch(endX, endY, a * 0.82 + r() * 0.76 - 0.38, len * 0.663, level - 1)
+      const side = r() > 0.5 ? 1 : -1
+      branch(endX, endY, a + side * (0.48 + r() * 0.73), len * 0.61, level - 1)
+      if (r() < 0.87) branch(midX, midY, a - side * (0.41 + r() * 0.84), len * 0.74, level - 1)
+    } else if (!bare || r() < 0.017) {
+      const hue = bare ? 29 : month === 10 ? 9 + r() * 38 : 69 + r() * 36
+      for (let i = 0; i < (bare ? 2 : 19); i++) {
+        ctx.fillStyle = 'hsl(' + hue + ',44%,' + (20 + r() * 23 + 0.028 * (512 - y)) + '%)'
+        ctx.beginPath()
+        ctx.ellipse(
+          endX + 47 * (r() - 0.5),
+          endY + 45 * (r() - 0.5),
+          bare ? 4 : 11,
+          bare ? 2 : 6,
+          r() * 3.14,
+          0,
+          6.29,
+        )
+        ctx.fill()
+      }
+    }
+  }
+  for (let i = -1; i <= 1; i++) branch(256, 511, i * 0.61, bare ? 136 : 115, 5)
+  const tex = new T.CanvasTexture(canvas)
+  tex.colorSpace = T.SRGBColorSpace
+  return new T.MeshLambertMaterial({ map: tex, alphaTest: bare ? 0.395 : 0.33, side: T.DoubleSide })
+}
+
+// Parked vehicles are generic silhouettes with no identifying markings.
+function wagon(k, p, a, body, pickup = false) {
+  const { at, box, solid, face, point } = k
+  at(p, a, 0, 1.89, 4.62)
+  const glass = 0x495d63,
+    tire = 0x242326
+  box(tire, 0, 0.4, 0, 1.78, 0.25, 4.25)
+  box(body, 0, 0.733, 0, 1.87, 0.54, 4.55)
+  box(body, 0, 1.026, 1.61, 1.82, 0.09, 1.26)
+  const rear = pickup ? -0.42 : -1.93
+  for (const s of [-1, 1]) {
+    face(
+      glass,
+      point(0.93 * s, 0.98, rear - 0.28),
+      point(0.93 * s, 0.98, 1.16),
+      point(0.79 * s, 1.64, 0.52),
+      point(0.79 * s, 1.64, rear),
+    )
+    box(body, 0, 0.49, 2.28 * s, 1.86, 0.16, 0.085)
+    box(white, s * 0.68, 0.87, 2.28, 0.44, 0.18, 0.038)
+    box(0xa53724, s * 0.72, 0.8, -2.285, 0.33, 0.31, 0.042)
+    box(body, 0.86 * s, 1.31, 0.04, 0.098, 0.71, 0.095, 0, 0, s * 0.203)
+    box(body, s * 0.99, 1.18, 0.87, 0.21, 0.127, 0.115)
+    for (const z of [-1.46, 1.46]) {
+      for (const [r, c, t] of [
+        [0.371, tire, 0.84],
+        [0.21, 0x9f9fa0, 0.93],
+        [0.104, 0x474847, 0.944],
+      ]) {
+        solid(
+          new T.CylinderGeometry(r, r, 0.272, 18),
+          c,
+          V(1, 1, 1),
+          V(t * s, 0.33, z),
+          new T.Quaternion().setFromAxisAngle(V(0, 0, 1), 1.57),
+        )
+      }
+    }
+  }
+  for (const [bottom, top] of [
+    [1.16, 0.52],
+    [rear - 0.28, rear],
+  ])
+    face(
+      glass,
+      point(-0.93, 0.98, bottom),
+      point(0.93, 0.98, bottom),
+      point(0.79, 1.64, top),
+      point(-0.79, 1.64, top),
+    )
+  box(body, 0, 1.661, (rear + 0.52) / 2, 1.64, 0.08, 0.64 - rear)
+  for (const s of [-1, 1]) {
+    box(silver, s * 0.91, 1, 0, 0.034, 0.026, 2.3)
+    box(silver, s * 0.938, 0.86, -0.24, 0.024, 0.035, 0.21)
+    box(tire, s * 0.63, 1.74, 0.5 * (rear + 0.52), 0.049, 0.084, 0.37 - rear)
+    for (const [z, d] of [
+      [rear - 0.13, 0.38],
+      [0.84, -0.76],
+    ])
+      box(body, s * 0.86, 1.3, z, 0.085, 0.85, 0.085, d, 0, 0.2 * s)
+  }
+  box(tire, 0, 0.793, 2.29, 0.82, 0.25, 0.061)
+  if (pickup) box(tire, 0, 1.01, -1.45, 1.65, 0.033, 1.46)
+}
+
+// Last year's dry stems north of the bathing strip, and a loose wash
+// of leaves, bark and pebbles where the waves reach the sand.
+function waterEdge(k, month) {
+  const { face, rand } = k
+  const dormant = month < 5 || month > 9
+  for (let i = 0; i < 1450; i++) {
+    const z = 914 + 22 * rand(),
+      x = 79 - (z > 926 ? (z - 926) * 0.97 : 0) + (rand() - 0.5) * 5
+    const y = height(x, z)
+    if (y < -0.26 || y > 0.26) continue
+    const h = 0.49 + rand() * 0.88
+    for (let j = 0; j < 4; j++) {
+      const dx = rand() * 0.31,
+        dz = rand() * 0.32
+      face(
+        dormant ? (rand() < 0.4 ? 0xd2b377 : 0xb69968) : 0x777e36,
+        V(x + dx - 0.018, y - 0.12, z + dz),
+        V(x + dx + 0.018, y - 0.12, z + dz + 0.026),
+        V(x + 0.36 * rand(), y + h * rand(), z + 0.53 * rand()),
+      )
+    }
+  }
+  for (let j = 0; j < 4500; j++) {
+    const x = 47 + rand() * 25,
+      z = 942 - (x - 60) * 0.616 + rand() * 2.1 - 1.2
+    const y = height(x, z)
+    if (y < 0.012 || y > 0.119 + rand() * 0.044) continue
+    const r = 0.016 + rand() ** 2 * 0.103
+    face(
+      rand() < 0.55 ? 0x6e573a : 0x4f4131,
+      V(x - r, y + 0.037, z),
+      V(x, y + 0.031, z + r),
+      V(x + r, y + 0.039, z),
+      V(x + 0.04, y + 0.048, z - r * 0.2),
+    )
+  }
+}
+
+// Batch static timber, siding and hardware per site. +Z is the front
+// of a prop. All model dimensions, including the sawn sections, are metres.
+function kit(scene, material) {
+  const sprays = []
+  function spray(a, b) {
+    const v = b.clone().sub(a).normalize()
+    const scale = 2.07 + rand() * 2.84
+    const rot = new T.Quaternion()
+      .setFromUnitVectors(unit, v)
+      .multiply(new T.Quaternion().setFromAxisAngle(unit, rand() * 6.28))
+    sprays.push(new T.Matrix4().compose(point(...a), rot, V(scale, scale, scale)))
+  }
+  const pts = [],
+    colors = [],
+    indices = [],
+    rand = random(703)
+  let origin, angle
+  function at(p, yaw = 0, lift = 0, w = 0, d = 0) {
+    origin = V(p.x, height(p.x, p.z) + lift, p.z)
+    angle = yaw
+    if (w) limits.push([p.x, p.z, Math.cos(yaw), Math.sin(yaw), w / 2 + 0.18, d / 2 + 0.18])
+  }
+  const up = V(0, 1, 0)
+  const point = (x, y, z) => V(x, y, z).applyAxisAngle(up, angle).add(origin)
+  function face(col, ...points) {
+    const i = pts.length / 3,
+      c = new T.Color(col)
+    for (const p of points) {
+      pts.push(...p)
+      colors.push(...c)
+    }
+    indices.push(i, i + 1, i + 2)
+    if (points.length === 4) indices.push(i, i + 2, i + 3)
+  }
+  const cube = new T.BoxGeometry(),
+    unit = V(0, 1, 0)
+  function solid(geo, col, scale, center, q) {
+    const i = pts.length / 3,
+      c = new T.Color(col).multiplyScalar(0.91 + 0.14 * rand())
+    const attr = geo.attributes.position
+    for (let j = 0; j < attr.count; j++) {
+      const v = V().fromBufferAttribute(attr, j).multiply(scale).applyQuaternion(q).add(center)
+      pts.push(...point(...v))
+      colors.push(...c)
+    }
+    if (geo.index) for (const k of geo.index.array) indices.push(i + k)
+    else for (let k = 0; k < attr.count; k++) indices.push(i + k)
+  }
+  function box(col, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0) {
+    solid(
+      cube,
+      col,
+      V(w, h, d),
+      V(x, y, z),
+      new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)),
+    )
+  }
+  function beam(col, a, b, w, d = w, geo = cube) {
+    const v = V(...b).sub(V(...a))
+    solid(
+      geo,
+      col,
+      V(w, v.length(), d),
+      V(...a).lerp(V(...b), 0.5),
+      new T.Quaternion().setFromUnitVectors(unit, v.normalize()),
+    )
+  }
+  function finish() {
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(pts, 3))
+    g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    g.setIndex(indices)
+    g.computeVertexNormals()
+    const mesh = new T.Mesh(
+      g,
+      new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+    )
+    mesh.castShadow = mesh.receiveShadow = true
+    mesh.material.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'varying vec3 pSite;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\npSite=position;',
+        )
+      shader.fragmentShader =
+        'varying vec3 pSite;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `
+ #include <color_fragment>
+ vec3 p = pSite*vec3(83.,11.,87.);
+ p.xz += sin(p.y*.35+p.zx*.18)*.72;
+ vec3 n = fract(floor(p)*.1031);
+ n += dot(n,n.yzx+33.33);
+ float grain=fract((n.x+n.y)*n.z);
+ diffuseColor.rgb*=1.+(grain-.5)*.25*(1.-smoothstep(4.,23.,length(vViewPosition)));
+ `,
+        )
+    }
+    scene.add(mesh)
+    if (sprays.length) {
+      const cards = new T.InstancedMesh(
+        new T.PlaneGeometry().translate(0, 0.5, 0),
+        material,
+        sprays.length,
+      )
+      sprays.forEach((m, i) => cards.setMatrixAt(i, m))
+      cards.castShadow = true
+      cards.receiveShadow = true
+      scene.add(cards)
+    }
+  }
+  function path(p, q, w, color, top = 0.022) {
+    const n = Math.ceil(Math.hypot(p.x - q.x, p.z - q.z) * 3),
+      count = Math.ceil(w / 0.26)
+    const dir = Math.atan2(q.x - p.x, p.z - q.z)
+    let last
+    for (let i = 0; i <= n; i++) {
+      const row = Array.from({ length: count + 1 }, (_, j) => {
+        const s = w * (j / count - 0.5)
+        const x = p.x + ((q.x - p.x) * i) / n + s * Math.cos(dir),
+          z = p.z + ((q.z - p.z) * i) / n - s * Math.sin(dir)
+        return V(x, height(x, z) + top, z)
+      })
+      if (i) for (let j = 1; j <= count; j++) face(color, last[j - 1], row[j - 1], row[j], last[j])
+      last = row
+    }
+  }
+  function rail(p, q) {
+    const n = Math.ceil(Math.hypot(p.x - q.x, p.z - q.z) / 2.65)
+    const a = Math.atan2(p.z - q.z, q.x - p.x)
+    let last
+    for (let i = 0; i <= n; i++) {
+      const x = p.x + ((q.x - p.x) * i) / n,
+        z = p.z + ((q.z - p.z) * i) / n
+      at({ x, z }, a, 0, 0.17, 0.17)
+      box(pine, 0, 0.29, 0, 0.18, 0.84, 0.18)
+      box(dark, 0, 0.54, 0.165, 0.046, 0.046, 0.02)
+      if (last) {
+        const dx = Math.hypot(x - last.x, z - last.z),
+          dy = height(x, z) - height(last.x, last.z)
+        box(
+          pine,
+          -dx / 2,
+          0.56 - dy / 2,
+          0.12,
+          Math.hypot(dx, dy) + 0.025,
+          0.19,
+          0.074,
+          0,
+          0,
+          Math.atan2(dy, dx),
+        )
+        limits.push([(last.x + x) / 2, (last.z + z) / 2, Math.cos(a), Math.sin(a), dx / 2, 0.3])
+      }
+      last = { x, z }
+    }
+  }
+  function sign(p, a, width, h, rows, base = 0.85, wood = pine) {
+    at(p, a, 0, width, 0.13)
+    for (const s of [-1, 1])
+      box(wood, s * width * 0.43, (base + h) / 2 - 0.09, 0, 0.098, base + h + 0.21, 0.103)
+    box(wood, 0, base + h / 2, 0.07, width + 0.04, h + 0.04, 0.042)
+    const canvas = document.createElement('canvas')
+    canvas.width = 768
+    canvas.height = Math.round((768 * h) / width)
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#c1b8a0'
+    ctx.fillRect(0, 0, 768, canvas.height)
+    const dy = canvas.height / rows.length
+    rows.forEach((items, j) =>
+      items.forEach(([bg, ...lines], k) => {
+        const w = 768 / items.length,
+          x = w * k,
+          y = j * dy
+        ctx.fillStyle = bg
+        ctx.fillRect(x + 4, y + 4, w - 8, dy - 8)
+        ctx.fillStyle = bg[1] == 'e' || bg[1] == 'f' ? '#243634' : '#fff5df'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        const step = (dy - 20) / lines.length
+        lines.forEach((line, i) => {
+          ctx.font = 'bold ' + Math.min(step * (i ? 0.52 : 0.66), w * 0.135) + 'px Arial'
+          ctx.fillText(line, x + w / 2, y + 10 + step * (i + 0.5), w * 0.91)
+        })
+      }),
+    )
+    const tex = new T.CanvasTexture(canvas)
+    tex.colorSpace = T.SRGBColorSpace
+    tex.anisotropy = 4
+    const panel = new T.Mesh(new T.PlaneGeometry(width, h), new T.MeshLambertMaterial({ map: tex }))
+    panel.position.copy(point(0, base + h / 2, 0.095))
+    panel.rotation.y = a
+    panel.receiveShadow = true
+    scene.add(panel)
+  }
+  return { spray, at, point, box, beam, solid, face, finish, rail, path, sign, rand }
+}
+
+// A forked trunk, irregular secondary limbs and a root flare at the water.
+// The fine branch silhouette is particularly important in leaf-off months.
+function hardwood(k, p, size, fork = false) {
+  const { at, beam, rand } = k
+  at(p, 0, 0, size * 0.045, size * 0.045)
+  const taper = new T.CylinderGeometry(0.59, 1, 1, 11, 1, true)
+  // Shallow flutes and an uneven silhouette on the trunk and primary limbs.
+  const trunk = new T.CylinderGeometry(0.73, 1, 1, 28, 7, true)
+  const vertices = trunk.attributes.position
+  for (let i = 0; i < vertices.count; i++) {
+    const t = vertices.getY(i) + 0.5
+    const a = ((i % 29) * Math.PI) / 14
+    const flare = 1 + 0.055 * Math.sin(a * 9 + 0.7 * t) + 0.036 * Math.cos(a * 13 - t)
+    vertices.setX(i, vertices.getX(i) * flare + 0.12 * Math.sin(t * Math.PI))
+    vertices.setZ(i, vertices.getZ(i) * flare + 0.08 * Math.sin(t * Math.PI * 2))
+  }
+  const bark = 0x695f56
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4
+    beam(bark, [0, 0.55, 0], [Math.cos(a) * 1.26, -0.13, Math.sin(a) * 1.26], 0.24, 0.22, taper)
+  }
+  function limb(start, dir, length, r, n) {
+    const end = start.clone().addScaledVector(dir, length)
+    const middle = start
+      .clone()
+      .lerp(end, 0.46)
+      .add(V(rand() - 0.5, 0, rand() - 0.5).multiplyScalar(length * 0.135))
+    const segment = n >= 4 ? trunk : taper
+    beam(bark, start, middle.clone().addScaledVector(dir, r * 0.19), r, r, segment)
+    beam(bark, middle.clone().addScaledVector(dir, -r * 0.19), end, r * 0.72, r * 0.72, segment)
+    if (n === 2) k.spray(middle, end)
+    if (n === 0) {
+      k.spray(start, end)
+      return
+    }
+    for (let j = 0; j < (n === 5 ? 4 : 2); j++) {
+      const a = rand() * 2.2 + j * 2.6,
+        t = n === 5 ? 0.38 + rand() * 0.94 : 0.15 + rand() * 1.28
+      const v = dir
+        .clone()
+        .add(V(t * Math.cos(a), 0.08 + rand() * 0.16, t * Math.sin(a)))
+        .normalize()
+      limb(
+        end,
+        v,
+        length * (n === 5 ? 1.29 : 0.68 + rand() * 0.2),
+        r * (0.45 + rand() * 0.245),
+        n - 1,
+      )
+    }
+  }
+  if (fork) {
+    // The north tree divides very close to grade. The smaller leader
+    // leans over the concrete walkway, clear of the launch.
+    limb(V(0, -0.22, 0), V(0.04, 1, 0.043), 4.45, 0.43, 5)
+    limb(V(0, 0.16, -0.14), V(-0.07, 0.96, -0.32), 3.89, 0.305, 5)
+  } else {
+    limb(V(0, -0.2, 0), V(0.035, 1, 0.018), size * (0.147 + 0.091 * rand()), size * 0.024, 5)
+  }
+}
+
+function shed(k, p, a, gambrel) {
+  const { at, box, beam, face, point } = k
+  at(p, a, 0.02, 2.85, 2.55)
+  box(0x8d897f, 0, 1, 0, 2.8, 2.2, 2.5)
+  for (let j = -9; j <= 9; j++) box(0xaba79b, j * 0.145, 1, 1.253, 0.139, 2.04, 0.019)
+  for (const s of [-1, 1]) {
+    for (const t of [-1, 1]) box(white, 1.37 * s, 1, 1.23 * t, 0.105, 2.14, 0.1)
+    const dx = gambrel ? 0.49 : 0,
+      peak = gambrel ? 2.99 : 2.66
+    for (const t of [-1, 1]) {
+      const z = t * 1.26
+      face(
+        0x969184,
+        point(0, 2, z),
+        point(s * 1.4, 2, z),
+        point(s * (1.4 - dx), peak - 0.24, z),
+        point(0, peak, z),
+      )
+    }
+    for (const [x, y, u, v] of [
+      [1.54, 2, 1.4 - dx, peak - 0.24],
+      [1.4 - dx, peak - 0.24, 0, peak],
+    ]) {
+      const angle = -s * Math.atan2(v - y, x - u),
+        w = Math.hypot(v - y, x - u)
+      box(0x434847, (s * (x + u)) / 2, (y + v) / 2, 0, w + 0.045, 0.089, 2.84, 0, 0, angle)
+      box(white, (s * (x + u)) / 2, (y + v) / 2, 1.43, w + 0.045, 0.103, 0.062, 0, 0, angle)
+    }
+    box(white, s * 0.78, 1, 1.29, 0.085, 2, 0.055)
+    for (const d of [-1, 1])
+      beam(white, [s * 0.39 - d * 0.34, 0.12, 1.3], [s * 0.39 + d * 0.34, 0.9, 1.3], 0.065)
+    box(dark, s * 0.1, 1.07, 1.33, 0.07, 0.14, 0.055)
+  }
+  for (const y of [0.08, 0.99, 1.95]) box(white, 0, y, 1.3, 1.6, 0.078, 0.053)
+  box(white, 0, 1, 1.31, 0.06, 1.92, 0.055)
+}
+
+function bench(k, p, a) {
+  k.at(p, a, 0, 1.85, 0.56)
+  for (let j = -2; j <= 2; j++) k.box(0x776854, 0, 0.48, j * 0.108, 1.83, 0.055, 0.1)
+  for (let j = 0; j < 3; j++)
+    k.box(0x786b56, 0, 0.69 + j * 0.105, -0.29 - 0.018 * j, 1.83, 0.1, 0.046, -0.18)
+  for (const s of [-0.69, 0.69]) {
+    k.box(0x35413f, s, 0.37, 0, 0.056, 0.068, 0.61)
+    k.box(0x35413f, s, 0.32, 0, 0.07, 0.75, 0.07)
+    k.box(0x35413f, s, 0.67, -0.29, 0.05, 0.64, 0.05, -0.18)
+    k.box(0x35413f, s, 0.69, 0, 0.047, 0.05, 0.55)
+  }
+}
+
+function launch(k, month) {
+  const { at, box, beam, sign, path, rail, rand } = k
+  // Paving joints and pale edge bands lead into the submerged apron.
+  path(west(-1, 0), west(22, 0), 0.116, 0xd2cec0, 0.027)
+  for (const edge of [leftEdge, rightEdge]) {
+    for (let u = -1; u < 166; u++) {
+      if (edge === leftEdge && u >= 117 && u < 137) continue
+      path(west(u, edge(u)), west(u + 1, edge(u + 1)), u < 16 ? 0.28 : 0.173, 0xbdbab1, 0.031)
+    }
+  }
+  wagon(k, west(22, -14), Math.PI * 0.5 - ramp.yaw, 0x26323a, true)
+  wagon(k, west(25, -14), Math.PI * 0.5 - ramp.yaw, 0x283846)
+  wagon(k, west(66, 8.4), -ramp.yaw, 0x3e4d54)
+  for (let u = 0; u < 5; u += 0.28) path(west(u, -5.46), west(u, 5.46), 0.025, 0x67665e)
+  for (const [u, r, v, s] of [
+    [10, -5.63, 10, -18.8],
+    [10, -18.8, -1.93, -18.8],
+    [10, -16, 19, -16],
+  ])
+    path(west(u, r), west(v, s), 1.54, 0xdad7c9, 0.041)
+  for (let j = 0; j < 10; j++)
+    path(west(9.3, -6 - j * 1.4), west(10.7, -6 - j * 1.4), 0.028, 0x827c70, 0.054)
+  rail(west(16, -6.2), west(16, -14.8))
+  rail(west(16, -17.3), west(16, -21))
+  rail(west(106, 2), west(132, 2))
+  // Weathered vertical-board fence along the south property line.
+  for (let u = 4; u < 148; u += 1.8) {
+    const r = 14.75
+    at(west(u, r), -ramp.yaw)
+    box(0x817469, 0, 0.84, 0.91, 0.095, 2, 1.84)
+    for (let j = 0; j < 9; j++)
+      box(0xb2a59a, -0.055, 0.88, 0.1 + j * 0.2, 0.049, 2 + rand() * 0.026, 0.193)
+    box(0x978c80, -0.05, 0.89, 0, 0.165, 2.15, 0.14)
+    box(0x9f9384, -0.018, 1.91, 0.9, 0.16, 0.065, 1.82)
+    limits.push([
+      west(u + 0.9, r).x,
+      west(u + 0.9, r).z,
+      Math.cos(ramp.yaw),
+      -Math.sin(ramp.yaw),
+      0.26,
+      1.13,
+    ])
+  }
+  shed(k, west(23, 12.44), -ramp.yaw, true)
+  shed(k, west(127, -13.2), Math.PI / 2 - ramp.yaw, false)
+  at(west(129.7, -13.3), 0, 0, 1.82, 1.82)
+  beam(white, [0, -0.12, 0], [0, 1.18, 0], 0.91, 0.91, new T.CylinderGeometry(1, 1, 1, 22))
+  sign(west(132, 5), -ramp.yaw - 0.53, 2.5, 1.2, [
+    [
+      [
+        '#eef0df',
+        'PUBLIC ACCESS FACILITY',
+        'STOCKBRIDGE BOWL  •  STOCKBRIDGE, MA',
+        'DEPARTMENT OF FISH AND GAME',
+        'OFFICE OF FISHING AND BOATING ACCESS',
+      ],
+    ],
+  ])
+  sign(west(18, 9.8), -ramp.yaw - 1.45, 2.35, 1.32, [
+    [
+      ['#743d2d', 'STOCKBRIDGE', 'BOWL'],
+      ['#753629', 'PUBLIC', 'ACCESS'],
+      ['#e4ba18', 'CLEAN', 'DRAIN', 'DRY'],
+      ['#e7b616', 'STOP', 'INVASIVES'],
+      ['#8b4435', 'LAKE', 'RULES'],
+    ],
+    [
+      ['#803c2a', 'BOATING', 'ACCESS'],
+      ['#823f2b', 'FISHING', 'ACCESS'],
+      ['#ede5d2', 'MassWildlife'],
+      ['#e7e2d9', 'NO SWIMMING'],
+    ],
+  ])
+  sign(
+    west(9, 7.55),
+    -ramp.yaw - 0.41,
+    1.38,
+    1.39,
+    [
+      [['#72473a', 'REGULATIONS FOR STOCKBRIDGE BOWL', 'BOATING   •   PUBLIC ACCESS', 'WINTER']],
+      [
+        ['#eeeae1', 'NO SWIMMING', 'STOCKBRIDGE BOWL'],
+        ['#30594a', 'CLEAN', 'DRAIN', 'DRY'],
+      ],
+    ],
+    0.42,
+    dark,
+  )
+  for (const u of [35, 74, 117])
+    sign(
+      west(u, u > 100 ? 1.4 : 13),
+      -ramp.yaw - Math.PI / 2,
+      0.36,
+      0.51,
+      [[['#eee8de', 'NO', 'PARKING']]],
+      1.6,
+      dark,
+    )
+  bench(k, west(10, 12.6), -ramp.yaw + Math.PI)
+  bench(k, west(6, -11), Math.PI - ramp.yaw)
+  bench(k, west(11, -24), Math.PI - ramp.yaw)
+  for (const [u, r, h, fork] of [
+    [2, -7.6, 20, true],
+    [4, 7, 22],
+    [7, 12, 17],
+    [1, -16, 17],
+    [2, -24, 16],
+    [38, 13.3, 24],
+    [94, 11, 19],
+  ])
+    hardwood(k, west(u, r), h, fork)
+  // Winter storage beside the fence. The playable float remains at the fishing walk.
+  if (month >= 11 || month < 4) {
+    at(west(87, 11.9), -ramp.yaw, 0, 1.8, 12)
+    box(0xb0afa3, 0, 0.28, 0, 1.72, 0.22, 12)
+    for (const s of [-0.83, 0.83]) {
+      for (let j = -6; j <= 6; j++) {
+        box(0xdadcd8, s, 0.78, j, 0.065, 1.02, 0.07)
+        if (j < 6) beam(white, [s, 0.36, j], [s, 1.24, j + 1], 0.049)
+      }
+      box(white, s, 1.27, 0, 0.072, 0.075, 12)
+    }
+  }
+}
+
+function picnic(k, x, z, a) {
+  const { at, box, beam } = k
+  at({ x, z }, a, 0, 2.2, 1.59)
+  for (let j = -2; j <= 2; j++) box(silver, 0, 0.76, j * 0.152, 2.25, 0.055, 0.143)
+  for (const s of [-1, 1]) {
+    for (const d of [-1, 1]) {
+      box(pine, 0, 0.445, s * 0.677 + d * 0.078, 2.25, 0.049, 0.15)
+      beam(0x817868, [s * 0.73, -0.13, d * 0.71], [s * 0.73, 0.74, d * 0.19], 0.081, 0.13)
+      beam(0x80755f, [s * 0.73, 0.39, 0], [0, 0.72, 0], 0.061, 0.075)
+    }
+    box(0x827969, 0.73 * s, 0.38, 0, 0.077, 0.087, 1.57)
+  }
+}
+function chair(k, x, z, a) {
+  const { at, box } = k
+  at({ x, z }, a, 0, 0.8, 0.85)
+  for (let j = -3; j <= 3; j++) {
+    box(
+      silver,
+      j * 0.086,
+      0.71 - 0.014 * j * j,
+      -0.302,
+      0.08,
+      0.92 - 0.027 * j * j,
+      0.036,
+      -0.27,
+      0,
+      -j * 0.026,
+    )
+    box(pine, 0, 0.34 + j * 0.018, j * 0.08, 0.63, 0.036, 0.074, -0.22)
+  }
+  for (const s of [-0.342, 0.342]) {
+    box(silver, s, 0.26, 0.2, 0.072, 0.71, 0.09)
+    box(silver, s, 0.62, 0, 0.134, 0.038, 0.73)
+    box(0x8d7a60, s, 0.17, -0.14, 0.057, 0.132, 0.98, -0.54)
+  }
+  for (const y of [0.51, 0.89]) box(0x84705a, 0, y, -0.36 - (y - 0.5) * 0.275, 0.66, 0.057, 0.042)
+}
+function lifeguard(k) {
+  const { at, box, beam } = k
+  at({ x: 65.9, z: 950.6 }, -2.12, 0, 1.65, 2.07)
+  for (const s of [-1, 1]) {
+    for (const d of [-1, 1]) box(silver, s * 0.74, 1.09, d * 0.65, 0.098, 2.64, 0.098)
+    for (let j = 0; j < 3; j++) {
+      box(silver, 0, 1.74 + j * 0.27, -0.682, 1.57, 0.159, 0.045)
+      box(silver, s * 0.762, 1.74 + j * 0.27, 0, 0.046, 0.16, 1.39)
+    }
+    beam(0x988e7b, [s * 0.74, 0.29, -0.66], [s * 0.74, 1.38, 0.65], 0.076, 0.09)
+    beam(silver, [s * 0.43, -0.12, 1.48], [s * 0.43, 1.53, 0.66], 0.074, 0.115)
+    beam(0x968974, [s * 0.71, 0.15, -0.65], [-s * 0.71, 1.42, -0.65], 0.065, 0.098)
+    box(pine, 0, 0.43, s * 0.65, 1.5, 0.095, 0.074)
+  }
+  for (let j = 0; j < 5; j++) box(silver, 0, 0.24 + j * 0.27, 1.3 - j * 0.134, 0.94, 0.046, 0.194)
+  for (let j = -4; j <= 4; j++) box(silver, 0, 1.48, j * 0.151, 1.58, 0.057, 0.145)
+}
+function pavilion(k) {
+  const { at, box, face, point, rand } = k
+  // Ridge parallel to the 9.07 m side of the MassGIS footprint.
+  at({ x: 89.857, z: 969.554 }, 0.975, 0.5, 9.07, 7.49)
+  const roof = 0x40655e
+  box(0x726348, 0, 1.19, 0, 9.07, 2.55, 7.49)
+  box(0x847f72, 0, -0.85, 0, 9.03, 1.72, 7.44)
+  for (const s of [-1, 1]) {
+    for (let j = -23; j <= 23; j++)
+      box(rand() < 0.45 ? 0xb29169 : 0x9c7c52, j * 0.193, 1.2, s * 3.75, 0.182, 2.46, 0.046)
+    for (let j = -19; j <= 19; j++) box(0x94734f, s * 4.54, 1.19, 0.192 * j, 0.048, 2.46, 0.18)
+    const edge = s * 4.55
+    face(0x81664b, point(edge, 2.4, -3.76), point(edge, 3.68, 0), point(edge, 2.4, 3.76))
+    const pitch = 0.32 * s
+    box(roof, 0, 3.025, 2.03 * s, 9.91, 0.135, 4.34, pitch)
+    for (let j = -13; j <= 13; j++)
+      box(0x54746d, j * 0.376, 3.109, 2.045 * s, 0.029, 0.038, 4.33, pitch)
+    box(dark, 0, 2.31, s * 4.105, 9.94, 0.196, 0.079)
+    for (const side of [-1, 1]) {
+      box(roof, side * 2.22, 3.25, s * 1.97, 1.59, 0.21, 1.11, pitch)
+      box(0x9eb1a7, side * 2.22, 3.36, s * 2.01, 1.46, 0.034, 1, pitch)
+      box(0x6a5035, s * 4.56, 1.19, side * 2.17, 0.1, 2.32, 1.09)
+      box(dark, s * 4.6, 2.02, side * 2.17, 0.042, 0.31, 0.69)
+      box(white, s * 3.9, 1.98, side * 3.87, 0.18, 0.22, 0.16)
+    }
+    box(0x824d2b, s * 3.07, -0.64, -3.747, 1.63, 1.25, 0.058)
+    box(0x543e2a, s * 2.27, 1.27, 3.79, 0.1, 2.49, 0.12)
+  }
+  box(roof, 0, 3.768, 0, 10, 0.09, 0.19)
+  box(silver, 0, 1.04, 3.95, 0.81, 0.28, 0.43)
+  box(0x58534b, 0, 1.23, 3.96, 0.89, 0.08, 0.54)
+  // Stairs from the lawn to the raised entry walk.
+  for (let i = 0; i < 4; i++)
+    box(0x82755e, -2.62, 0.08 - i * 0.14, 4.04 + i * 0.31, 2.09, 0.16, 0.336)
+  for (const x of [-3.65, -1.58]) {
+    for (const z of [4, 5.18]) box(pine, x, 0.11, z, 0.09, 1.55, 0.09)
+    box(pine, x, 0.87, 4.59, 0.081, 0.072, 1.29)
+  }
+}
+function townBeach(k, month) {
+  const { at, box, beam, sign, rail, solid, rand } = k
+  pavilion(k)
+  lifeguard(k)
+  waterEdge(k, month)
+  wagon(k, { x: 126, z: 981 }, 1.62, 0x364046)
+  rail({ x: 49, z: 960 }, { x: 67, z: 974 })
+  for (const [x, z, a] of [
+    [61.7, 946.64, -2.07],
+    [80, 950, -1.97],
+    [81.45, 949.6, -1.68],
+    [74, 956, -2.21],
+    [70, 955, -2.05],
+  ])
+    chair(k, x, z, a)
+  for (const [x, z, a] of [
+    [63.6, 947.45, 0.49],
+    [64, 963, 0.24],
+    [78, 938, 0.33],
+    [89, 930, -0.23],
+    [96, 942, 0.83],
+    [105, 954, 0.26],
+    [113, 947, 0.2],
+  ])
+    picnic(k, x, z, a)
+  sign(
+    { x: 100.1, z: 966.15 },
+    1.37,
+    1.55,
+    1.1,
+    [
+      [
+        [
+          '#ecebe1',
+          'WELCOME TO STOCKBRIDGE TOWN BEACH',
+          'PARKING FOR STOCKBRIDGE RESIDENTS ONLY',
+          '•   BEACH RULES   •',
+          'NO BOATS  /  NO DIVING',
+          'SWIM AT YOUR OWN RISK',
+          'OBEY LIFEGUARDS AT ALL TIMES',
+          'BEACH CLOSES AT SUNSET',
+        ],
+      ],
+    ],
+    0.82,
+    white,
+  )
+  // Round crest above the welcome board. Use a stylized painted lake.
+  const crestY = 2.087
+  const disk = new T.CylinderGeometry(1, 1, 1, 34)
+  for (const [r, z, col] of [
+    [0.19, 0.073, white],
+    [0.15, 0.103, 0x58635a],
+    [0.134, 0.124, 0xb6d6da],
+  ]) {
+    beam(col, [0, crestY, z], [0, crestY, z + 0.036], r, r, disk)
+  }
+  box(0x3e747b, 0, crestY - 0.044, 0.165, 0.208, 0.053, 0.01)
+  for (const s of [-0.06, 0.02, 0.063])
+    beam(
+      0x406149,
+      [s, crestY - 0.02, 0.168],
+      [s, crestY + 0.07 + 0.035 * Math.cos(31 * s), 0.168],
+      0.032,
+      0.017,
+      new T.ConeGeometry(1, 1, 8),
+    )
+  sign(
+    { x: 154, z: 966 },
+    1.73,
+    1.39,
+    0.73,
+    [
+      [
+        [
+          '#e7e4d7',
+          'BOAT LAUNCHING STRICTLY PROHIBITED',
+          'USE PUBLIC BOAT RAMP',
+          'LOCATED ON ROUTE 183',
+        ],
+      ],
+    ],
+    0.58,
+    oak,
+  )
+  rail({ x: 142, z: 983 }, { x: 142, z: 995 })
+  rail({ x: 138, z: 998 }, { x: 121, z: 993 })
+  const stone = new T.IcosahedronGeometry(1, 1)
+  for (const [x, z] of [
+    [48.2, 953.5],
+    [154, 966.65],
+    [143, 982],
+    [144, 995],
+    [135, 998],
+    [129, 997],
+    [119, 994],
+    [115, 995],
+    [109, 994],
+    [106, 992],
+    [106, 984],
+    [106, 981],
+    [107, 978],
+    [108, 975],
+    [116, 975],
+    [124, 975],
+  ]) {
+    at({ x, z }, rand() * 6, 0, 0.92, 0.79)
+    solid(
+      stone,
+      rand() < 0.5 ? 0xab9b86 : 0x827e70,
+      V(0.7 + rand() * 0.51, 0.48 + rand() * 0.34, 0.55 + rand() * 0.41),
+      V(0, 0.06, 0),
+      new T.Quaternion().setFromAxisAngle(V(0, 0, 1), rand()),
+    )
+  }
+  for (const z of [986, 990]) {
+    at({ x: 106, z }, 0, 0, 0.16, 0.16)
+    box(0x8e7863, 0, 0.38, 0, 0.16, 1.14, 0.16)
+  }
+  at({ x: 106, z: 988 })
+  for (let i = -10; i < 10; i++)
+    beam(
+      silver,
+      [0, 0.45 + i * i * 0.003, i * 0.2],
+      [0, 0.45 + (i + 1) ** 2 * 0.003, (i + 1) * 0.2],
+      0.028,
+    )
+  sign({ x: 106.15, z: 986 }, 1.44, 0.37, 0.43, [[['#ede9df', 'NO', 'PARKING']]], 0.31)
+  // Playground A-frames and low timber edging.
+  at({ x: 110, z: 941 }, -0.3, 0, 5.3, 2.75)
+  for (const x of [-2.52, 2.52])
+    for (const s of [-1, 1]) beam(0xa6a39b, [x, -0.25, 1.4 * s], [x, 3.24, 0], 0.083)
+  box(silver, 0, 3.17, 0, 5.44, 0.09, 0.09)
+  for (const x of [-1.35, 0, 1.35]) {
+    for (const s of [-1, 1]) box(dark, x + s * 0.27, 1.85, 0, 0.018, 2.66, 0.02)
+    box(0x383f40, x, 0.53, 0, 0.63, 0.043, 0.24)
+  }
+  // Parallel rails and stacks of stored boats along the south edge.
+  at({ x: 58, z: 965 }, 0.45, 0, 4.33, 1.36)
+  for (const x of [-1.16, 1.16]) {
+    box(oak, x, 0.71, 0, 0.09, 2.21, 0.12)
+    for (const y of [0.28, 0.87, 1.46]) box(pine, x, y, 0, 0.1, 0.096, 1.53)
+  }
+  const hull = new T.SphereGeometry(1, 22, 10)
+  // Separate open rack beside the small shoreline tree at the south end.
+  at({ x: 49, z: 956 }, 0.44, 0, 3.9, 1.33)
+  for (const x of [-1.24, 1.24]) {
+    box(oak, x, 0.93, 0, 0.11, 2.28, 0.12)
+    for (const y of [0.38, 1.07, 1.76]) box(oak, x, y, 0, 0.12, 0.08, 1.82)
+    beam(oak, [x, 0.1, 0], [x, 0.42, 0.87], 0.067)
+  }
+  solid(hull, 0xd9ac36, V(1.93, 0.16, 0.41), V(0, 0.61, 0.4), new T.Quaternion())
+  at({ x: 47.2, z: 953.1 }, 0.25, 0, 0.38, 0.38)
+  box(0x66503a, 0, 0.83, 0, 0.123, 1.9, 0.125)
+  for (let j = 0; j < 18; j++) {
+    const a = j * 2.4,
+      r = 0.25 + rand() * 0.74
+    const end = [Math.cos(a) * r, 1.32 + rand() * 1.99, Math.sin(a) * r]
+    beam(oak, [0, 0.64, 0], end, 0.042)
+    for (let n = 0; n < 6; n++) {
+      const t = 0.48 + 0.49 * rand()
+      beam(
+        0x9a8242,
+        end.map((x) => x * t),
+        [end[0] * t + 0.49 * rand() - 0.245, end[1] * t + 0.47, end[2] * t + 0.43 * rand() - 0.22],
+        0.029,
+      )
+    }
+  }
+  at({ x: 58, z: 965 }, 0.45)
+  ;[0x3e767c, 0x337094, 0xb8c1a6].forEach((col, j) =>
+    solid(hull, col, V(2.18, 0.2, 0.46), V(0.17 * j, 0.55 + 0.59 * j, 0.14), new T.Quaternion()),
+  )
+  for (const [x, z, h] of [
+    [77, 936, 20],
+    [87, 935, 22],
+    [90, 943, 17],
+    [97, 939, 19],
+    [72, 964, 19],
+    [52, 958, 17],
+    [121, 945, 20],
+    [137, 964, 16],
+  ])
+    hardwood(k, { x, z }, h)
+}
+export function buildSites(scene, month, terrain) {
+  const material = sprayMaterial(month)
+  limits.length = 0
+  for (const site of [launch, townBeach]) {
+    const k = kit(scene, material)
+    site(k, month)
+    k.finish()
+  }
+  // Bake contact shadows into the fine mesh so benches, boards and
+  // trees still read against the ground in diffuse light.
+  const { position, color } = terrain.attributes
+  const nearby = new Map()
+  for (const [x, z, c, s, w, d] of limits) {
+    const span = Math.max(w, d) + 1
+    for (let i = Math.floor((x - span) / 4); i <= Math.floor((x + span) / 4); i++)
+      for (let j = Math.floor((z - span) / 4); j <= Math.floor((z + span) / 4); j++) {
+        const id = i + 1000 * j
+        if (!nearby.has(id)) nearby.set(id, [])
+        nearby.get(id).push([x, z, c, s, w, d])
+      }
+  }
+  for (let i = terrain.userData.firstDetail; i < position.count; i++) {
+    const x = position.getX(i),
+      z = position.getZ(i)
+    const list = nearby.get(Math.floor(x / 4) + 1000 * Math.floor(z / 4))
+    if (!list) continue
+    let shade = 1
+    for (const [a, b, c, s, w, d] of list) {
+      const u = Math.max(0, Math.abs((x - a) * c - (z - b) * s) - w + 0.26),
+        v = Math.max(0, Math.abs((x - a) * s + (z - b) * c) - d + 0.26)
+      shade = Math.min(shade, 1 - 0.49 * Math.exp(-3 * (u * u + v * v)))
+    }
+    color.setXYZ(i, color.getX(i) * shade, color.getY(i) * shade, color.getZ(i) * shade)
+  }
+  const hedges = [],
+    rand = random(2924)
+  for (const [x, z, span] of [
+    [58, 970, 8],
+    [67, 976, 6],
+    [96, 969, 3],
+    [91, 978, 4],
+    [98, 983, 5],
+    [54, 965, 5],
+    [79, 923, 6],
+    [122, 949, 7],
+  ]) {
+    for (let i = 0; i < 26; i++) {
+      const X = x + rand() * span - span / 2,
+        Z = z + rand() * span - span / 2
+      hedges.push([X, height(X, Z), Z, 1.03 + rand() * 0.93])
+    }
+  }
+  shrubs(scene, hedges, month < 4 || month >= 11)
+}
