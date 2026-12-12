@@ -148,6 +148,9 @@ export function weight(s, lure, action, z, bed, point) {
   if (s.id === 2 || s.id === 3 || s.id === 5) zone = bed > 19 ? 0.19 : 1
   return s.score * vertical * bait * move * zone
 }
+export function castRange(charge, seated) {
+  return (19 + charge * 44) * (seated ? 0.72 : 1)
+}
 export class Fishing {
   constructor(w, event, rng = Math.random) {
     this.w = w
@@ -177,10 +180,10 @@ export class Fishing {
   release(pos, yaw, aboard = false) {
     this.reel = false
     if (this.state !== 'charge') return
-    this.range = 19 + this.charge * 44
+    this.range = castRange(this.charge, aboard?.seated)
     this.yaw = yaw
     // Stop the retrieve beyond the bow, where the fish will break the surface.
-    this.landing = aboard ? 2.65 : 1.7
+    this.landing = aboard ? Math.max(2.65, (aboard.spec?.length || 0) / 2 + 0.54) : 1.7
     let overWater = false
     for (let s = 1; s <= this.range; s++) {
       const p = offset(pos, s, 0, yaw)

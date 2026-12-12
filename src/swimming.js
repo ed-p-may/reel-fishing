@@ -30,11 +30,14 @@ export class Swimmer {
 
 // Clear the beam first, then try the bow and stern if moored between other boats.
 export function jumpTarget(boat, fleet) {
+  const spec = boat.userData?.spec
+  const side = spec ? spec.beam / 2 + 1.08 : 1.85
+  const end = spec ? spec.length / 2 + 0.81 : 2.85
   for (const [along, right] of [
-    [0, 1.85],
-    [0, -1.85],
-    [2.85, 0],
-    [-2.85, 0],
+    [0, side],
+    [0, -side],
+    [end, 0],
+    [-end, 0],
   ]) {
     const p = offset(boat.position, along, right, -boat.rotation.y)
     if (

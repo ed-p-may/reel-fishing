@@ -17,8 +17,9 @@ async function embedded(id) {
   return new Response(stream).arrayBuffer()
 }
 async function run() {
-  const [terrain, character] = await Promise.all([
+  const [terrain, craft, character] = await Promise.all([
     embedded('data'),
+    embedded('boats').then((bytes) => new GLTFLoader().parseAsync(bytes, '')),
     embedded('angler').then((bytes) => new GLTFLoader().parseAsync(bytes, '')),
   ])
   initLake(terrain)
@@ -31,12 +32,19 @@ async function run() {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(54, 1, 0.075, 16500)
   const sky = lighting(scene, renderer, camera)
-  const timber = landscape(scene, weather.month, sky.survey)
+  landscape(scene, weather.month, sky.survey)
   const visitors = traffic(scene)
   const vegetation = aquaticPlants(scene)
   const player = lincoln(scene, weather.month, character.scene),
-    fleet = boats(scene, timber),
+    fleet = boats(scene, craft.scene),
     birds = geese(scene)
+  const finishes = new Set()
+  craft.scene.traverse(part => {
+    if (!part.isMesh || part.material.transparent) return
+    part.material.userData.dryRoughness = part.material.roughness
+    finishes.add(part.material)
+  })
+  let raining
   controls = play(scene, camera, renderer, player, fleet, sky, weather)
   function resize() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, 2100 / innerWidth))
@@ -55,7 +63,9 @@ async function run() {
     prev = now
     t += dt
     fleet.forEach((m, i) => {
-      m.userData.setRain(!!weather.rain)
+      const distance = camera.position.distanceToSquared(m.position)
+      m.visible = distance < 420 ** 2
+      m.userData.details.visible = distance < 95 ** 2
       m.position.y = 0.028 * Math.sin(t * 1.65 + i)
       m.rotation.z = 0.025 * Math.sin(t * 1.78 + i) + (m.userData.heel || 0)
       m.userData.heel = 0
@@ -64,6 +74,13 @@ async function run() {
     vegetation(camera.position, weather.month)
     visitors(weather, dt, t, camera.position)
     birds.forEach((f) => f(t, weather))
+    if (raining !== !!weather.rain) {
+      // Copies share materials, so update each finish once when conditions change.
+      raining = !!weather.rain
+      for (const material of finishes) {
+        material.roughness = weather.rain ? 0.22 : material.userData.dryRoughness
+      }
+    }
     sky.update(weather, t, dt)
     sky.render(close)
     requestAnimationFrame(frame)

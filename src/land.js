@@ -4,7 +4,7 @@ import { spruce, shrubs } from './woodland.js'
 import { beach } from './habitat.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { random, brightness, height, gis, forest, start, offset, docks, clamp } from './lake.js'
+import { random, brightness, height, gis, forest, start, offset, woodedDocks, docks, clamp } from './lake.js'
 const rng = random(709),
   pick = (a) => a[Math.floor(rng() * a.length)]
 const tint = (hex, k = 1) => new T.Color(hex).multiplyScalar(k)
@@ -455,7 +455,7 @@ function forestMeshes(scene, month, shade) {
       clearing(x, z) ||
       h < 0.25 ||
       rng() > 0.11 + forest(x, z) * 1.45 ||
-      docks.some((d) => Math.hypot(x - d.x, z - d.z) < 12)
+      woodedDocks.some((d) => (x - d.x) ** 2 + (z - d.z) ** 2 < 12 ** 2)
     )
       continue
     const id = Math.floor(rng() * 6),
@@ -463,7 +463,7 @@ function forestMeshes(scene, month, shade) {
     const angle = rng() * 3.14
     if (!occupied(x, z)) sets[id].push([x, h - 1.2, z, size, angle])
   }
-  for (const d of docks) {
+  for (const d of woodedDocks) {
     for (let i = 0; i < 32; i++) {
       const p = offset(d, -4 - rng() * 15, (i % 2 ? 1 : -1) * (7 + rng() * 23))
       if (!clearing(p.x, p.z) && !occupied(p.x, p.z) && height(p.x, p.z) > 0.2)
@@ -790,7 +790,7 @@ function shoreline(scene, dormant) {
       clearing(x, z) ||
       h > 2 ||
       h < -0.65 ||
-      docks.some((d) => Math.hypot(x - d.x, z - d.z) < 2.8)
+      docks.some((d) => (x - d.x) ** 2 + (z - d.z) ** 2 < 2.8 ** 2)
     )
       continue
     if (rng() < 0.3) {
@@ -1045,7 +1045,7 @@ function deckTexture() {
   tex.anisotropy = 8
   return tex
 }
-function pierModel(scene, d, map, rain) {
+function piers(scene, map, rain) {
   const wood = []
   function box(x, y, z, w, h, l, color, board = false) {
     const g = new T.BoxGeometry(w, h, l).translate(x, y, z)
@@ -1079,9 +1079,10 @@ function pierModel(scene, d, map, rain) {
       for (let a = 0; a < 4; a++) box(x, 0.84 + a * 0.035, z, 0.23, 0.028, 0.23, tint(0xd3c4a1))
     }
   }
-  const m = new T.Mesh(
+  const m = new T.InstancedMesh(
     mergeGeometries(wood),
     new T.MeshStandardMaterial({ map, vertexColors: true }),
+    docks.length,
   )
   m.castShadow = m.receiveShadow = true
   m.material.onBeforeCompile = (shader) => {
@@ -1093,8 +1094,11 @@ function pierModel(scene, d, map, rain) {
         '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.435,rain);diffuseColor.rgb*=1.-.52*rain;',
       )
   }
-  m.position.set(d.x, 0, d.z)
-  m.rotation.y = -d.yaw
+  const transform = new T.Matrix4()
+  docks.forEach((d, i) => {
+    transform.makeRotationY(-d.yaw).setPosition(d.x, 0, d.z)
+    m.setMatrixAt(i, transform)
+  })
   scene.add(m)
 }
 export function landscape(scene, month, survey) {
@@ -1120,6 +1124,5 @@ export function landscape(scene, month, survey) {
   shoreline(scene, month >= 10 || month < 5)
   buildSites(scene, month, terrain)
   const map = deckTexture()
-  docks.forEach((d) => pierModel(scene, d, map, survey.rain))
-  return map
+  piers(scene, map, survey.rain)
 }

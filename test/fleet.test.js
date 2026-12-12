@@ -1,0 +1,158 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { landFish } from '../src/landing.js'
+import { Box3, Group, PerspectiveCamera, Scene, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { boats } from '../src/models.js'
+import { fleetTypes, placements, canSail } from '../src/fleet.js'
+import { offset, initLake, siteDocks, random, start, depth } from '../src/lake.js'
+import { Fishing, castRange } from '../src/fishing.js'
+import { jumpTarget } from '../src/swimming.js'
+
+initLake(Buffer.concat(
+  ['bowl', 'hills', 'cover', 'sentinel'].map(name => readFileSync('data/' + name + '.bin')),
+).buffer)
+siteDocks()
+const bytes = readFileSync('data/boats.glb')
+const { scene } = await new GLTFLoader().parseAsync(
+  bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '',
+)
+const fleet = boats(new Scene(), scene)
+const open = { x: -150, z: -110 }
+const get = kind => fleet.find(b => b.name === kind)
+
+test('each editable hull exports at game scale, with paint and a waterline', () => {
+  for (const [kind, spec] of Object.entries(fleetTypes)) {
+    const hull = scene.getObjectByName(kind)
+    const box = new Box3().setFromObject(hull)
+    const size = box.getSize(new Vector3())
+    assert.ok(Math.abs(size.x - spec.beam) < 0.22, kind)
+    assert.ok(size.z >= spec.length * 0.97 && size.z < spec.length + 1, kind)
+    assert.ok(box.min.y < 0 && box.max.y > spec.deck - 0.02, kind)
+    hull.traverse(m => {
+      if (m.isMesh) assert.ok(m.geometry.attributes.color)
+    })
+  }
+})
+
+test('each deal starts with oars, a single distant fish/ski boat and free piers', () => {
+  const rare = new Set()
+  for (let seed = 1; seed <= 36; seed++) {
+    const berths = placements(random(seed))
+    assert.equal(berths.length, 33)
+    assert.equal(new Set(berths.map(b => b.dock)).size, 33)
+    assert.equal(berths[0].kind, 'Row')
+    assert.equal(berths[0].dock, start)
+    assert.equal(new Set(berths.map(b => b.kind)).size, 7)
+    const dual = berths.filter(b => b.kind === 'Dual')
+    assert.equal(dual.length, 1)
+    const d = dual[0].dock
+    assert.ok(Math.hypot(d.x - start.x, d.z - start.z) >= 580)
+    rare.add(d)
+    for (const { dock, side, kind } of berths) {
+      const boat = get(kind)
+      for (let s = 8; s <= 40; s += 0.5)
+        assert.ok(canSail(offset(dock, s, side * 2.7), dock.yaw, boat, [boat], 7), kind)
+    }
+  }
+  assert.ok(rare.size > 1)
+})
+
+test('ships clear the dock, can be reboarded after jumping and respect their draft', () => {
+  for (const boat of fleet) {
+    const side = jumpTarget(boat, fleet)
+    const reach = Math.hypot(side.x - boat.position.x, side.z - boat.position.z)
+    assert.ok(reach > boat.userData.spec.beam / 2 && reach <= 4.35)
+    assert.ok(canSail(boat.position, -boat.rotation.y, boat, fleet, 7))
+  }
+  const kayak = get('Kayak')
+  let found = false
+  for (let z = -950; z <= 950 && !found; z += 2)
+    for (let x = -820; x < 720; x += 2) {
+      if (depth(x, z) >= 0.43 || depth(x, z) < 0.30) continue
+      if (!canSail({ x, z }, 0, kayak, [kayak], 7)) continue
+      assert.ok(!canSail({ x, z }, 0, get('Canoe'), [], 7))
+      found = true
+      break
+    }
+  assert.ok(found)
+})
+
+test('both blades dip and Lincoln stays seated when the paddle is put away', () => {
+  const rig = get('Kayak').userData.rig
+  const dips = new Set()
+  for (let i = 0; i < 180; i++) {
+    const pose = rig.update(1 / 60, true, 1, 0, false, j => dips.add(j))
+    if (i < 50) continue
+    assert.equal(pose.seat, 1)
+    assert.ok(Math.abs(pose.grips[0].distanceTo(pose.grips[1]) - 0.69) < 0.0001)
+  }
+  assert.equal(dips.size, 2)
+  for (let i = 0; i < 35; i++) rig.update(1 / 60, false)
+  assert.equal(rig.pose.seat, 1)
+  assert.equal(rig.pose.driving, 0)
+})
+
+test('same charge gives shorter seated casts, stays outside each bow and agrees with HUD', () => {
+  for (const kind of Object.keys(fleetTypes)) {
+    const { userData } = get(kind)
+    for (const seated of userData.spec.adjustable ? [true, false] : [userData.seated]) {
+      const sim = new Fishing({}, () => {})
+      sim.press()
+      sim.tick(0.68, open)
+      sim.release(open, 0, { spec: userData.spec, seated })
+      assert.equal(sim.state, 'flight')
+      assert.equal(sim.range, castRange(sim.charge, seated))
+      assert.ok(sim.landing > userData.spec.length / 2)
+      if (seated) assert.ok(sim.range < castRange(sim.charge, false))
+    }
+  }
+})
+
+
+test('fish/ski swivel seat and catch camera track both fishing heights', () => {
+  const boat = get('Dual')
+  const rig = boat.userData.rig
+  const camera = new PerspectiveCamera(54, 1.6, 0.075, 100)
+  const root = new Group()
+  root.position.set(open.x, boat.userData.spec.deck, open.z)
+  const jaw = new Group()
+  root.add(jaw)
+  for (const seated of [true, false]) {
+    boat.userData.seated = seated
+    for (let i = 0; i < 60; i++) rig.update(1 / 60, false)
+    assert.equal(rig.pose.seat, +seated)
+    assert.equal(boat.getObjectByName('HelmSeat').position.z, seated ? 0 : 0.62)
+    const shoulder = seated ? 1.26 : 1.62
+    jaw.position.set(-0.16, shoulder, -0.53)
+    const landing = landFish(
+      new Scene(), { length: 16, range: 3.5, yaw: 0 }, open, { root, jaw },
+      { landed() {}, showCatch() {} }, { splash() {} },
+      { fish: new Group(), form: { lip: 0 }, animate() {} }, boat,
+    )
+    for (let i = 0; i < 95; i++) landing.advance(1 / 30)
+    landing.update(camera, 3.2)
+    camera.updateMatrixWorld()
+    const face = root.localToWorld(new Vector3(0, shoulder + 0.1, 0)).project(camera)
+    const tail = root.localToWorld(new Vector3(-0.16, shoulder - 0.4, -0.53)).project(camera)
+    assert.ok(Math.abs(face.y) < 1 && Math.abs(tail.y) < 1)
+  }
+})
+
+test('switching boats cannot strand the larger boat in a one-sided collision', () => {
+  const a = new Group(), b = new Group()
+  a.userData.spec = fleetTypes.Kayak
+  b.userData.spec = fleetTypes.Pontoon
+  b.position.set(-150, 0, -110)
+  for (const yaw of [0, 0.38, Math.PI / 2]) {
+    a.rotation.y = -yaw
+    for (let gap = 3; gap <= 6; gap += 0.125) {
+      a.position.set(-150, 0, -110 + gap)
+      const clear = canSail(a.position, yaw, a, [a, b], 7)
+      assert.equal(clear, canSail(b.position, 0, b, [a, b], 7))
+      if (gap >= 5.5) assert.ok(clear)
+      if (gap < 3.5) assert.ok(!clear)
+    }
+  }
+})

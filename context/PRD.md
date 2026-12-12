@@ -16,11 +16,11 @@ The first level is **Stockbridge Bowl in Stockbridge, Massachusetts**, near Leno
 | Try a technique | Change lure, retrieve and rod action. Depth, cover, weather, light and recent temperature trends affect encounter chances. The guide and simulation use the same species profiles. |
 | Land a fish | A strike moves the rod and angler and gives a visible cue. Set the hook, manage tension, risk a break and bring the fish to hand. Keep the lake in view. Show species, length and estimated girth until explicit release. Log the catch once. |
 | Explore the shoreline | Walk, jog, sprint, wade or swim. Wet clothing slows travel. Sprint exhaustion forces a short rest. Swim exhaustion ends the outing and preserves the log. |
-| Explore by boat | Board, row a skiff or paddle a canoe, stand to fish, jump out and climb back aboard. Keep swimmers and boats appropriate to the season and conditions. |
+| Explore by boat | Start with oars. Find [seven boat types](BOATS.md) at docks, row, paddle or motor, fish seated or standing as the boat allows, jump out and reboard. Keep swimmers and visitor boats seasonal. |
 
 ## Fidelity and limits
 
-Use the survey for the lakebed and mapped sources for shoreline, roads, buildings and relief. Preserve recognizable views at the two access areas. Label approximations honestly. The five playable docks, individual trees, building details, fish behavior and visitor routes include artistic or gameplay choices.
+Use the survey for the lakebed and mapped sources for shoreline, roads, buildings and relief. Preserve recognizable views at the two access areas. Label approximations honestly. The 43 playable docks, individual trees, building details, fish behavior and visitor routes include artistic or gameplay choices.
 
 This is a practice simulation. It cannot establish safe navigation, ice conditions, legal access or where a fish will be today. There is no measured water temperature, live vegetation inventory or seasonal ice simulation. See [lake sources](../README.md#what-corresponds-to-the-lake) and [fishing assumptions](../README.md#fishing-assumptions).
 

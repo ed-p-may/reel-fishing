@@ -68,7 +68,7 @@ const waterShader =
 uniform sampler2D mirror, growth, bathy;
 uniform bool topo;
 uniform vec2 size,hit,hull,heading;
-uniform float moving;
+uniform float moving,propWash,hullLength;
 uniform bool swimming;
 uniform float age,impact,beam;
 uniform vec3 lineEntry, wash[2];
@@ -138,8 +138,19 @@ void main(){
    foam+=moving*churn*(.24+1.24*bubbles)*(.68+.32*kick*kick);
    slope+=.12*churn*vec2(sin(across*32.+time*7.),cos(along*23.-time*11.));
   }
-  float edge=abs(dot(aft,vec2(heading.y,-heading.x)))-beam-.27*along;
-  float wake=exp(-abs(edge)*8.)*smoothstep(-beam,beam,along)*exp(-max(along,0.)*.54);
+  float crossTrack=dot(aft,vec2(heading.y,-heading.x));
+  if(propWash>0.){
+   // White water trails the transom. Keep the paddle boats' blade rings distinct.
+   float trail=along-hullLength*.45;
+   float span=.19+.092*max(trail,0.);
+   float plume=exp(-crossTrack*crossTrack/(span*span))*smoothstep(-.28,.54,trail)
+     *exp(-max(0.,trail)/(.8+5.*propWash));
+   float froth=noise(6.*p+heading*time*4.5);
+   foam+=plume*propWash*(.37+1.17*froth);
+   slope+=plume*propWash*.13*vec2(sin(time*17.+trail*9.),cos(crossTrack*22.+time*13.));
+  }
+  float edge=abs(crossTrack)-beam-.27*along;
+  float wake=exp(-abs(edge)*8.)*smoothstep(-beam,beam,along)*exp(-max(along,0.)*(.54-.4*propWash));
   float bow=exp(-abs(length(aft)-beam-.07*sin(time*6.)-.09*(noise(p*7.)-.5))*16.);
   foam+=moving*(wake*.68+bow*.22)*(.57+.85*noise(p*4.-time*2.));
   float crest=length(aft-heading*beam*.62)-beam*.87;
@@ -205,6 +216,8 @@ export function lighting(scene, renderer, camera) {
     hull: new T.Vector2(),
     heading: new T.Vector2(),
     moving: 0,
+    hullLength: 0,
+    propWash: 0,
     swimming: false,
   }))
     u[k] = { value }
@@ -467,10 +480,12 @@ export function lighting(scene, renderer, camera) {
     },
     wake(pos, yaw, speed, boat, swimming) {
       u.swimming.value = swimming
-      u.beam.value = boat ? 0.63 : 0.259
+      u.beam.value = boat ? boat.beam * 0.42 : 0.259
       u.hull.value.set(pos.x, pos.z)
       u.heading.value.set(Math.sin(yaw), -Math.cos(yaw))
-      u.moving.value = speed
+      u.moving.value = Math.min(1, speed)
+      u.hullLength.value = boat?.length || 0
+      u.propWash.value = boat ? clamp((speed - 1) / 2.7) : 0
     },
     clearWash() {
       for (const v of u.wash.value) v.z = 0

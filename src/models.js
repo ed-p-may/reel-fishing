@@ -1,7 +1,8 @@
 import { gait, rowingRig, restSeconds } from './motion.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { docks, offset, start } from './lake.js'
+import { placements, fleetTypes } from './fleet.js'
+import { offset, start } from './lake.js'
 const black = 0x16171e,
   blue = 0x262731
 const V = (...xyz) => new T.Vector3(...xyz)
@@ -579,6 +580,7 @@ export function lincoln(scene, month, model) {
     ) {
       const { facing = 0, rowing, sprint = 0, resting = 0 } = motion
       const seat = rowing?.seat || 0
+      const driving = rowing?.driving || 0
       const { reach = 0, lift = 0, hold = 0 } = landing || {}
       const { swimming, wet, water } = swimmer
       if (lastWet !== wet) {
@@ -646,8 +648,8 @@ export function lincoln(scene, month, model) {
           const radius =
             1 /
             Math.hypot(
-              Math.sin(direction) / (0.721 * boat.scale.x),
-              Math.cos(direction) / (2.11 * boat.scale.z),
+              Math.sin(direction) / ((boat.userData.spec?.beam || 1.44) / 2),
+              Math.cos(direction) / ((boat.userData.spec?.length || 4.22) / 2),
             )
           rail = radius - distance
           boat.userData.heel = -0.104 * Math.sin(direction) * Math.sin(progress * Math.PI)
@@ -832,24 +834,24 @@ export function lincoln(scene, month, model) {
         gait(body, legs, phase, run, water, move, motion.footLevel, sprint)
       if (seat) {
         const { lean, twist } = rowing
-        body.rotation.x = lerp(body.rotation.x, lean, seat)
-        body.rotation.y = lerp(body.rotation.y, twist, seat)
-        head.rotation.x = lerp(head.rotation.x, -lean * 0.78 + 0.065, seat)
-        head.rotation.y = lerp(head.rotation.y, -twist - 0.18, seat)
+        body.rotation.x = lerp(body.rotation.x, lean, driving)
+        body.rotation.y = lerp(body.rotation.y, twist, driving)
+        head.rotation.x = lerp(head.rotation.x, -lean * 0.78 + 0.065, driving)
+        head.rotation.y = lerp(head.rotation.y, -twist - 0.18, driving)
         // Rotate about the sit bones on the centre bench, not the feet.
         const centre = temp.set(0, 0.88 * body.scale.y, 0).applyQuaternion(body.quaternion)
         centre.negate()
-        centre.y += 0.135
+        centre.y += 0.135 + rowing.seatRise
         body.position.lerp(centre, seat)
         for (const { leg, knee, ankle } of legs) {
-          leg.rotation.x = lerp(leg.rotation.x, 1.607 - lean, seat)
-          leg.rotation.y = lerp(leg.rotation.y, -twist, seat)
-          knee.rotation.x = lerp(knee.rotation.x, -0.94, seat)
-          ankle.rotation.x = lerp(ankle.rotation.x, -0.658, seat)
+          leg.rotation.x = lerp(leg.rotation.x, (rowing.kayak ? 1.79 : 1.607) - body.rotation.x, seat)
+          leg.rotation.y = lerp(leg.rotation.y, -body.rotation.y, seat)
+          knee.rotation.x = lerp(knee.rotation.x, rowing.kayak ? -0.55 : rowing.seatRise ? -1.42 : -0.94, seat)
+          ankle.rotation.x = lerp(ankle.rotation.x, rowing.kayak ? -1.08 : -0.658, seat)
         }
       }
       // Anchor the rod in torso space but keep the blank at full metric length.
-      rod.visible = !swimming && !transfer && seat < 0.25
+      rod.visible = !swimming && !transfer && driving < 0.25
       rod.position.set(
         0.171 + 0.07 * cast + 0.21 * carry + 0.04 * run + 0.395 * reach,
         1.15 +
@@ -933,7 +935,7 @@ export function lincoln(scene, month, model) {
           palm.rotateX(-0.38 * reach * (1 - lift))
         }
         // Finish the return to the rod even after the seat has fully folded.
-        if (rowing && !seat)
+        if (rowing && !driving)
           palm.quaternion.copy(previousPalm.rotateTowards(palm.quaternion, dt * 15))
         const wrist = palm.position
         // Place the cylinder through the curled fingers. The jaw marker is at the thumb tip.
@@ -993,15 +995,15 @@ export function lincoln(scene, month, model) {
           vault,
         )
         if (contact) {
-          temp.set(s * 0.233, transfer.boat.position.y + 0.524 - root.position.y, rail + 0.058)
+          temp.set(s * 0.233, transfer.boat.position.y + transfer.boat.userData.spec.deck + 0.114 - root.position.y, rail + 0.058)
           wrist.lerp(toBody(temp), contact)
         }
         if (i) palm.quaternion.slerp(neutral, Math.max(swim, vault))
-        if (seat) {
+        if (driving) {
           // As the oars fold, elbows come in and hands rest on the thighs.
           const target = aim.set(s * 0.171, 0.332, -0.318)
           temp.copy(rowing.grips[i]).applyAxisAngle(T.Object3D.DEFAULT_UP, -heading.rotation.y)
-          temp.y -= 0.41
+          temp.y -= rowing.deck
           target.lerp(temp, rowing.reach)
           toBody(target)
           // The grip runs along the right fist's Z axis and the left fist's Y.
@@ -1017,7 +1019,7 @@ export function lincoln(scene, month, model) {
           oarTurn.setFromUnitVectors(handle, axis).slerp(neutral, 1 - rowing.reach)
           // Limit abrupt changes at the turn to reverse, boost or put down
           // the paddle. Solve the contact from the resulting wrist rotation.
-          palm.quaternion.slerp(oarTurn, seat)
+          palm.quaternion.slerp(oarTurn, driving)
           palm.quaternion.copy(previousPalm.rotateTowards(palm.quaternion, dt * 15))
           target.sub(
             handle
@@ -1025,7 +1027,7 @@ export function lincoln(scene, month, model) {
               .applyQuaternion(palm.quaternion)
               .multiplyScalar(rowing.reach),
           )
-          wrist.lerp(target, seat)
+          wrist.lerp(target, driving)
         }
         arms[i].solve(
           wrist,
@@ -1090,230 +1092,53 @@ function blade(rack, canoe) {
   return shaft
 }
 
-// Reuse the dock's texture atlas for the cut boards. Keep the UVs and
-// satin varnish separate from the solid-colour metalwork and painted hull.
-function thwarts(boat, timber) {
-  const boards = []
-  function board(width, h, l, y, z, tint) {
-    const g = new T.BoxGeometry(width, h, l).translate(0, y, z)
-    const { uv, position } = g.attributes
-    const row = (boards.length * 7 + 3) % 16
-    const colors = []
-    for (let i = 0; i < uv.count; i++) {
-      uv.setXY(i, uv.getX(i), (row + uv.getY(i)) / 16)
-      const shade = position.getY(i) < y ? 0.46 : 1
-      colors.push(...new T.Color(tint).multiplyScalar(shade).toArray())
-    }
-    g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    boards.push(g)
+function doubleBlade(rack) {
+  const shaft = group(rack)
+  tube(shaft, 0x202b35, [0, -0.91, 0], [0, 0.91, 0], 0.017)
+  for (const s of [-1, 1]) {
+    const end = group(shaft)
+    end.rotation.z = s < 0 ? Math.PI : 0
+    tube(end, 0xdfae45, [0, 0.61, 0], [0, 0.634, 0], 0.028)
+    loft(end, 0xe56c19, [
+      [0.78, 0.016, 0.012],
+      [0.90, 0.061, 0.015],
+      [1.12, 0.091, 0.012],
+      [1.24, 0.078, 0.008],
+      [1.26, 0, 0],
+    ], 12)
+    tube(end, 0x2d363c, [0, 0.79, 0], [0, 1.17, 0], 0.019, 0.009)
+    batch(end)
   }
-  for (const z of [-1.13, 0, 1.13]) board(z ? 1.105 : 1.36, 0.07, 0.32, 0.365, z, 0xdaaa78)
-  for (const side of [-1, 1])
-    for (const j of [1, 2]) {
-      const z = side * (0.096 + j * 0.139)
-      board(1.31, 0.054, 0.132, 0.374, z, j === 1 ? 0xbd8f63 : 0xd9a578)
-      for (const edge of [-1, 1])
-        tube(boat, 0x544535, [edge * 0.537, 0.4, z], [edge * 0.537, 0.403, z], 0.012)
-    }
-  const material = new T.MeshStandardMaterial({
-    map: timber,
-    vertexColors: true,
-    roughness: 0.52,
-    bumpMap: timber,
-    bumpScale: 0.0014,
-  })
-  add(boat, mergeGeometries(boards), material)
+  return shaft
 }
-export function boats(scene, timber) {
-  const canoeDock = 1 + Math.floor(Math.random() * (docks.length - 1))
-  return docks.map((d, i) => {
-    const side = i === 0 ? 1 : Math.random() > 0.5 ? 1 : -1
-    const boat = group(scene),
-      c = [0x31625b, 0xa44734, 0xb27e36, 0x40536a][Math.floor(Math.random() * 4)]
-    const hull = loft(boat, c, [
-      [0.008, 0.32, 1.56],
-      [0.07, 0.54, 1.82],
-      [0.43, 0.76, 2.17],
-      [0.45, 0.76, 2.17],
-      [0.45, 0.69, 2.1],
-      [0.13, 0.48, 1.81],
-      [0.12, 0, 0],
-    ])
-    hull.material.side = T.DoubleSide
-    // A dull waterline and occlusion along the inside of the gunwale.
-    const paint = []
-    const shade = [0.34, 0.68, 1, 1, 0.59, 0.39, 0.22]
-    for (const k of shade)
-      for (let j = 0; j < 28; j++) {
-        const angle = (j * Math.PI) / 14
-        paint.push(
-          ...new T.Color(c).multiplyScalar(k * (0.9 + 0.1 * Math.cos(2 * angle))).toArray(),
-        )
-      }
-    hull.geometry.setAttribute('color', new T.Float32BufferAttribute(paint, 3))
-    loft(boat, 0xf0ddb7, [
-      [0.373, 0.74, 2.15],
-      [0.404, 0.76, 2.175],
-      [0.43, 0.77, 2.18],
-      [0.451, 0.77, 2.18],
-      [0.453, 0.684, 2.11],
-    ])
-    thwarts(boat, timber)
-    const canoe = i === canoeDock || (i > 0 && Math.random() < 0.35)
-    if (canoe) {
-      boat.scale.set(0.65, 1, 1.18)
-      for (const sign of [-1, 1]) {
-        const end = add(boat, new T.ConeGeometry(0.43, 0.76, 12), c, 0, 0.37, sign * 2.02)
-        end.rotation.x = (sign * Math.PI) / 2
-        end.scale.z = 0.37
-      }
-      boat.userData.speed = 3.1
-    } else {
-      // Transom and small outboard on the wider fishing skiffs.
-      add(boat, new T.BoxGeometry(0.58, 0.32, 0.085), 0x665139, 0, 0.29, 2)
-      add(boat, new T.BoxGeometry(0.14, 0.63, 0.14), 0x41474c, 0, 0.21, 2.2)
-      loft(boat, 0x313840, [
-        [0.4, 0.08, 0.1, 2.21],
-        [0.49, 0.148, 0.19, 2.19],
-        [0.57, 0.163, 0.21, 2.2],
-        [0.7, 0.153, 0.205, 2.2],
-        [0.745, 0.139, 0.179, 2.195],
-        [0.783, 0.07, 0.11, 2.18],
-        [0.79, 0.001, 0.001, 2.18],
-      ])
-      loft(boat, 0xbb4030, [
-        [0.59, 0.167, 0.214, 2.2],
-        [0.64, 0.161, 0.212, 2.2],
-      ])
-      for (let i = 0; i < 4; i++)
-        loft(boat, 0x13161c, [
-          [0.66 + i * 0.012, 0.154, 0.211, 2.2],
-          [0.666 + i * 0.012, 0.154, 0.211, 2.2],
-        ])
-      tube(boat, 0x585e63, [0.075, 0.5, 2.08], [0.24, 0.61, 1.64], 0.026)
-      tube(boat, 0x242529, [0.24, 0.61, 1.64], [0.31, 0.65, 1.46], 0.032)
-      for (const s of [-1, 1]) {
-        tube(boat, 0x586067, [0.095 * s, 0.45, 1.96], [0.095 * s, 0.34, 2.18], 0.029)
-        tube(boat, 0x343541, [0.095 * s, 0.43, 1.96], [0.095 * s, 0.274, 1.96], 0.028)
-      }
-      loft(boat, 0x28282a, [
-        [0.02, 0.061, 0.11, 2.22],
-        [0.05, 0.09, 0.14, 2.22],
-        [0.17, 0.077, 0.102, 2.21],
-        [0.39, 0.095, 0.129, 2.2],
-      ])
-      boat.userData.speed = 2.75
-    }
-    // Floorboards, stacked rub rail, painter and oarlocks.
-    for (let j = -3; j <= 3; j++) {
-      add(
-        boat,
-        new T.BoxGeometry(0.116, 0.028, 3.42 - 0.107 * j * j),
-        j % 2 ? 0x826146 : 0x916c49,
-        j * 0.124,
-        0.143,
-        0,
-      )
-    }
-    loft(
-      boat,
-      0x593926,
-      [
-        [0.426, 0.773, 2.182],
-        [0.437, 0.775, 2.186],
-        [0.444, 0.773, 2.183],
-      ],
-      48,
-    )
-    for (const side of [-1, 1]) {
-      if (!canoe) {
-        tube(boat, 0x929087, [side * 0.713, 0.45, 0.34], [side * 0.713, 0.555, 0.34], 0.023)
-        add(
-          boat,
-          new T.TorusGeometry(0.047, 0.009, 6, 14),
-          0xb4ab96,
-          side * 0.713,
-          0.59,
-          0.34,
-        ).rotation.y = Math.PI / 2
-      }
-      tube(boat, 0x5c4333, [side * 0.38, 0.43, -1.24], [side * 0.39, 0.43, -1.06], 0.027)
-      for (const z of [-1.13, 0, 1.13]) {
-        for (const j of [-1, 1])
-          tube(
-            boat,
-            0x5c4937,
-            [side * (z ? 0.49 : 0.59), 0.397, z + j * 0.11],
-            [side * (z ? 0.49 : 0.59), 0.404, z + j * 0.11],
-            0.012,
-          )
-      }
-    }
-    add(boat, new T.BoxGeometry(0.62, 0.044, 0.185), 0x815230, 0, 0.436, -1.88)
-    for (let j = 0; j < 5; j++) {
-      const loop = add(
-        boat,
-        new T.TorusGeometry(0.11 + j * 0.009, 0.011, 6, 24),
-        0xe5c897,
-        0.08,
-        0.185 + j * 0.017,
-        -0.685,
-      )
-      loop.rotation.x = 1.57 + j * 0.018
-      loop.scale.y = 1.49
-    }
-    piping(
-      boat,
-      0xe5c897,
-      0.011,
-      [0.084, 0.258, -0.485],
-      [0.23, 0.189, -0.62],
-      [0.22, 0.192, -0.87],
-      [0.2, 0.411, -1.01],
-      [0.167, 0.41, -1.34],
-      [0.043, 0.348, -1.65],
-      [0, 0.469, -1.89],
-    )
-    tube(boat, 0xaba39c, [0, 0.446, -1.89], [0, 0.511, -1.89], 0.026)
-    tube(boat, 0xc9c6bd, [-0.114, 0.511, -1.89], [0.114, 0.511, -1.89], 0.017)
-    batch(boat)
-    const finish = boat.children.filter((m) => m.material?.isMeshStandardMaterial)
-    let wet
-    boat.userData.setRain = (rain) => {
-      if (wet === rain) return
-      wet = rain
-      for (const part of finish) {
-        part.material.roughness = rain
-          ? 0.31
-          : part.material.map
-            ? 0.52
-            : part.material.side === T.DoubleSide
-              ? 0.43
-              : 0.73
-        part.material.color.setScalar(rain ? 0.79 : 1)
-      }
-    }
-    const point = offset(d, 7 + Math.random() * 1.6, side * 2.55)
+
+export function boats(scene, library) {
+  // Clone transforms only. All copies share the embedded hull meshes and finishes.
+  return placements().map(({ kind, dock, side }) => {
+    const spec = fleetTypes[kind]
+    const boat = library.getObjectByName(kind).clone()
+    scene.add(boat)
+    boat.traverse(part => {
+      if (!part.isMesh) return
+      part.castShadow = !part.material.transparent
+      part.receiveShadow = true
+      if (part.material.transparent) part.material.depthWrite = false
+    })
+    const point = offset(dock, 8, side * 2.7)
     boat.position.set(point.x, 0, point.z)
-    boat.rotation.y = -d.yaw
-    const cleat = offset(d, 9.6, side * 1.27)
-    const end = boat.worldToLocal(V(cleat.x, 0.58, cleat.z))
-    const mooring = piping(
-      boat,
-      0xd5c39d,
-      0.013,
-      [0, 0.516, -1.89],
-      [end.x * 0.55, 0.31, end.z * 0.55 - 0.88],
-      end.toArray(),
-    )
-    boat.userData.mooring = mooring
-    const rack = group(boat)
-    rack.scale.set(1 / boat.scale.x, 1, 1 / boat.scale.z)
-    boat.userData.rig = rowingRig(
-      boat,
-      Array.from({ length: canoe ? 1 : 2 }, () => blade(rack, canoe)),
-      canoe,
-    )
+    boat.rotation.y = -dock.yaw
+    const details = group(boat)
+    const edge = -side * spec.beam * 0.43
+    const mooring = piping(details, 0xc7a779, 0.013,
+      [edge, spec.deck, -0.29 * spec.length],
+      [(edge - side * 1.43) / 2, 0.35, -1.56],
+      [-side * 1.43, 0.57, -1.6])
+    const shafts = kind === 'Kayak' ? [doubleBlade(details)]
+      : kind === 'Canoe' ? [blade(details, true)]
+      : kind === 'Utility' || kind === 'Row' ? [blade(details, false), blade(details, false)]
+      : []
+    Object.assign(boat.userData, { spec, kind, details, mooring, seated: !!spec.seated })
+    boat.userData.rig = rowingRig(boat, shafts, kind === 'Canoe' || kind === 'Kayak')
     return boat
   })
 }
