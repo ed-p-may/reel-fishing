@@ -6,13 +6,12 @@ import { anatomy, animatedFish } from './fish.js'
 import { landFish } from './landing.js'
 import { contourLabels } from './profile.js'
 import { Swimmer, immersion, jumpTarget } from './swimming.js'
-import { buoySeason, inSwimArea } from './habitat.js'
+import { canSail } from './fleet.js'
 import * as T from 'three'
-import { start, offset, height, depth, pier, clamp, gis } from './lake.js'
+import { start, offset, height, pier, clamp, gis } from './lake.js'
 import { Fishing } from './fishing.js'
 import { interfaceUI } from './ui.js'
 import { lakeSounds } from './audio.js'
-const draftFeet = 0.56 // about 17 cm for the shallow skiffs
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const messages = {
   miss: 'It slipped away',
@@ -27,6 +26,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
     run = 0,
     sprint = 0,
     pace = 0,
+    craftView = 0,
     castView = 0,
     fightView = 0,
     fastForward = false,
@@ -115,12 +115,13 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
     feet = target ? height(pos.x, pos.z) : 0.52
     orbit = 0
     viewLift = 0
+    craftView = 0
     pitch = 0.15
     zoom = 3.32
     if (target) ui.notice('Walk down to the water to cast')
     if (!target && !nearest()) {
       const m = fleet[0],
-        p = offset(start, 8, 2.55)
+        p = offset(start, 8, 2.7)
       m.position.set(p.x, 0, p.z)
       m.rotation.y = -yaw
       m.userData.mooring.visible = false
@@ -171,15 +172,15 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
   function boatHint() {
     if (transfer || runner.resting) return ''
     if (ride) return shore() ? 'Step ashore' : ''
-    if (!nearest()) return ''
-    return swimmer.water ? 'Climb aboard' : 'Board boat'
+    const boat = nearest()
+    return boat ? (swimmer.water ? 'Climb into ' : 'Board ') + boat.userData.spec.name : ''
   }
   function jump() {
     if (!ride || transfer || sim.state !== 'idle') return
     const to = jumpTarget(ride, fleet)
     if (!to) return ui.notice('Move into open water first')
     ui.notice('')
-    transfer = { from: pos, to, progress: 0 }
+    transfer = { from: pos, to, fromY: feet, toY: 0, departing: ride, jump: true, progress: 0 }
     ride = null
   }
   function switchBoat() {
@@ -194,36 +195,26 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
         ui.notice('Move closer to shore')
         return
       }
-      pos = land
+      transfer = { from: pos, to: land, fromY: feet, toY: floorAt(land.x, land.z), departing: ride, progress: 0 }
       ride = null
     } else {
       const boat = nearest()
-      if (!boat) {
-        ui.notice('Stand beside a boat to board')
-        return
-      }
+      if (!boat) return ui.notice('Stand beside a boat to board')
       const to = { x: boat.position.x, z: boat.position.z }
-      if (swimmer.water) {
-        transfer = { from: pos, to, boat, progress: 0 }
-        return
-      }
-      ride = boat
-      ride.userData.mooring.visible = false
-      pos = to
-      yaw = -ride.rotation.y
-      if (!matchMedia('(pointer: coarse)').matches)
-        ui.notice(
-          boat.userData.rig.canoe
-            ? 'WASD to paddle · Shift for faster strokes'
-            : 'WASD to row · Shift for outboard',
-        )
+      transfer = { from: pos, to, boat, fromY: feet, toY: boat.userData.spec.deck, progress: 0 }
     }
   }
+  function toggleSeat() {
+    if (!ride?.userData.spec.adjustable || sim.state !== 'idle' || ui.paused) return
+    ride.userData.seated = !ride.userData.seated
+    worldFocus()
+  }
+  document.getElementById('stance').onclick = toggleSeat
   function press() {
     if (!ui.paused && !swimmer.swimming && !transfer && !runner.resting) sim.press()
   }
   function release() {
-    sim.release(pos, yaw, !!ride)
+    sim.release(pos, yaw, ride?.userData)
   }
   const cast = document.getElementById('cast')
   cast.onpointerdown = (e) => {
@@ -348,6 +339,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
     }
     if (k === 'KeyE') switchBoat()
     if (k === 'KeyJ') jump()
+    if (k === 'KeyC') toggleSeat()
     if (k === 'KeyR') document.getElementById('action').click()
     if (k === 'KeyB') document.getElementById('topo').click()
     if (k === 'KeyH') {
@@ -396,21 +388,22 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
     const running = !ride && !swimmer.water && (boost || fastForward)
     const sprinting =
       !ride && !swimmer.water && f > 0 && !!(held('AltLeft') || held('AltRight') || stickSprint)
-    const target = ride
-      ? boost
-        ? ride.userData.rig.canoe
-          ? 4.25
-          : 15.05
-        : ride.userData.speed
+    const spec = ride?.userData.spec
+    const target = spec
+      ? boost ? spec.boost : spec.speed
       : swimmer.speed(running, sprinting) / Math.max(1, Math.hypot(f, x))
     if (ride) {
-      yaw += x * dt * 1.35
-      ride.rotation.y = -yaw
+      yaw += x * dt * spec.turn
+      if (canSail(pos, yaw, ride, fleet, weather.month)) ride.rotation.y = -yaw
+      else yaw = -ride.rotation.y
       sideways = 0
     }
-    const response = ride ? 6 : 11
+    const response = !ride ? 11 : spec.boost > 6 ? 2.3 : 6
     forward = T.MathUtils.damp(forward, f * target, f ? response : 19, dt)
     sideways = T.MathUtils.damp(sideways, ride ? 0 : x * target, x ? response : 19, dt)
+    if (ride) {
+      ride.userData.heel = -x * clamp(forward / 16, -1, 1) * 0.095
+    }
     const speed = Math.hypot(forward, sideways)
     const input = { travel: f, turn: x, boost: boost && !!f, sprinting }
     if (speed < 0.025 || !dt) return input
@@ -419,13 +412,10 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       const p = offset(pos, (forward * dt) / n, (sideways * dt) / n, yaw)
       if (Math.abs(p.x) > 1380 || Math.abs(p.z) > 1390) break
       if (ride) {
-        if (
-          depth(p.x, p.z) < draftFeet ||
-          (buoySeason(weather.month) && inSwimArea(p.x, p.z)) ||
-          pier(p.x, p.z) ||
-          fleet.some((m) => m !== ride && distance(p, m.position) < 1.6)
-        )
+        if (!canSail(p, yaw, ride, fleet, weather.month)) {
+          forward = 0
           break
+        }
         ride.position.set(p.x, ride.position.y, p.z)
       } else if (
         !pier(p.x, p.z) &&
@@ -461,7 +451,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       hooked.dispose()
       hooked = null
     }
-    line.visible = !swimmer.swimming && !transfer && !(activeRig?.pose.seat >= 0.25)
+    line.visible = !swimmer.swimming && !transfer && !(activeRig?.pose.driving >= 0.25)
     if (!line.visible) return
     player.tip.getWorldPosition(tip)
     line.material.color.setHex(snap ? 0xffdec5 : taut ? 0xffebae : 0xfafff6)
@@ -613,16 +603,20 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
         arc = 0
       if (transfer) {
         const { from, to, boat } = transfer
-        const u = (transfer.progress = clamp(transfer.progress + dt / (boat ? 0.76 : 0.6)))
-        const f = boat ? u * u * (3 - 2 * u) : u
+        const { departing, jump, fromY, toY } = transfer
+        const spec = (boat || departing).userData.spec
+        const duration = jump ? 0.64 : 0.55 + spec.beam * 0.16 + (swimmer.swimming ? 0.18 : 0)
+        const u = (transfer.progress = clamp(transfer.progress + dt / duration))
+        const f = T.MathUtils.smoothstep(u, departing?.userData.seated ? 0.23 : 0, 1)
         pos = { x: from.x + (to.x - from.x) * f, z: from.z + (to.z - from.z) * f }
-        arc = boat ? 0.41 * u + 0.19 * Math.sin(u * Math.PI) : 0.41 * (1 - u) + 1.85 * u * (1 - u)
+        arc = T.MathUtils.lerp(fromY, toY, f) + (jump ? 0.46 : 0.13 + spec.deck * 0.16) * Math.sin(f * Math.PI)
         if (u === 1) {
           ride = boat || null
           if (ride) {
             yaw = -ride.rotation.y
             ride.userData.mooring.visible = false
-          } else jumping = true
+            ui.notice(spec.name + ' · ' + spec.drive + (ride.userData.seated ? ' · Seated cast' : ' · Standing cast'))
+          } else jumping = jump
           transfer = null
         }
       }
@@ -637,8 +631,8 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       sky.wake(
         pos,
         yaw,
-        dt && (ride || swimmer.water) ? clamp(distance(pos, old) / (dt * (ride ? 5 : 1.5))) : 0,
-        !!ride,
+        dt && (ride || swimmer.water) ? distance(pos, old) / (dt * (ride ? 5 : 1.5)) : 0,
+        ride?.userData.spec,
         swimmer.swimming && !transfer,
       )
       sim.snap = sim.state === 'idle' ? Math.max(0, (sim.snap || 0) - dt / 0.72) : 0
@@ -665,7 +659,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       const y = transfer
         ? arc
         : ride
-          ? 0.41 + ride.position.y
+          ? ride.userData.spec.deck + ride.position.y
           : swimmer.swimming
             ? 0
             : floorAt(pos.x, pos.z)
@@ -689,7 +683,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
           : sim.state === 'flight'
             ? sim.charge * clamp(1 - sim.progress * 5)
             : 0
-      const rig = ride?.userData.rig
+      const rig = (ride || transfer?.departing)?.userData.rig
       if (activeRig !== rig) {
         activeRig?.stow()
         activeRig = rig
@@ -697,14 +691,15 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       sky.clearWash()
       const rowing = rig?.update(
         dt,
-        sim.state === 'idle' && !landing && !sim.snap,
+        !!ride && sim.state === 'idle' && !landing && !sim.snap,
         motion?.travel,
         motion?.turn,
         motion?.boost,
         sky.bladeWash,
+        !!transfer,
       )
       const seat = rowing?.seat || 0
-      player.root.rotation.z = seat ? ride.rotation.z * seat : 0
+      player.root.rotation.z = ride ? ride.rotation.z : 0
       const stepWeight = landing ? clamp(landing.step / (dt || 1)) : pace
       player.animate(
         t,
@@ -746,9 +741,11 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
         8,
         dt,
       )
+      const craft = ride || transfer?.boat
+      craftView = T.MathUtils.damp(craftView, craft ? craft.userData.spec.length : 0, 5, dt)
       const back =
         zoom +
-        seat * (rig?.canoe ? 1.04 : 2.08) +
+        0.43 * craftView +
         0.47 * run +
         1.14 * sim.snap +
         narrow * 5.12 +
@@ -760,15 +757,15 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       fightView = T.MathUtils.damp(fightView, onLine && !ui.topo && !drag ? 1 : 0, 7, dt)
       const bearing = yaw + orbit - 0.39 * fightView * clamp(camera.aspect - 0.6)
       const eye = offset(pos, -back, side * (1 - 0.88 * seat) + viewLift * 0.8, bearing)
-      const gaze = transfer?.boat
+      const gaze = transfer?.boat && swimmer.swimming
         ? 0.44 + 1.4 * T.MathUtils.smoothstep(transfer.progress, 0.12, 0.92)
         : swimmer.swimming
           ? 0.44
-          : Math.max(0.44, feet + 1.475 - 0.65 * seat)
+          : Math.max(0.44, feet + 1.475 - (0.65 - (rowing?.seatRise || 0)) * seat)
       const eyeY = Math.max(
         0.91,
         height(eye.x, eye.z) + 0.52,
-        gaze + Math.tan(pitch) * zoom + viewLift * 5.3,
+        gaze + Math.tan(pitch) * zoom + 0.21 * craftView + viewLift * 5.3,
       )
       camera.position.set(eye.x, eyeY, eye.z)
       const view = offset(eye, back + viewLift * 3.7, 0, bearing)
@@ -788,7 +785,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       }
       drawLine(t)
       labels(ui.topo)
-      ui.frame(pos, yaw, boatHint(), t, !!ride, swimmer, !!transfer, runner)
+      ui.frame(pos, yaw, boatHint(), t, ride?.userData, swimmer, !!transfer, runner)
     },
   }
 }

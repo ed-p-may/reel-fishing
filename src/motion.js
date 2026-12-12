@@ -148,9 +148,13 @@ export function gait(body, legs, phase, run, water, amount, footLevel, sprint = 
   })
 }
 
-// All measurements in metres, independent of the narrower canoe hull scale.
+// Blade and wrist targets share the same coordinates in metres.
 // A single transform drives each shaft, the wrist targets and blade wash.
 export function rowingRig(boat, shafts, canoe) {
+  const { kind, spec } = boat.userData
+  const kayak = kind === 'Kayak'
+  const powered = shafts.length === 0
+  let seated = 0
   let phase = 0,
     effort = 0,
     sit = 0,
@@ -172,22 +176,48 @@ export function rowingRig(boat, shafts, canoe) {
   const grips = [new Vector3(), new Vector3()]
   const axes = [new Vector3(), new Vector3()]
   const pose = { reach: 0, seat: 0, turn: 0, lean: 0, twist: 0, grips, axes }
-  function update(dt, aboard, travel = 0, turn = 0, boost = false, wash) {
+  function update(dt, aboard, travel = 0, turn = 0, boost = false, wash, leaving = false) {
     if (canoe && aboard && !sit) paddleSide = besidePier(1) ? -1 : 1
     sit = clamp(sit + dt * (aboard ? 1.8 : -4.6), 0, 1)
-    const seat = (pose.seat = smoothstep(sit, 0, 1))
+    const working = smoothstep(sit, 0, 1)
+    const wantsSeat = spec ? !leaving && boat.userData.seated : aboard
+    seated = clamp(seated + dt * (wantsSeat ? 2.75 : -3.6), 0, 1)
+    pose.seat = spec ? smoothstep(seated, 0, 1) : working
+    pose.deck = spec?.deck ?? 0.41
+    pose.seatRise = spec?.seatRise || 0
+    pose.kayak = kayak
+    pose.driving = powered ? 0 : working
+    // Let a seated angler keep the bench when the blades stow for casting.
+    if (powered) {
+      // The walk-through console has a swivel seat and a wheel on the starboard side.
+      if (spec.adjustable) {
+        boat.getObjectByName('HelmSeat').position.z = 0.62 * (1 - pose.seat)
+        effort = damp(effort, aboard && (travel || turn) ? 1 : 0, 12, dt)
+        pose.reach = 1
+        pose.driving = effort * working * pose.seat
+        for (const j of [0, 1]) {
+          const a = (j ? 0 : Math.PI) + turn * 0.46
+          grips[j].set(0.14 + 0.15 * Math.cos(a), 1.27 + 0.15 * Math.sin(a), -0.46)
+          axes[j].set(-Math.sin(a), Math.cos(a), 0)
+        }
+      }
+      pose.lean = -0.055 * working
+      pose.twist = -0.12 * turn * working
+      return pose
+    }
     // Ease into the half-turn before stowing the oars for motor travel.
-    motor = clamp(motor + dt * (!canoe && boost && aboard ? 2.5 : -2.5), 0, 1)
+    motor = clamp(motor + dt * (!canoe && kind !== 'Row' && boost && aboard ? 2.5 : -2.5), 0, 1)
     const manual = 1 - smoothstep(motor, 0, 1)
-    const rowing = seat * manual
+    const rowing = working * (kind === 'Row' ? 1 : manual)
     effort = damp(effort, aboard && (travel || turn) ? 1 : 0, 7, dt)
     steer = damp(steer, turn, 6, dt)
     direction = damp(direction, travel < 0 ? -1 : 1, 7, dt)
-    phase = (phase + dt * effort * tau * (canoe ? (boost ? 1.21 : 0.79) : 0.54)) % tau
+    const rate = canoe ? (boost ? 1.21 : 0.79) : kind === 'Row' && boost ? 0.77 : 0.54
+    phase = (phase + dt * effort * tau * rate) % tau
     const stroke = Math.cos(phase) * effort
     const drive = Math.sin(phase)
     pose.turn = canoe ? 0 : Math.PI * rowing
-    pose.reach = canoe ? seat : smoothstep(rowing, 0.68, 1)
+    pose.reach = canoe ? working : smoothstep(rowing, 0.68, 1)
     pose.lean = (-0.11 - 0.347 * stroke * direction) * manual
     pose.twist = canoe ? -0.26 * stroke * direction * paddleSide : 0
     for (const [i, shaft] of shafts.entries()) {
@@ -196,8 +226,19 @@ export function rowingRig(boat, shafts, canoe) {
       const deployed = rowing * smoothstep(clearance[i], 0, 1)
       const dir = new Vector3()
       const pivot = shaft.position
-      if (canoe) {
-        // Start on the open side of the dock. The high hand pushes across the bow.
+      if (kayak) {
+        // Double blade rotates about its midpoint. Each end dips once per cycle.
+        const dip = 0.71 * stroke
+        const sweep = 0.48 * drive * direction * effort
+        dir.set(Math.sqrt(1 - dip * dip - sweep * sweep), dip, sweep)
+        pivot.set(0, 0.78 - 0.035 * effort, -0.38)
+        pose.twist = -0.32 * drive * effort
+        for (const j of [0, 1]) {
+          grips[j].copy(pivot).addScaledVector(dir, j ? 0.345 : -0.345)
+          axes[j].copy(dir)
+        }
+        pivot.lerp(new Vector3(-0.355, 0.315, 0), 1 - deployed)
+      } else if (canoe) {
         const lift = smoothstep(-drive, -0.13, 0.75) * effort
         pivot.set(0.055 + 0.06 * lift, 1.28 + 0.13 * lift, -0.31 + 0.095 * stroke * direction)
         const sweep = -0.405 * stroke * (travel ? direction : -steer * paddleSide) + 0.1 * steer
@@ -238,6 +279,14 @@ export function rowingRig(boat, shafts, canoe) {
         )
       }
       if (wash && deployed > 0.95) {
+        if (kayak) {
+          for (const j of [0, 1]) {
+            const tip = pivot.clone().addScaledVector(dir, j ? 1.26 : -1.26)
+            tip.applyEuler(boat.rotation).add(boat.position)
+            if (tip.y < 0) wash(j, tip, effort * clamp(-tip.y * 9, 0, 1))
+          }
+          return pose
+        }
         const tip = pivot.clone().addScaledVector(dir, canoe ? 1.72 : 1.82)
         tip.applyEuler(boat.rotation).add(boat.position)
         if (tip.y < 0) wash(i, tip, effort * clamp(-tip.y * 7, 0, 1))
@@ -246,7 +295,7 @@ export function rowingRig(boat, shafts, canoe) {
     return pose
   }
   function stow() {
-    phase = effort = sit = motor = steer = 0
+    seated = phase = effort = sit = motor = steer = 0
     direction = 1
     clearance.fill(1)
     update(0, false)

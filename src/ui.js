@@ -6,7 +6,7 @@ import { plants } from './habitat.js'
 import { gis, docks, depth } from './lake.js'
 import { anatomy, showFish } from './fish.js'
 import { icon } from './art.js'
-import { activity, lures, actions } from './fishing.js'
+import { activity, lures, actions, castRange } from './fishing.js'
 const $ = (id) => document.getElementById(id)
 const key = (s) => '<kbd>' + s + '</kbd>'
 const button = (id, title, sym) =>
@@ -127,7 +127,7 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
  <button id="chart" aria-label="Depth chart" title="Depth chart (M)"><canvas id="mini" width="360" height="360"></canvas><b>N</b><span>${key('M')} Map</span></button>
  <button class="touch" id="stick" aria-label="Move or steer"><i></i></button><section id="gear"><button id="tackle"></button><button id="action" title="Change retrieve (R)"></button></section>
  <canvas id="profile" hidden width="632" height="364" aria-label="Cast cross-section"></canvas>
- <section id="center"><div id="boarding"><button id="boat"></button><button id="jump" hidden>${key('J')} Jump in</button></div><aside id="notice"></aside><div class="touch" id="rod"><button id="lift">Lift</button> <button id="cancel">Line in</button></div><div id="meter"><i></i></div><button id="cast"></button><small id="sub"></small></section>
+ <section id="center"><div id="boarding"><button id="boat"></button><button id="stance" hidden></button><button id="jump" hidden>${key('J')} Jump in</button></div><aside id="notice"></aside><div class="touch" id="rod"><button id="lift">Lift</button> <button id="cancel">Line in</button></div><div id="meter"><i></i></div><button id="cast"></button><small id="sub"></small></section>
  </div><div id="condition" hidden><span id="conditionLabel"></span><progress aria-labelledby="conditionLabel" max="${swimSeconds}"></progress></div>
  <section id="landing" hidden aria-label="Landed fish">
  <div role="status"><span id="catchName"></span><div id="catchStats"></div></div>
@@ -285,11 +285,12 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
     }
     if (name === 'chart')
       content.innerHTML =
-        '<div class="destinations"><button class="primary" id="ramp">Boat ramp</button><button class="primary" id="beach">Town Beach</button><button class="primary" id="home">Fishing dock</button></div><canvas id="map" width="900" height="1250"></canvas><p id="probe">Point anywhere on the chart to check depth.</p><p>North up · 5 ft contours · Gold circles mark the two starts. Gold squares mark docks. White dots mark boats.</p><footer>MassWildlife survey depths. Winter drawdown and ice are not modeled. For play only.</footer>'
+        '<div class="destinations"><button class="primary" id="ramp">Boat ramp</button><button class="primary" id="beach">Town Beach</button><button class="primary" id="home">Fishing dock</button></div><canvas id="map" width="900" height="1250"></canvas><p id="probe">Point or tap to check depth or identify a boat.</p><p>North up · 5 ft contours · Gold circles mark the two starts. Gold squares mark docks. White dots mark boats.</p><footer>MassWildlife survey depths. Winter drawdown and ice are not modeled. For play only.</footer>'
     if (name === 'help')
       content.innerHTML = `<p>For Lincoln · Merry Christmas!</p><h2>Explore</h2>
-   <p>${key('W A S D')} Walk or steer &nbsp; Hold ${key('Shift')} to jog, use a skiff’s outboard or paddle faster. Double-tap and hold ${key('W')} to jog forward.<br>Hold ${key('Option / Alt')} + ${key('W')} to sprint for up to ${sprintSeconds} seconds. Ease off to refill the bar. Empty it and Lincoln stops for ${restSeconds} seconds to catch his breath.<br>Drag to aim, right-drag to look around, scroll to zoom. Arrow keys turn and tilt. ${key('V')} Take off or put on Lincoln’s hat. ${key('E')} Board, climb back in or step ashore. ${key('J')} Jump into the water with your line in. Use the map to visit the boat ramp, Town Beach or the starting dock.</p>
-   <p class="touch">Drag the round control to move. Push to the edge to jog or speed up a boat. Drag farther forward to sprint. Tap the boat prompt to board or land. Hold the cast prompt to cast or reel.</p><h2>Water</h2><p>Wade to cast from the shallows. In deeper water the rod stows and you have ${swimSeconds} seconds to swim. Reach shallow water, a dock or a boat to recover. Wet clothes slow you on foot until dry.</p>
+   <p>${key('W A S D')} Walk or steer &nbsp; Hold ${key('Shift')} to jog or increase boat speed. Double-tap and hold ${key('W')} to jog forward.<br>Hold ${key('Option / Alt')} + ${key('W')} to sprint for up to ${sprintSeconds} seconds. Ease off to refill the bar. Empty it and Lincoln stops for ${restSeconds} seconds to catch his breath.<br>Drag to aim, right-drag to look around, scroll to zoom. Arrow keys turn and tilt. ${key('V')} Take off or put on Lincoln’s hat. ${key('E')} Board, climb back in or step ashore. ${key('J')} Jump into the water with your line in. Use the map to visit the boat ramp, Town Beach or the starting dock.</p>
+   <p class="touch">Drag the round control to move. Push to the edge to jog or speed up a boat. Drag farther forward to sprint. Tap the boat prompt to board or land. Hold the cast prompt to cast or reel.</p><h2>Boats</h2><p>Find white dots on the map. Point at one to check its draft and fishing stance. The starting rowboat has oars only. Hold ${key('Shift')} to pull harder or engage the motor on a motor rowboat.</p>
+   <p>For shallow coves take a kayak. The canoe has a single paddle. Both fish seated, with 28% less casting distance. Stand on the bass boat or pontoon. One fast fish/ski boat is out on the lake. Use ${key('C')} aboard it to sit or stand.</p><h2>Water</h2><p>Wade to cast from the shallows. In deeper water the rod stows and you have ${swimSeconds} seconds to swim. Reach shallow water, a dock or a boat to recover. Wet clothes slow you on foot until dry.</p>
    <h2>Fish</h2><p>${key('B')} See the lakebed. Solid lines mark 10 ft intervals, dashes mark the 5 ft steps between them. Cast to see the bottom along your retrieve, your lure in gold and estimated plant cover in green.</p><p>Face open water. Hold ${key('Space')} or the cast button to build distance, then release. Let the lure settle. Hold again to retrieve and release to pause.</p>
    <p>${key('T')} Pick a lure &nbsp; ${key('R')} Cycle retrieves<br>${key('F')} Lift the rod &nbsp; ${key('Esc')} Bring in line</p>
    <h2>Land a fish</h2><p>Press again on the amber strike signal to set the hook. Mint means fish on. Reel when the fish rests and ease off as tension climbs. When Lincoln holds up the fish, drag to look around it or scroll to zoom. Press ${key('E')} or tap Release fish to let it go. Space won’t dismiss a catch. Select a fish in the log to inspect it again.</p>
@@ -328,6 +329,17 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
           scale = fullChart.span / rect.height
         const x = (e.clientX - rect.left - rect.width / 2) * scale + fullChart.x
         const z = (e.clientY - rect.top - rect.height / 2) * scale + fullChart.z
+        const boat = fleet.reduce((best, m) => {
+          const gap = Math.hypot(m.position.x - x, m.position.z - z)
+          return gap < best.gap ? { gap, m } : best
+        }, { gap: 9 * scale }).m
+        if (boat) {
+          const { spec } = boat.userData
+          $('probe').textContent = spec.name + ' · ' + spec.drive + ' · ' +
+            (spec.adjustable ? 'Sit or stand' : spec.seated ? 'Seated' : 'Standing') +
+            ' · ' + spec.draft + ' ft draft'
+          return
+        }
         const bottom = depth(x, z),
           away = Math.hypot(ui.pos.x - x, ui.pos.z - z) / 0.3048
         $('probe').textContent =
@@ -446,6 +458,12 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
         if (condition.firstChild.textContent !== text) condition.firstChild.textContent = text
       }
       $('cast').hidden = swimming || transferring || !!runner.resting
+      const stance = $('stance')
+      stance.hidden = !onBoat?.spec.adjustable || sim.state !== 'idle'
+      if (!stance.hidden && stance.dataset.pose !== String(onBoat.seated)) {
+        stance.dataset.pose = String(onBoat.seated)
+        stance.innerHTML = key('C') + (onBoat.seated ? ' Stand' : ' Sit')
+      }
       $('jump').hidden = !onBoat || sim.state !== 'idle'
       $('gear').hidden = swimming
 
@@ -458,11 +476,11 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
       let label = 'Hold ' + key('Space') + ' to cast',
         sub = '',
         meter = null
-      if (state === 'idle' && onBoat) sub = ft(depth(pos.x, pos.z)) + ' under boat'
+      if (state === 'idle' && onBoat) sub = onBoat.spec.name + (onBoat.seated ? ' · Seated' : ' · Standing') + ' · ' + ft(depth(pos.x, pos.z)) + ' deep'
       if (state === 'charge') {
         label = 'Release to cast'
         meter = sim.charge
-        sub = Math.round((19 + sim.charge * 44) * 3.281) + ' ft'
+        sub = Math.round(castRange(sim.charge, onBoat?.seated) * 3.281) + ' ft'
       }
       if (state === 'flight') label = 'Casting…'
       if (state === 'fish') {

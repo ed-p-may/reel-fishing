@@ -46,7 +46,7 @@ export function gunwale(pos, yaw, boat) {
   for (const s of [sign, -sign]) {
     const side = (s * Math.PI) / 2 - direction
     const delta = Math.atan2(Math.sin(side), Math.cos(side))
-    const p = offset(pos, 0.98 * boat.scale.x, 0, yaw + delta)
+    const p = offset(pos, boat.userData?.spec ? boat.userData.spec.beam / 2 + 0.22 : 0.98 * boat.scale.x, 0, yaw + delta)
     if (!pier(p.x, p.z) && height(p.x, p.z) < 0) return { ...p, delta }
   }
 }
@@ -118,7 +118,8 @@ export function landFish(scene, sim, pos, player, ui, sky, specimen, boat) {
       walked = progress
       const faceRail = smoothstep(time, returning ? 0.015 : 0.81, returning ? 0.36 : 1.6)
       landing.heading = sim.yaw + (rail?.delta || 0) * faceRail
-      landing.shift = rail ? faceRail * 0.342 : 0
+      const width = boat?.userData?.spec?.beam ?? 1.5
+      landing.shift = rail ? faceRail * (boat.userData?.seated ? 0.055 : width / 2 - 0.41) : 0
       const impact = returning && rail ? rail : water
       if ((!returning && last < 0.46 && time >= 0.46) || (returning && last > 0.62 && time <= 0.62))
         sky.splash(impact.x, impact.z, 1.23)
@@ -215,7 +216,8 @@ export function landFish(scene, sim, pos, player, ui, sky, specimen, boat) {
       const shore = returning ? 1 - smoothstep(time, 0.52, 1.54) : 0
       const center =
         lerp(-0.47 * gap, lerp(-0.84, -0.372, close), approach) - shore * (gap * 0.43 + 0.15)
-      const y = Math.max(feet + 1.62 - length * 0.255, length * 0.57)
+      const shoulder = boat?.userData?.seated ? 0.83 + (boat.userData.spec.seatRise || 0) : 1.62
+      const y = Math.max(feet + shoulder - length * 0.255, length * 0.57)
       eye.set(
         distance * width * Math.cos(azimuth),
         lerp(Math.max(1.23, feet + 1.72) - shore * 0.93, y + tilt - 0.082, close) - feet,

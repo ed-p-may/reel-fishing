@@ -27,7 +27,7 @@ Install on a fresh checkout or when dependencies change. Open <http://127.0.0.1:
 - Use [the coordinate and unit conventions](context/ARCHITECTURE.md#coordinates-and-units). Preserve agreement between casting, depth display, movement and the rendered bed.
 - Keep gameplay on current Eastern time. Use controlled clocks and weather in tests or private visual studies only.
 - Keep the repo private. Track the lockfile, editable Blender project and runtime data. Keep personal photos, metadata, recordings, review captures, secrets and scratch data out of Git and the bundle. Use `_private/` or `reference_images/` for local references. Inspect staged paths before pushing.
-- A normal build needs neither Blender nor raw survey data. Read [Editing Lincoln](README.md#editing-lincoln) before changing the rig. The generator overwrites **both** the editable and exported models. Protect manual edits first.
+- A normal build needs neither Blender nor raw survey data. Read [Editing Lincoln](README.md#editing-lincoln) for the rig or [Editing the fleet](context/BOATS.md#editing-the-fleet) for boats. Each generator overwrites **both** its editable and exported models. Protect manual edits first.
 - Keep the pnpm safeguards in `pnpm-workspace.yaml`. Do not expose the local server or publish the game as part of routine development.
 
 ## Before handing off

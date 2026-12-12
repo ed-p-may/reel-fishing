@@ -4,7 +4,7 @@ All module paths below are relative to [src/](../src/). The game runs in one bro
 
 ## From launch to frame
 
-1. [game.js](../src/game.js) inflates the terrain and parses Lincoln's GLB in parallel. [lake.js](../src/lake.js) needs `initLake` before sampling heights. `siteDocks` then moves dock seeds onto the mapped shoreline.
+1. [game.js](../src/game.js) inflates the terrain and parses the character and boat GLBs in parallel. [lake.js](../src/lake.js) needs `initLake` before sampling heights. `siteDocks` then moves dock seeds onto the mapped shoreline.
 2. [weather.js](../src/weather.js) supplies a shared clock and weather object. `observe` updates it in place and refreshes the UI. Startup continues while weather loads.
 3. `run` creates the renderer, camera, lighting, terrain, visitors, vegetation, player and fleet. [play.js](../src/play.js) connects input, simulation, camera and presentation.
 4. Each animation frame clamps elapsed time to 0–80 ms, updates boat motion, runs `controls.update`, updates plants, visitors, birds and sky, then renders through `sky.render`. The real lake clock runs independently of this animation time.
@@ -40,6 +40,8 @@ On hook set, play.js creates the specimen. On catch, it clears movement and pass
 
 ## Boats and hand contact
 
-Start with `boats` in models.js. The hull carries a mooring, speed, rain callback and `userData.rig`. The oar rack compensates for hull scale. `rowingRig` in motion.js drives the blades and hand targets. In play.js the active rig stows on transfer and blends between seated propulsion and standing fishing. Its output feeds `player.animate` and the blade wash in sky.js.
+[fleet.js](../src/fleet.js) defines the [seven hulls](BOATS.md), assigns the deeper berths first and checks navigation. Test draft in feet at the center and shoreline, pier and swim clearance at the sides. Test both boats’ axes for collisions so changing boats preserves a legal parking position.
+
+`boats` in models.js clones each named root with shared geometry and materials. Each instance owns its mooring, stance and `userData.rig`. In motion.js, `rowingRig` drives the blades, seat and hands. Stowing a paddle or oars leaves the fishing stance independent. In play.js, transfers use beam and deck height. The seat state affects cast range in fishing.js, the HUD in ui.js and the catch camera in landing.js. Sky rendering uses the hull dimensions and speed for the wake.
 
 A change to the gunwale, beam or seats can affect the camera, boarding reach, dock clearance, grip and landing point. Check `jumpTarget` in swimming.js and `gunwale` in landing.js. Visitor craft have their own `visitor` geometry and traffic logic.

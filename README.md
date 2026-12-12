@@ -6,18 +6,19 @@ Open **Stockbridge Bowl.html** in a recent desktop browser with WebGL 2. You can
 
 ## A first cast
 
-Face across the lake from the starting dock. Hold Space for about half a second, then release. Let the spoon fall for three or four seconds. Hold Space to reel slowly and release to pause. Watch for the rod to dip and the amber strike prompt. Press Space again to set the hook. Mint means fish on. Release Space when the fish runs or the tension prompt turns coral. If the line breaks, the tip springs back and the loose end curls. On a successful landing, the camera follows the fish from the water into Lincoln’s hand. On a dock he can take a few steps along the boards to reach it. Aboard a skiff, he turns toward an open side to land and release the fish. Drag to look around the catch and scroll to zoom. The species, length and estimated girth stay on screen until you press **E** or tap **Release fish**. Repeated Space presses cannot dismiss a catch. The lake keeps moving, and any active contour view returns when you release the fish. Open **L** later and select a catch to rotate the model in the log.
+Face across the lake from the starting dock. Hold Space for about half a second, then release. Let the spoon fall for three or four seconds. Hold Space to reel slowly and release to pause. Watch for the rod to dip and the amber strike prompt. Press Space again to set the hook. Mint means fish on. Release Space when the fish runs or the tension prompt turns coral. If the line breaks, the tip springs back and the loose end curls. On a successful landing, the camera follows the fish from the water into Lincoln’s hand. On a dock he can take a few steps along the boards to reach it. In a boat, he turns toward an open side to land and release the fish. Drag to look around the catch and scroll to zoom. The species, length and estimated girth stay on screen until you press **E** or tap **Release fish**. Repeated Space presses cannot dismiss a catch. The lake keeps moving, and any active contour view returns when you release the fish. Open **L** later and select a catch to rotate the model in the log.
 
 | Control | Action |
 |---|---|
 | WASD | Walk, swim or steer |
-| Shift + WASD | Jog, use the skiff’s outboard or paddle faster. Double-tap W and hold the second press to jog forward. |
+| Shift + WASD | Jog or increase boat speed. Double-tap W and hold the second press to jog forward. |
 | Option + W (Alt + W) | Sprint on land. Release Option to slow down or keep Shift held to ease into a jog. |
 | Drag, right-drag, wheel | Aim, look around Lincoln, zoom |
 | Arrows | Turn or tilt the camera |
 | Space or the cast prompt | Charge and cast, reel, set hook |
 | T, R, F | Open tackle box, cycle retrieve, lift rod |
 | E | Release a landed fish. Otherwise board the nearest boat, climb back aboard from the water or step ashore |
+| C | Switch between sitting and standing on the dual-console with the line in |
 | J | Jump into the water from a boat after retrieving your line |
 | B or the contour icon | Toggle 5 ft contours and the live cast cross-section |
 | G, M, L | Field guide, depth chart, catch log |
@@ -25,7 +26,7 @@ Face across the lake from the starting dock. Hold Space for about half a second,
 | V | Take off or put on Lincoln’s hat, including while holding a fish |
 | H, ? | Hide controls, open help |
 
-Tap the speaker for synthesized water sounds. On touchscreens, push the circular control partway to walk, to the edge to jog or speed up a boat, or beyond the forward edge to sprint, drag the view to turn, and tap the action prompts. The chart reports approximate survey depth and straight-line distance at the pointer. On the chart (**M**), choose **Boat ramp** for the west approach, **Town Beach** for the east lawn, or **Fishing dock** to return to the opening float and recall a skiff if needed. From either land start, walk straight down to the water before casting. Visiting a location reels in the line and leaves any boat behind. The five landing places and boats are gameplay additions. In-game movement does not establish real shoreline access.
+Tap the speaker for synthesized water sounds. On touchscreens, push the circular control partway to walk, to the edge to jog or speed up a boat, or beyond the forward edge to sprint, drag the view to turn, and tap the action prompts. The chart reports approximate survey depth and straight-line distance at the pointer. On the chart (**M**), choose **Boat ramp** for the west approach, **Town Beach** for the east lawn, or **Fishing dock** to return to the opening float and recall the rowboat if needed. From either land start, walk straight down to the water before casting. Visiting a location reels in the line and leaves any boat behind. The 43 docks and 33 boats are gameplay additions. In-game movement does not establish real shoreline access.
 
 Open **T** to see the six lures. Hover or move keyboard focus over a lure to turn it in the light. Select it to tie it on. The tackle box and the line use the same models. With reduced motion enabled or a second WebGL context unavailable, the tackle box uses still images of those models. The gold dot in lakebed view marks the lure so it stays visible at long range.
 
@@ -33,11 +34,17 @@ Open **T** to see the six lures. Hover or move keyboard focus over a lure to tur
 
 Press **B**, then cast. The camera rises and the water clears to show the lakebed. Solid lines mark 10 ft intervals. Dashed lines mark the 5 ft steps in between. These contours use the same depth grid as the simulation, draped over the terrain mesh. The gold marker moves to the simulated lure depth with a dashed line down to the bed. The cross-section runs from Lincoln along the cast. The gold dot follows the lure as it sinks and returns. The dashed segment shows clearance, green strokes indicate estimated vegetation, and the horizontal and vertical axes use different scales. This is a diagram of the line, without a physical simulation of slack, current or drag. Turn it off at any time with B.
 
-### Rowing and paddling
+### Boats
 
-Board with **E**. The skiff’s near oar stays tucked in until it clears the dock. Lincoln sits facing the stern to row a skiff, or faces the bow with a single paddle in a canoe. **W** moves the boat bow first, **S** reverses and **A/D** steer. Hold **Shift** while moving to switch to the skiff’s outboard or increase the canoe’s stroke rate.
+Press **E** to board the green rowboat at the opening dock. **W** moves bow first, **S** reverses and **A/D** steer. Hold **Shift** to pull harder. On the motor rowboat, Shift switches from oars to outboard. Right-drag to watch from the side.
 
-Hold **Space** to put the oars away and stand up to cast. After you retrieve the lure, release a catch or cancel the cast, Lincoln sits back down. Right-drag to watch the stroke from the side.
+Open **M** and point at or tap a white dot to identify a boat and check how much water it needs. Gold squares mark docks. Berths change when you reload. The only dual-console fish/ski boat starts at least 580 m from the fishing dock.
+
+- Both rowboats, the single-paddle canoe and the double-paddle kayak fish seated. Hold **Space** to stow the blades and cast. Sitting reduces casting distance by 28%. The kayak turns fastest and reaches the shallowest water.
+- Stand on the bass boat for slow electric trolling or on the broad fishing pontoon. The fast dual-console lets you choose either stance with **C**.
+- Retrieve your line before stepping ashore with **E** or jumping overboard with **J**. To change boats, land at another dock and walk up to the next boat.
+
+See the [fleet table and Blender instructions](context/BOATS.md) for speeds, drafts and visual references.
 
 ### Wading and swimming
 
@@ -71,13 +78,13 @@ Technique references include [MassWildlife trout tips](https://www.mass.gov/info
 
 ## Development
 
-Use Node 24 and pnpm 10. Run `pnpm install --frozen-lockfile`, `pnpm test` and `pnpm build`. The build embeds Three.js, its license, the game code, compressed local terrain and Lincoln’s rigged model into the HTML. Optional `pnpm start` serves only that build on 127.0.0.1 port 4173. The data files are already included.
+Use Node 24 and pnpm 10. Run `pnpm install --frozen-lockfile`, `pnpm test` and `pnpm build`. The build embeds Three.js, its license, the game code, compressed local terrain, Lincoln’s rigged model and the boat library into the HTML. Optional `pnpm start` serves only that build on 127.0.0.1 port 4173. The data files are already included.
 
 The level uses EPSG 26986 metres centered at E 50200, N 899900. Game X increases east and Z south. Y is relative to the 3DEP lake surface of 277.97 m. Local terrain transitions to the mapped waterline. Bilinear interpolation of the 2 m grid drives fishing and movement. Rendering uses a 4 m local mesh and 64 m hills. The two access areas use a 0.5 m mesh. The game blends the steep transition at the edge of the DEM into local ramp and lawn grades after interpolation. This leaves zero and negative heights unchanged. This adds no new survey measurements. The playable bounds extend about 1.38 km each way from the origin.
 
 ### Editing Lincoln
 
-The game loads the embedded copy of `data/lincoln.glb`. Run `pnpm build` after replacing that file. The reference photos stay outside the build. Blender is only needed to change the model.
+Run `pnpm build` after replacing `data/lincoln.glb`. The reference photos stay outside the build. Blender is only needed to change the model.
 
 Open [Lincoln.blend](assets/Lincoln.blend) to edit the rig. Both hats are hidden in the Outliner so the hair is visible. Include both hats, the 24-bone armature, vertex colors, skin weights, UVs and shape keys when exporting a replacement GLB. Preserve the mesh and bone names. Three.js drives the joints, clothing, hats and expressions in `src/models.js`.
 
