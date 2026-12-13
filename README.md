@@ -13,6 +13,7 @@ When you land a fish, the camera follows it into Lincoln's hand. On a dock he st
 | Control | Action |
 |---|---|
 | WASD | Walk, swim, or steer |
+| W + ↓ / ↑ while swimming | Dive / surface in deep water. You can also drag the view down or up. |
 | Shift + WASD | Jog or boost boat speed. Double-tap W and hold to jog forward. |
 | Option + W (Alt + W) | Sprint on land. Release Option to slow down, or hold Shift to drop to a jog. |
 | Drag, right-drag, wheel | Aim, look around Lincoln, zoom |
@@ -67,9 +68,13 @@ On the chart (**M**), hover or tap white dots to see each boat's drive, stance, 
 
 See [the fleet table and Blender notes](context/BOATS.md) for boat dimensions, speeds, and drafts.
 
-### Wading and swimming
+### Wading, swimming and diving
 
 Lincoln can jog indefinitely. Sprinting uses a separate **20-second** stamina bar while moving and recovers at two seconds per second when you slow down. Running stamina down to zero forces a **five-second** rest where Lincoln catches his breath before moving, boarding, or casting again (keep holding the sprint keys to resume automatically).
+
+Hold **W** or push the stick forward to swim breaststroke. Stop at the surface to tread water. To dive, swim into water deeper than about 7 ft and tilt the camera down with **↓** or a downward drag. Level the view to swim across the lakebed. Look up with **↑** or drag up while swimming forward to surface. The speaker turns on splashes, the pull of each stroke and the muffled wash underwater.
+
+The blue **Breath** bar gives you **20 seconds** underwater, even if you stop moving. It turns amber below five seconds. At zero, Lincoln rises automatically and treads water to catch his breath. A full refill takes four seconds at the surface. The separate **90-second swim stamina** bar keeps running throughout the dive and recovery.
 
 Lincoln stands about 6 ft 2 in tall, wearing a knit hat and gray sweats from November through March and a navy cap with a green-sleeved hoodie the rest of the year. You can wade and cast up to 1.33 m deep (0.87 to 1.68 m/s depending on depth); deeper water stows the rod and starts a 90-second swim timer. Reach water shallower than 1.21 m, a dock, or a boat (press **E** within 4.35 m) to recover. Soaked clothes slow walking speed by 38% at first and dry in 75 seconds out of water. Running out of swim stamina ends the run and restarts you at the boat ramp with your catch log saved.
 
@@ -135,7 +140,7 @@ A stride is the distance from one footfall to the next landing of that same foot
 
 - Revisit the crank close-up. The fingers can still look cylindrical and overlap the handle internally. Try a lighter thumb-and-index grip and verify contact through a full crank revolution.
 - Check the low bend of the left elbow during the fish hold. Preserve contact with the fish's mouth throughout pickup and release.
-- Refine the fixed right fist when the rod is stowed, particularly in swimming and climbing poses. Check oar and paddle contact before changing the wrist.
+- Refine the fixed right fist when the rod is stowed, particularly when climbing. Swimming mirrors the open left hand. Check oar and paddle contact before changing the wrist.
 - Watch the overlap of the boots and thighs at sprint recovery on slopes. Check toe clearance, foot sliding and transitions into wading before adjusting stride or hip height again.
 
 To regenerate the original rig from the project root, use the following command with Blender 5.3. **This overwrites both the Blender file and the GLB.** Save any manual edits separately first.

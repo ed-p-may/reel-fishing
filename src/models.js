@@ -202,7 +202,7 @@ function lakeMaterial(material, wet) {
       'varying float aboveLake;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
-        'outgoingLight*=mix(vec3(.064,.19,.24),vec3(1.),smoothstep(-.3,.02,aboveLake));\n#include <opaque_fragment>',
+        'outgoingLight*=mix(cameraPosition.y<0.?vec3(.62,.83,.89):vec3(.064,.19,.24),vec3(1.),smoothstep(-.3,.02,aboveLake));\n#include <opaque_fragment>',
       )
   }
   if (wet) {
@@ -533,6 +533,18 @@ export function lincoln(scene, month, model) {
   const free = hand(body, -1, model),
     grip = hand(body, 1, model)
   const { express, toggleHat } = dress(model, body, head, legs, arms, winter, cloth)
+  // During the bilateral stroke reflect the open hand in the swimmer's
+  // sagittal plane. Keep the original closed grip for the rod and boat.
+  const fist = model.getObjectByName('HandR')
+  const openHand = model.getObjectByName('HandL').clone()
+  openHand.name = 'SwimHand'
+  openHand.visible = false
+  openHand.bindMode = T.DetachedBindMode
+  openHand.scale.x *= -1
+  openHand.onBeforeRender = openHand.onBeforeShadow = () => {
+    openHand.bindMatrixInverse.copy(body.matrixWorld).invert()
+  }
+  body.add(openHand)
   hips.attach(model.getObjectByName('Pelvis'))
   // Let the head settle just forward of the shoulders above the collar.
   head.position.set(0, 1.578, -0.034)
@@ -563,6 +575,8 @@ export function lincoln(scene, month, model) {
     tip,
     jaw,
     toggleHat,
+    hands: [free.palm, grip.palm],
+    head,
     shoes: legs.map((l) => l.ankle),
     animate(
       t,
@@ -663,8 +677,19 @@ export function lincoln(scene, month, model) {
             smoothstep(progress, 0.67, 1)
         } else heading.rotation.y *= 1 - smoothstep(progress, 0.74, 1)
       }
-      const stroke = t * 4.1,
-        breath = 0.77 * Math.sin(t * 1.68) + 0.23 * Math.sin(t * 3.36 - 0.4)
+      const cycle = swimmer.phase || 0
+      const drive = swimmer.effort || 0
+      const below = smoothstep(swimmer.depth || 0, 0, 0.65)
+      // One continuous pull, breath, recovery, whip and a long, quiet glide.
+      const pulse = (a, b, c, d) => smoothstep(cycle, a, b) - smoothstep(cycle, c, d)
+      const sweep = pulse(0, 0.22, 0.23, 0.42)
+      const gather = pulse(0.09, 0.34, 0.4, 0.63)
+      const inhale = pulse(0.1, 0.36, 0.38, 0.64) * (1 - 0.82 * below)
+      const tuck = pulse(0.31, 0.54, 0.54, 0.72)
+      const whip = pulse(0.43, 0.6, 0.6, 0.78)
+      const scull = Math.sin(cycle * 2 * Math.PI)
+      const tread = (1 - drive) * (1 - below)
+      const breath = 0.77 * Math.sin(t * 1.68) + 0.23 * Math.sin(t * 3.36 - 0.4)
       const deep = smoothstep(water, 0.7, 1.33) * (1 - swim) * (1 - climb)
       const wade = smoothstep(water, 0, 0.73) * (1 - swim)
       const winded =
@@ -682,18 +707,17 @@ export function lincoln(scene, month, model) {
         stoop * 0.615 -
         lower * 0.36
       const dip = Math.sin(2 * phase) * 0.034
-      body.rotation.x = lerp(lean, -1.425, swim)
-      // With the torso prone the local Y axis runs along the spine.
-      // Roll around it so the recovering shoulder rises without sinking the head.
+      const incline = -Math.PI / 2 + 0.114 + 0.29 * inhale - (swimmer.tilt || 0) * below
+      body.rotation.x = lerp(lean, lerp(incline, -0.42 + 0.04 * scull, tread), swim)
       body.rotation.y =
         -0.59 * cast +
         0.34 * follow +
         0.11 * reach +
-        lerp(stride * (0.104 + 0.041 * run + 0.055 * sprint), -0.43 * Math.cos(stroke), swim) +
+        lerp(stride * (0.104 + 0.041 * run + 0.055 * sprint), 0, swim) +
         0.18 * crankPose -
         0.2 * brace
       body.rotation.z =
-        lerp(-0.038 * stride, 0.042 * Math.sin(stroke), swim) - 0.043 * brace + 0.055 * reach
+        lerp(-0.038 * stride, 0, swim) - 0.043 * brace + 0.055 * reach
       const rest = (1 - move) * (1 - swim) * (1 - seat) * (1 - vault)
       const settle = rest * Math.sin(0.83 * t + 0.36 * Math.sin(0.65 * t))
       body.rotation.y += 0.024 * settle
@@ -705,6 +729,9 @@ export function lincoln(scene, month, model) {
         0.09 * brace -
         0.008 * carry -
         0.88 * body.scale.y * Math.sin(lean) * (1 - swim)
+      // Rotate about the pelvis, keeping the hips submerged as the chest lifts.
+      const hip = lerp(-0.167 - 0.133 * tuck + 0.022 * inhale, -0.5 + 0.036 * scull, tread)
+      body.position.z -= swim * 0.88 * body.scale.y * Math.sin(body.rotation.x)
       body.position.y = lerp(
         breath * 0.002 +
           0.86 * (1 - Math.cos(lean)) -
@@ -715,7 +742,7 @@ export function lincoln(scene, month, model) {
           0.088 * brace -
           0.05 * cast -
           0.065 * vault,
-        -0.176 + 0.028 * Math.cos(stroke),
+        hip - 0.88 * body.scale.y * Math.cos(body.rotation.x),
         swim,
       )
       if (climb) {
@@ -738,7 +765,7 @@ export function lincoln(scene, month, model) {
           0.024 * move * Math.cos(phase * 2 - 0.48) +
           0.022 * breath -
           0.044 * rest * (1 - lift) * (1 + Math.sin(t * 1.13)),
-        1.245,
+        lerp(0.48 + 0.69 * inhale - 0.28 * below, 0.4, tread),
         swim,
       )
       head.rotation.y =
@@ -749,8 +776,10 @@ export function lincoln(scene, month, model) {
         ) -
         body.rotation.y * 0.62 -
         0.49 * smoothstep(lift, 0.54, 1)
-      head.rotation.z =
-        -body.rotation.z * 0.6 + 0.059 * lift + swim * 0.3 * Math.max(0, Math.sin(stroke))
+      head.rotation.y *= 1 - swim * (1 - tread)
+      head.rotation.z = -body.rotation.z * 0.6 + 0.059 * lift
+      openHand.visible = swim > 0.995
+      fist.visible = !openHand.visible
       express(t, lift, brace)
       legs.forEach(({ leg, knee, ankle }, i) => {
         // Restore bind offsets before transitioning from running into a boat or swim.
@@ -776,7 +805,7 @@ export function lincoln(scene, month, model) {
             lean +
             (climb ? 0.19 : 0.61) * vault * s +
             0.31 * crouch,
-          0.03 + 0.221 * s * Math.sin(stroke * 2),
+          lerp(0.036 + 0.59 * tuck, 1.45 + 0.13 * s * scull, tread),
           swim,
         )
         // A climbing knee clears the gunwale without folding through the chest.
@@ -787,8 +816,14 @@ export function lincoln(scene, month, model) {
         leg.rotation.x = Math.min(2.19, leg.rotation.x)
         leg.rotation.y = -body.rotation.y - 0.11 * stride * (1 - swim)
         leg.rotation.z = -s * (0.065 + 0.09 * brace + 0.06 * cast) - body.rotation.z
-        knee.rotation.x = -lerp(Math.min(2.36, bend), 0.225 + 0.21 * s * Math.cos(stroke * 2), swim)
-        ankle.rotation.y = ankle.rotation.z = 0
+        const spread = lerp(0.15 * tuck + 0.3 * whip - 0.036, 0.56 + 0.12 * s * scull, tread)
+        leg.rotation.z = lerp(leg.rotation.z, -s * spread, swim)
+        const churn = Math.cos(cycle * Math.PI * 2) * s
+        leg.rotation.y += s * swim * lerp(0.29 * tuck - 0.85 * whip, 0.43 * churn, tread)
+        const fold = lerp(0.09 + 1.94 * tuck, 1.53 + 0.28 * s * scull, tread)
+        knee.rotation.x = -lerp(Math.min(2.36, bend), fold, swim)
+        ankle.rotation.y = s * swim * lerp(0.92 * whip, 0.45 + 0.34 * churn, tread)
+        ankle.rotation.z = s * swim * lerp(-0.36 * (1 - whip), -0.21 * scull, tread)
         ankle.rotation.x = lerp(
           -leg.rotation.x +
             bend -
@@ -796,7 +831,7 @@ export function lincoln(scene, month, model) {
             (0.69 + 0.38 * run) * recovery +
             (climb ? 0.03 : 1.22) * vault -
             0.24 * run * Math.max(0, swing),
-          1.27 + 0.26 * s * Math.sin(stroke * 2),
+          lerp(-1.46 + 0.09 * scull + 0.61 * tuck + 1.1 * whip, -0.37 + 0.36 * churn, tread),
           swim,
         )
       })
@@ -977,12 +1012,13 @@ export function lincoln(scene, month, model) {
             lift * smoothstep(sim.length || 0, 8, 24),
           )
         }
-        const cycle = stroke + Math.PI * i
+        // Body-local +Y points forward when prone. Keep both palms just
+        // below the surface on the catch, then fold in beneath the chin.
         wrist.lerp(
           temp.set(
-            s * (0.46 - 0.062 * Math.cos(cycle)),
-            1.28 + 0.59 * Math.sin(cycle) - 0.22 * Math.cos(cycle),
-            -0.2 * Math.cos(cycle) - 0.035,
+            s * lerp(0.13 + 0.59 * sweep, 0.67 + 0.14 * scull, tread),
+            lerp(1.944 - 0.564 * gather - 0.16 * sweep, 1.39 - 0.031 * scull + 0.043 * Math.cos(cycle * 2 * Math.PI), tread),
+            lerp(-0.154 - 0.26 * gather + 0.068 * sweep, -0.33 - 0.12 * Math.cos(cycle * 2 * Math.PI), tread),
           ),
           swim,
         )
@@ -998,7 +1034,16 @@ export function lincoln(scene, month, model) {
           temp.set(s * 0.233, transfer.boat.position.y + transfer.boat.userData.spec.deck + 0.114 - root.position.y, rail + 0.058)
           wrist.lerp(toBody(temp), contact)
         }
-        if (i) palm.quaternion.slerp(neutral, Math.max(swim, vault))
+        if (i) palm.quaternion.slerp(neutral, vault)
+        if (swim) {
+          axis.set(1, 0, 0)
+          turn.setFromAxisAngle(axis, lerp(1.43 - gather * 1.12, 0.23 + scull * 0.26, tread))
+          axis.set(0, 0, 1)
+          turn.multiply(oarTurn.setFromAxisAngle(axis, s * 1.4))
+          axis.set(0, 1, 0)
+          turn.premultiply(oarTurn.setFromAxisAngle(axis, -s * sweep * drive * 0.78))
+          palm.quaternion.slerp(turn, swim)
+        }
         if (driving) {
           // As the oars fold, elbows come in and hands rest on the thighs.
           const target = aim.set(s * 0.171, 0.332, -0.318)
@@ -1031,10 +1076,10 @@ export function lincoln(scene, month, model) {
         }
         arms[i].solve(
           wrist,
-          swim * (0.76 + 0.42 * Math.cos(cycle)) + 0.6 * vault + cast * 0.43,
+          swim * (0.33 + 0.1 * gather) + 0.6 * vault + cast * 0.43,
           0.006 * breath +
             0.015 * s * stride -
-            0.016 * release * (1 - i) +
+            0.016 * release * (1 - i) * (1 - swim) +
             0.021 * brace -
             0.065 * (rowing?.lean || 0) * seat,
           rest * (1 - cast) * (1 - reach),

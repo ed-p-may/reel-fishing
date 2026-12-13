@@ -2,8 +2,8 @@ import clips from '../data/sounds.json' with { type: 'json' }
 
 // One context for the tab. Decode the embedded bank only on the first speaker tap.
 export function mixer() {
-  let ctx, bank, master, suspendTimer
-  let enabled = false, paused = false
+  let ctx, bank, master, filter, suspendTimer
+  let enabled = false, paused = false, submerged = false
   const loops = new Map()
   const playing = new Set()
   const audible = () => enabled && !paused && !document.hidden
@@ -56,7 +56,10 @@ export function mixer() {
       ctx = new AudioContext()
       master = ctx.createGain()
       master.gain.value = 0
-      master.connect(ctx.destination)
+      filter = ctx.createBiquadFilter()
+      filter.type = 'lowpass'
+      filter.frequency.value = 22000
+      master.connect(filter).connect(ctx.destination)
       breeze()
       document.addEventListener('visibilitychange', sync)
       const bytes = Uint8Array.from(atob(document.getElementById('sounds').textContent), c => c.charCodeAt(0))
@@ -125,6 +128,11 @@ export function mixer() {
 
   return {
     toggle, play, loop, fade,
+    underwater(on) {
+      if (!filter || submerged === on) return
+      submerged = on
+      filter.frequency.setTargetAtTime(on ? 650 : 22000, ctx.currentTime, 0.065)
+    },
     get active() {
       return !!bank && audible() && ctx.state === 'running'
     },

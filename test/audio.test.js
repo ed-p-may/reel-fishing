@@ -172,3 +172,24 @@ test('a passing outboard fades with distance and goes quiet when the visitor lea
   sound.environment(0.1, { altitude: 0.4 })
   assert.equal(loops.size, 0)
 })
+
+test('surface sweeps and kicks splash, submerged pulls stay muffled and the bed fades on exit', () => {
+  const { sound, mix, hits, loops } = listen()
+  let muffled
+  mix.underwater = on => { muffled = on }
+  sound.swim('entry')
+  sound.swim('pull')
+  sound.swim('kick')
+  assert.equal(hits.filter(h => h.name.startsWith('splash')).length, 3)
+  assert.equal(hits.filter(h => h.name.startsWith('pull')).length, 2)
+  sound.underwater(true)
+  assert.ok(muffled && loops.has('submerged'))
+  hits.length = 0
+  sound.swim('pull', true)
+  assert.deepEqual(hits.map(h => h.name.slice(0, -1)), ['pull'])
+  sound.underwater(false)
+  assert.ok(!muffled && !loops.has('submerged'))
+  mix.active = false
+  sound.swim('kick')
+  assert.equal(hits.length, 1)
+})

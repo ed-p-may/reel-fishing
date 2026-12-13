@@ -16,7 +16,7 @@ The first level is **Stockbridge Bowl in Stockbridge, Massachusetts**, near Leno
 | Explore the ecology | The optional, searchable Lake Ecology book explains all six species, their habitat and how encounters work. Compare each species across four seasons with lake maps and depth ranges. Label survey examples and simulated conditions separately. Reading pauses the action and leaves tackle unchanged. All articles work offline. |
 | Try a technique | Change lure, retrieve and rod action. Resident fish use local cover, depth, temperature, oxygen, food and light. A retrieve can miss every fish. The field guide and optional cast section show estimated water conditions. The guide and simulation use the same species profiles. |
 | Land a fish | A strike moves the rod and angler and gives a visible cue. Set the hook, manage tension, risk a break and bring the fish to hand. Keep the lake in view. Show species, length and estimated girth until explicit release. Log the catch once. |
-| Explore the shoreline | Walk, jog, sprint, wade or swim. Wet clothing slows travel. Sprint exhaustion forces a short rest. Swim exhaustion ends the outing and preserves the log. |
+| Explore the shoreline | Walk, jog, sprint, wade, swim or dive. Tilt down while swimming forward to explore underwater. Empty lungs trigger an automatic ascent. Wet clothing slows travel. Sprint exhaustion forces a short rest. Swim exhaustion ends the outing and preserves the log. |
 | Explore by boat | Start with oars. Find [seven boat types](BOATS.md) at docks, row, paddle or motor, fish seated or standing as the boat allows, jump out and reboard. Keep swimmers and visitor boats seasonal. |
 
 ## Fidelity and limits

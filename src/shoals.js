@@ -61,14 +61,14 @@ export function shoals(scene) {
     return mesh
   })
   const transform = new T.Object3D(), tint = new T.Color()
-  return (population, pos, survey) => {
+  return (population, pos, survey, dive = 0) => {
     wave.value = population.time
     for (const mesh of meshes) mesh.count = 0
     for (const f of population.near) {
       const mesh = meshes[f.id]
       if (mesh.count >= mesh.instanceMatrix.count) continue
       const dist = Math.hypot(f.x - pos.x, f.z - pos.z)
-      if (dist > (survey ? 82 : 26) || (!survey && f.feet * (1 + 3 * f.env.silt) > 12)) continue
+      if (dist > (survey ? 82 : 26) || (!survey && Math.abs(f.feet - dive / 0.3048) * (1 + 3 * f.env.silt) > 12)) continue
       transform.position.set(f.x, -0.3048 * f.feet, f.z)
       transform.rotation.y = -f.bearing
       transform.scale.setScalar(f.length * 0.0254)

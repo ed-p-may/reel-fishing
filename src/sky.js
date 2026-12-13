@@ -1,3 +1,4 @@
+import { underwater } from './underwater.js'
 import { mouths } from './water.js'
 import { plants } from './habitat.js'
 import * as T from 'three'
@@ -86,8 +87,40 @@ void main(){
  base=mix(base,shade*mix(vec3(.15,.23,.36),vec3(1.),day),puff*.94);
  gl_FragColor=vec4(base+(hash(gl_FragCoord.xy)-.5)*.006,1.);
 }`
+// Keep the regular lake plane for fishing. While swimming, concentrate the
+// vertices around the swimmer and extend the outermost cells across the lake.
+const strokeWaves = `
+uniform bool swimming;
+uniform vec4 eddies[6];
+uniform vec2 impulse[6];
+uniform vec3 swimmerHead;
+uniform float strokePower;
+vec3 waveAt(vec2 p, int i){
+  vec4 e=eddies[i];
+  vec2 delta=p-e.xy-impulse[i]*e.z*.26;
+  float r=length(delta);
+  float push=dot(delta/(r+.04),impulse[i]);
+  float wave=r-.81*e.z+.021*sin(12.*delta.x+7.*delta.y);
+  float force=e.w*(.73+.55*push)*exp(-1.18*e.z);
+  float crest=exp(-abs(wave)*12.)+.55*exp(-abs(wave+.2)*16.);
+  return vec3(wave,force,crest);
+}`
+const swimVertex = strokeWaves + `
+varying vec3 wp;
+void main(){
+  wp=(modelMatrix*vec4(position,1.)).xyz;
+  if(swimming){
+    for(int i=0;i<6;i++){
+      vec3 w=waveAt(wp.xz,i);
+      wp.y+=.052*w.y*w.z*cos(w.x*30.);
+    }
+    float r=distance(wp.xz,swimmerHead.xy);
+    wp.y+=.044*swimmerHead.z*exp(-abs(r-.18)*13.);
+  }
+  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+}`
 const waterShader =
-  noise +
+  noise + strokeWaves +
   `
 uniform sampler2D mirror, growth, bathy;
 uniform bool topo;
@@ -95,9 +128,8 @@ uniform float runoff;
 uniform vec3 mouthA,mouthB;
 uniform vec2 size,hit,hull,heading;
 uniform float moving,propWash,hullLength;
-uniform bool swimming;
 uniform float age,impact,beam;
-uniform vec3 lineEntry, wash[2];
+uniform vec3 lineEntry, wash[2], heels[2];
 float waves(vec2 p){
  float t=time*(.6+wind*.45);
  mat2 m=mat2(.87,.5,-.5,.87);
@@ -151,19 +183,43 @@ void main(){
  foam+=impact*ring*.22;
  slope+=rel/(.04+length(rel))*cos(26.*r-age*18.)*.23*ring*impact;
  foam+=impact*(ring*(.33+.41*far)+.7*exp(-r*4./spread-age*3.));
- if(moving>0.){
+ if(swimming && distance(p,hull)<6.){
+   // Unlike the continuous displacement of a hull, each pair of hands
+   // and boots leaves its own short-lived rings behind in world space.
+   for(int i=0;i<6;i++){
+     vec4 e=eddies[i];
+     vec2 delta=p-e.xy;
+     float age=e.z;
+     float r=length(delta);
+     vec3 w=waveAt(p,i);
+     float ridge=w.y*w.z;
+     slope+=delta/(r+.03)*(.74*ridge*sin(30.*w.x)+.19*w.y*exp(-r*5.));
+     float kick=smoothstep(.69,.83,e.w);
+     foam+=(.52*ridge+.95*w.y*exp(-5.*r-1.7*age))*(1.-.47*kick);
+   }
+   // A broad rolling bulge above each heel during recovery. Light breaks up
+   // across the raised water before the feet sweep outward.
+   for(int i=0;i<2;i++){
+     vec2 delta=p-heels[i].xy;
+     float r=length(delta);
+     float pressure=heels[i].z*exp(-r*r*10.);
+     slope+=delta/(r+.035)*pressure*.22*sin(21.*r-time*5.);
+     foam+=pressure*.24*smoothstep(.22,.76,noise(p*10.+time*.43));
+   }
+   vec2 rel=p-swimmerHead.xy;
+   float along=-dot(rel,heading);
+   float width=abs(dot(rel,vec2(heading.y,-heading.x)));
+   float r=length(rel);
+   float collar=exp(-18.*abs(r-.19-.036*sin(time*4.+r*4.)))*swimmerHead.z;
+   float trail=exp(-abs(width-.21-.17*along)*10.)*smoothstep(-.15,.35,along)*exp(-max(0.,along)*1.04);
+   float swash=noise(p*9.+heading*time*.65);
+   slope+=rel/(.03+r)*(.34*collar+.21*trail*strokePower);
+   foam+=(.84*collar+.63*trail*strokePower)*(.36+.83*swash);
+ }
+ if(moving>0. && !swimming){
   vec2 aft=p-hull;
   aft+=vec2(heading.y,-heading.x)*.115*sin(time*5.8)*(1.-smoothstep(.3,.6,beam));
   float along=-dot(aft,heading);
-  if(swimming){
-   float kick=sin(time*8.2);
-   float across=dot(p-hull,vec2(heading.y,-heading.x));
-   float path=abs(across-.13*sin(time*8.2+along*4.1));
-   float churn=exp(-12.*path*path)*smoothstep(-.35,.17,along)*exp(-max(0.,along)*1.03);
-   float bubbles=smoothstep(.31,.72,noise(p*12.+heading*time*3.1));
-   foam+=moving*churn*(.24+1.24*bubbles)*(.68+.32*kick*kick);
-   slope+=.12*churn*vec2(sin(across*32.+time*7.),cos(along*23.-time*11.));
-  }
   float crossTrack=dot(aft,vec2(heading.y,-heading.x));
   if(propWash>0.){
    // White water trails the transom. Keep the paddle boats' blade rings distinct.
@@ -224,6 +280,13 @@ void main(){
  }
  float opacity=clamp(.56+.5*fres+.26*smoothstep(2.,13.,dist)+glitter+foam*.5,.44,1.);
  opacity=mix(opacity,1.,.7*plume);
+ if(swimming){
+   float visibility=1.-smoothstep(2.,8.,dist);
+   opacity=mix(opacity,.41+.19*fres+.27*foam+.055*sin(19.*p.y+6.*p.x+time*3.+3.*b),
+      visibility*swimmerHead.z);
+   float close=1.-smoothstep(.19,.65,distance(p,swimmerHead.xy));
+   col=mix(col,deep,.34*close*swimmerHead.z*(1.-min(foam,1.)));
+ }
  if(topo) opacity=mix(.19+.08*fres,opacity,smoothstep(75.,180.,dist));
  gl_FragColor=vec4(col,opacity);
 }`
@@ -258,12 +321,17 @@ export function lighting(scene, renderer, camera) {
     hit: new T.Vector2(),
     lineEntry: new T.Vector3(),
     wash: [new T.Vector3(), new T.Vector3()],
+    heels: [new T.Vector3(), new T.Vector3()],
     hull: new T.Vector2(),
     heading: new T.Vector2(),
     moving: 0,
     hullLength: 0,
     propWash: 0,
     swimming: false,
+    eddies: Array.from({ length: 6 }, () => new T.Vector4(0, 0, 99, 0)),
+    impulse: Array.from({ length: 6 }, () => new T.Vector2()),
+    swimmerHead: new T.Vector3(),
+    strokePower: 0,
   }))
     u[k] = { value }
   const growth = new T.DataTexture(new Uint8Array(600 * 600), 600, 600, T.RedFormat)
@@ -293,10 +361,17 @@ export function lighting(scene, renderer, camera) {
     }),
   )
   sky.renderOrder = -2
+  const flat = new T.PlaneGeometry(2100, 2850)
+  const near = new T.PlaneGeometry(7, 7, 160, 160)
+  const grid = near.attributes.position
+  for (let i = 0; i < grid.count; i++) {
+    if (Math.abs(grid.getX(i)) === 3.5) grid.setX(i, Math.sign(grid.getX(i)) * 3000)
+    if (Math.abs(grid.getY(i)) === 3.5) grid.setY(i, Math.sign(grid.getY(i)) * 3000)
+  }
   const water = new T.Mesh(
-    new T.PlaneGeometry(2100, 2850),
+    flat,
     new T.ShaderMaterial({
-      vertexShader,
+      vertexShader: swimVertex,
       fragmentShader: waterShader,
       transparent: true,
       uniforms: u,
@@ -357,6 +432,7 @@ export function lighting(scene, renderer, camera) {
     }),
   )
   lens.frustumCulled = false
+  const { pass: submerged, bubbles } = underwater(camera, frame, u, noise)
   // A feathered shoe shadow keeps the stance leg anchored under diffuse skies.
   const footShade = new T.Mesh(
     new T.PlaneGeometry(0.79, 0.445),
@@ -402,7 +478,7 @@ export function lighting(scene, renderer, camera) {
       shininess: 90,
       depthWrite: false,
     }),
-    62,
+    62 + 6 * 24,
   )
   const bead = new T.Object3D(),
     up = new T.Vector3(0, 1, 0),
@@ -410,25 +486,33 @@ export function lighting(scene, renderer, camera) {
   particles.renderOrder = 3
   particles.frustumCulled = false
   scene.add(particles)
-  function spray() {
-    const t = u.age.value,
-      k = u.impact.value
-    particles.visible = t < 0.8
-    if (!particles.visible) return
+  let nextEddy = 0
+  const contact = new T.Vector3()
+  function spray(dt) {
     particles.count = 0
+    burst(u.hit.value, u.age.value, u.impact.value, 62)
+    for (const e of u.eddies.value) {
+      e.z += dt
+      if (e.w > 0.4) burst(e, e.z, e.w > 0.7 ? 0.5 : 0.71, e.w > 0.7 ? 12 : 24)
+    }
+    particles.visible = particles.count > 0
+    particles.instanceMatrix.needsUpdate = true
+  }
+  function burst(point, t, k, count) {
+    if (t >= 0.8) return
     const visibility =
       1 +
       clamp(
-        (Math.hypot(camera.position.x - u.hit.value.x, camera.position.z - u.hit.value.y) - 6) / 32,
+        (Math.hypot(camera.position.x - point.x, camera.position.z - point.y) - 6) / 32,
       ) *
         4.2
-    for (let i = 0; i < 62; i++) {
+    for (let i = 0; i < count; i++) {
       const angle = i * 2.39996,
         speed = (0.27 + (0.94 * (i % 13)) / 13) * k
       const y = t * (k * (1.2 + (2 * (i % 17)) / 17) - 4.905 * t)
       if (y <= 0) continue
       const r = (t + 0.04) * speed
-      bead.position.set(u.hit.value.x + r * Math.cos(angle), y, u.hit.value.y + r * Math.sin(angle))
+      bead.position.set(point.x + r * Math.cos(angle), y, point.y + r * Math.sin(angle))
       const radius = (0.002 + (0.0065 * (i % 7)) / 7) * k * visibility
       bead.scale.set(radius, radius * (1 + 0.31 * Math.abs(2 - 9 * t)), radius)
       bead.quaternion.setFromUnitVectors(
@@ -444,7 +528,6 @@ export function lighting(scene, renderer, camera) {
       bead.updateMatrix()
       particles.setMatrixAt(particles.count++, bead.matrix)
     }
-    particles.instanceMatrix.needsUpdate = true
   }
   function update(w, t, dt) {
     if (season !== w.month) {
@@ -477,7 +560,7 @@ export function lighting(scene, renderer, camera) {
     u.wind.value = clamp(0.18 + w.wind / 9, 0.18, 2.2)
     u.dusk.value = dusk
     u.age.value += dt
-    spray()
+    spray(dt)
     u.rain.value = w.rain ? 1 : 0
     light.position.copy(camera.position).addScaledVector(h < 0 ? moon : sun, 72)
     light.target.position.copy(camera.position)
@@ -533,6 +616,8 @@ export function lighting(scene, renderer, camera) {
       u.topo.value = enabled
     },
     wake(pos, yaw, speed, boat, swimming) {
+      water.geometry = swimming ? near : flat
+      water.position.set(swimming ? pos.x : 0, 0, swimming ? pos.z : 0)
       u.swimming.value = swimming
       u.beam.value = boat ? boat.beam * 0.42 : 0.259
       u.hull.value.set(pos.x, pos.z)
@@ -540,6 +625,38 @@ export function lighting(scene, renderer, camera) {
       u.moving.value = Math.min(1, speed)
       u.hullLength.value = boat?.length || 0
       u.propWash.value = boat ? clamp((speed - 1) / 2.7) : 0
+    },
+    stroke(player, swimmer, dt) {
+      bubbles(player, swimmer, dt)
+      if (!swimmer.swimming) return
+      player.head.getWorldPosition(contact)
+      const surface = 1 - T.MathUtils.smoothstep(swimmer.depth, 0.04, 0.57)
+      u.swimmerHead.value.set(contact.x, contact.z, surface)
+      u.strokePower.value = surface * swimmer.effort * (0.48 + 0.52 * Math.sin(swimmer.phase * Math.PI))
+      for (const [i, shoe] of player.shoes.entries()) {
+        shoe.getWorldPosition(contact)
+        const lift = 1 - T.MathUtils.smoothstep(Math.abs(contact.y), 0.18, 0.46)
+        u.heels.value[i].set(contact.x, contact.z, lift * surface * swimmer.effort)
+      }
+      if (!surface) return
+      for (const [i, hand] of player.hands.entries()) {
+        hand.getWorldPosition(contact)
+        const pressure = (1 - T.MathUtils.smoothstep(Math.abs(contact.y), 0.08, 0.48))
+        u.wash.value[i].set(contact.x, contact.z, pressure * surface * (0.3 + 0.58 * swimmer.effort))
+      }
+      if (!swimmer.beat) return
+      const pull = swimmer.beat === 'pull'
+      if (!pull && swimmer.effort < 0.3) return
+      for (const [i, joint] of (pull ? player.hands : player.shoes).entries()) {
+        joint.getWorldPosition(contact)
+        const power = surface * (0.28 + (pull ? 0.41 : 0.6) * swimmer.effort)
+        const { x, y } = u.heading.value
+        const side = (i ? 1 : -1) * (pull ? 0.88 : 0.47)
+        const aft = pull ? 0.47 : 0.88
+        u.impulse.value[nextEddy].set(-y * side - x * aft, x * side - y * aft)
+        u.eddies.value[nextEddy].set(contact.x, contact.z, 0, power)
+        nextEddy = (nextEddy + 1) % u.eddies.value.length
+      }
     },
     clearWash() {
       for (const v of u.wash.value) v.z = 0
@@ -557,6 +674,18 @@ export function lighting(scene, renderer, camera) {
     },
     render(close = 0) {
       renderer.getDrawingBufferSize(size)
+      if (camera.position.y < 0) {
+        const wet = shower.visible
+        shower.visible = water.visible = false
+        frame.setSize(size.x, size.y)
+        renderer.setRenderTarget(frame)
+        renderer.render(scene, camera)
+        renderer.setRenderTarget(null)
+        renderer.render(submerged, camera)
+        water.visible = true
+        shower.visible = wet
+        return
+      }
       const k = Math.min(0.72, 1100 / size.x)
       target.setSize(Math.floor(size.x * k), Math.floor(size.y * k))
       reflected.copy(camera)

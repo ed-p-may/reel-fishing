@@ -4,7 +4,7 @@ import { rampStart, beachStart, roads } from './access.js'
 import { chartMarkers, lesson } from './lessons.js'
 import { profile } from './profile.js'
 import { restSeconds, sprintSeconds } from './motion.js'
-import { swimSeconds } from './swimming.js'
+import { swimSeconds, breathSeconds } from './swimming.js'
 import { plants } from './habitat.js'
 import { gis, docks, depth } from './lake.js'
 import { anatomy, showFish } from './fish.js'
@@ -131,7 +131,8 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
  <button class="touch" id="stick" aria-label="Move or steer"><i></i></button><section id="gear"><button id="tackle"></button><button id="action" title="Change retrieve (R)"></button></section>
  <canvas id="profile" hidden width="632" height="364" aria-label="Cast cross-section"></canvas>
  <section id="center"><div id="boarding"><button id="boat"></button><button id="stance" hidden></button><button id="jump" hidden>${key('J')} Jump in</button></div><aside id="notice"></aside><div class="touch" id="rod"><button id="lift">Lift</button> <button id="cancel">Line in</button></div><div id="meter"><i></i></div><button id="cast"></button><small id="sub"></small></section>
- </div><div id="condition" hidden><span id="conditionLabel"></span><progress aria-labelledby="conditionLabel" max="${swimSeconds}"></progress></div>
+ </div><div id="condition" hidden><span id="conditionLabel"></span><progress aria-labelledby="conditionLabel" max="${swimSeconds}"></progress>
+ <div id="air" hidden><span id="airLabel"></span><progress aria-labelledby="airLabel" max="${breathSeconds}"></progress></div></div>
  <section id="landing" hidden aria-label="Landed fish">
  <div role="status"><span id="catchName"></span><div id="catchStats"></div></div>
  <button id="letGo">${key('E')} Release fish</button></section>
@@ -324,7 +325,7 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
       content.innerHTML = `<p>For Lincoln · Merry Christmas!</p><h2>Explore</h2>
    <p>${key('W A S D')} Walk or steer &nbsp; Hold ${key('Shift')} to jog or boost boat speed. Double-tap and hold ${key('W')} to jog forward.<br>Hold ${key('Option / Alt')} + ${key('W')} to sprint for up to ${sprintSeconds} seconds. Ease off to refill stamina. If it hits zero, Lincoln rests for ${restSeconds} seconds.<br>Drag to aim, right-drag to look around, scroll to zoom. Arrow keys turn and tilt the camera. ${key('V')} Take Lincoln's hat on or off. ${key('E')} Board a boat, climb back in, or step ashore. ${key('J')} Jump overboard when your line is in. Use the map to jump to the boat ramp, Town Beach, or the starting dock.</p>
    <p class="touch">Drag the stick to move, push to the edge to jog or boost boat speed, and push past the forward edge to sprint. Tap the boat button to board or step ashore, and hold the cast button to cast or reel.</p><h2>Boats</h2><p>White dots on the map mark boats. Hover or tap one to check its draft and fishing stance. The starting rowboat uses oars only; on a motor rowboat, hold ${key('Shift')} to run the outboard.</p>
-   <p>Take a kayak or single-paddle canoe into shallow coves; you cast seated from both, which cuts range by 28%. Stand to cast from a bass boat or pontoon. One fast fish/ski boat sits out on the lake; press ${key('C')} aboard it to switch between sitting and standing.</p><h2>Water</h2><p>You can wade and cast in the shallows. Beyond chest-deep water, the rod stows and you have ${swimSeconds} seconds of swim stamina. Reach shallow water, a dock, or a boat to recover. Wet clothes slow walking until they dry.</p>
+   <p>Take a kayak or single-paddle canoe into shallow coves; you cast seated from both, which cuts range by 28%. Stand to cast from a bass boat or pontoon. One fast fish/ski boat sits out on the lake; press ${key('C')} aboard it to switch between sitting and standing.</p><h2>Water</h2><p>You can wade and cast in the shallows. Beyond chest-deep water, the rod stows and you have ${swimSeconds} seconds of swim stamina. Reach shallow water, a dock, or a boat to recover. Swim forward and tilt down to dive, level out to stay at depth, or tilt up to surface. You have ${breathSeconds} seconds of breath. If it runs out, Lincoln surfaces automatically and catches his breath. Swim stamina keeps counting down. Wet clothes slow walking until they dry.</p>
    <h2>Fish</h2><p>${key('B')} Toggle lakebed contours. With your line in, tap a floating book on the water or map to open local notes on species, depths, and lures. Solid lines mark 10 ft steps, dashed lines mark 5 ft steps. Once you cast, a live profile shows the bottom, your lure in gold, and weeds in green.</p><p>Face open water. Hold ${key('Space')} or the cast button to charge, then release. Let sinking lures count down, then hold to reel and release to pause.</p>
    <p>${key('T')} Pick a lure &nbsp; ${key('R')} Cycle retrieves<br>${key('F')} Lift the rod &nbsp; ${key('Esc')} Bring in line</p>
    <h2>Land a fish</h2><p>Press ${key('Space')} on the amber strike prompt to set the hook. Mint means fish on. Reel when the fish rests and ease off as tension climbs. When Lincoln holds up a catch, drag to turn the fish and scroll to zoom. Press ${key('E')} or tap Release fish to let it go (Space will not dismiss a catch). Open the catch log anytime to inspect past fish in 3D.</p>
@@ -471,7 +472,17 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
       const showRun = !onBoat && !water && runner.stamina < sprintSeconds
       condition.hidden = transferring || (!wet && !showRun)
       if (!condition.hidden) {
-        const meter = condition.lastChild
+        const meter = condition.querySelector('progress')
+        const air = $('air')
+        air.hidden = !swimming
+        if (swimming) {
+          const status = swimmer.rising ? 'Surfacing' : swimmer.recovering ? 'Catching breath' : 'Breath'
+          const label = status + ' · ' + Math.ceil(swimmer.breath) + ' s' +
+            (swimmer.depth ? ' · ' + ft(swimmer.depth / 0.3048) + ' deep' : '')
+          if ($('airLabel').textContent !== label) $('airLabel').textContent = label
+          air.lastChild.value = swimmer.breath
+          air.classList.toggle('low', swimmer.breath < 5)
+        }
         const wetText = 'Wet clothes · ' + Math.ceil(38 * wet) + '% slower on foot'
         let text
         if (showRun) {

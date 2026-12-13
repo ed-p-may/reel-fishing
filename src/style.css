@@ -725,10 +725,19 @@ dialog.tackle {
   width: 205px;
   accent-color: #92ddc2;
 }
-#condition.low progress {
+#condition #air {
+  margin-top: 7px;
+  color: #ace6ff;
+}
+#condition #air progress {
+  accent-color: #87dafa;
+}
+#condition.low > progress,
+#condition #air.low progress {
   accent-color: #ff8757;
 }
-#condition.low {
+#condition.low,
+#condition #air.low {
   color: #ffc180;
 }
 .over {

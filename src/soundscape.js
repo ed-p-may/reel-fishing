@@ -165,8 +165,20 @@ export function lakeSounds(mix = mixer()) {
   }
   return {
     toggle: mix.toggle, pause: mix.pause, cue, steps, blade, fishSplash, environment,
-    swim(jump, side = 0) {
-      if (mix.active) water(jump ? 0.54 : 0.22, jump ? 0.7 : 1.12, side)
+    underwater(on) {
+      mix.underwater(on)
+      if (mix.active) mix.loop('submerged', 'wash', on ? 0.13 : 0, 0.51)
+    },
+    swim(action, submerged = false) {
+      if (!mix.active) return
+      if (action === 'entry') return water(0.54, 0.7, 0)
+      if (action === 'surface' || action === 'dive') {
+        water(0.46, action === 'dive' ? 0.72 : 1.04, 0)
+        return mix.play('plop', 0.22, 0.68)
+      }
+      const pull = action === 'pull'
+      mix.play(variant('pull', 4), pull ? 0.21 : 0.13, between(0.78, 0.99) * (pull ? 1 : 0.8), -0.14)
+      if (!submerged) water(pull ? 0.16 : 0.23, between(0.86, 1.19), 0.18)
     },
     update(dt, pos, yaw, sim, reelSpeed, ride, speed, motion) {
       listener = pos
