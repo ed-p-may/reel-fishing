@@ -1,66 +1,113 @@
-# Ecological and Factual Audit Log
+# Stockbridge Bowl simulation compared with field observations
 
-Audit date: December 13, 2026
+December 13, 2026 · [Issue 6](https://github.com/ed-p-may/reel-fishing/issues/6) · [Issue 2](https://github.com/ed-p-may/reel-fishing/issues/2) · [Simulation and cases A–L](simulation.md)
 
-These are questions from the copy review for a future calibration pass. The code references describe the model at review time. Verify the biological claims and local details against primary sources before changing the simulation. The suggested changes have not been applied.
+The revised model fits winter surface saturation and removes an unsupported summer cold pocket at Lily Brook. Deep oxygen timing remains uncertain. In one hot August profile the seasonal estimate misclassified water at 7 m as cool enough for trout. Fish numbers and catch rates remain gameplay estimates.
 
-## 1. Black crappie vs largemouth bass spawning order is reversed
-- **Where:** `src/ecology.js:87-94` (`breeding()`), `src/ecology.js:45-46`, `context/ecology/black-crappie.md:16`
-- **Current behavior:** `breeding()` sets spawning temperature thresholds (`start`) to `[0, 6, 6, 15, 17, 20]`, meaning largemouth bass (`id: 3`) start spawning at 15°C (59°F) while black crappie (`id: 4`) start later at 17°C (62.6°F). Meanwhile `profiles()` (`crappieShallow` vs `shallow`) moves crappie shallow earlier/cooler than bass, creating an internal contradiction.
-- **Claim to verify:** In Massachusetts and New York, black crappie spawn earlier than largemouth bass (typically 14 to 18°C / 58 to 65°F, peaking around 60 to 65°F; NYSDEC's "high 60s" note is atypically warm compared to regional biology). Largemouth bass generally spawn slightly later as water reaches ~16 to 21°C (60 to 70°F).
-- **Suggested fix:** Lower black crappie's `start` threshold below largemouth bass (for example ~14°C for crappie and ~16°C for bass) and align `black-crappie.md`.
+## Repeat the comparison
 
-## 2. Bluegill spawning cuts off in early July instead of running in summer waves
-- **Where:** `src/ecology.js:91-93` (`breeding()`)
-- **Current behavior:** `const temp = lake.top + 4 * (size - 0.5) + 5 * Math.max(0, lake.date - 7.05)` combined with `start[5] = 20` and a 5°C window (`20 to 25°C`) terminates bluegill nesting around July 1 (`date ~ 7.05`) even though surface water stays warm through August.
-- **Claim to verify:** In Massachusetts, bluegill are protracted multiple-clutch spawners that nest in waves from late May or June through August in water from roughly 19 to 27°C (67 to 80°F), often peaking around full and new moons.
-- **Suggested fix:** Allow bluegill (`id: 5`) to nest in summer waves into August (optionally modulated by lunar phase from `w.moon`) rather than cutting off via the `lake.date - 7.05` penalty.
+With the [project dependencies](../../AGENTS.md#local-loop) installed, run `node tools/ecology-check.mjs` from the checkout root. To compare against the original code using the identical protocol and unchanged lake grid, run the following in the revised checkout.
 
-## 3. Rainbow trout get warmwater cold-chase and travel penalties
-- **Where:** `src/ecology.js:33,207`, `src/population.js:116,297`
-- **Current behavior:** `cold = fade(14, 4, top)` drives `chase = action === 1 ? (1 - cold * (id === 2 ? 0.46 : 0.87)) : 1` in `weight()` and `(1 - s.cold * 0.42)` / `(1 - s.cold * 0.64)` in `Population`. At 4°C surface water, rainbow trout (`id: 0`) get an 87% fast-retrieve penalty (identical to largemouth bass and bluegill, and far worse than pickerel) and a steep cruising slowdown.
-- **Claim to verify:** Rainbow trout are coldwater salmonids near peak feeding and swimming activity around 10 to 18°C (50 to 65°F) and remain active pursuers down to 4 to 7°C (39 to 45°F).
-- **Suggested fix:** Give rainbow trout a coldwater thermal curve (`temp` at the fish rather than warmwater `cold = fade(14, 4, top)`) so they remain active pursuers in spring, fall, and winter cold water.
+```sh
+mkdir -p _private
+base=$(mktemp -d _private/compare.XXXXXX)
+git archive 682b059 src data/gis.json package.json | tar -x -C "$base"
+mkdir -p "$base/tools"
+cp tools/ecology-check.mjs "$base/tools/"
+node "$base/tools/ecology-check.mjs" > "$base/before.log"
+node tools/ecology-check.mjs > "$base/after.log"
+diff -u "$base/before.log" "$base/after.log"
+```
 
-## 4. Winter crappie and bluegill "silty shallows" check reads rain-runoff silt (`site.silt`), which is zero in freezing weather
-- **Where:** `src/ecology.js:162-164`, `src/water.js:50-52,94-101`, `src/ecology-book.js` (crappie/bluegill winter notes)
-- **Current behavior:** `holding()` penalizes crappie and bluegill in winter via `(1 - winter * silt * 0.86)`. However, `water.js` computes `site.silt` strictly from rain runoff at the two northern/eastern inlets (`mouths`), filtering out precipitation when `temps[i] < 32°F`. In freezing winter, `site.silt` is 0 everywhere, and it never models organic muck in the shallow southern outlet.
-- **Claim to verify:** Shallow organic silt beds in Stockbridge Bowl occur around the vegetated southern outlet and sheltered coves regardless of winter rainfall.
-- **Suggested fix:** Either add a static substrate/organic-silt map (strongest in the southern outlet and shallow protected bays) separate from `site.silt` runoff plumes, or base winter shallow departure on depth, low oxygen, and plant dieback.
+A nonzero diff is expected. The [script](../../tools/ecology-check.mjs) contains the observations, fixed weather, game locations and seeds. It runs outside the build. No player log, private fishing location or clock override enters the game.
 
-## 5. Bluegill oversized-lure behavior skips inspection completely
-- **Where:** `src/ecology.js:190`, `src/population.js:253,338-340`
-- **Current behavior:** `appeal[5]` is `0` for both the minnow jerkbait (`lure: 2`) and surface popper (`lure: 4`), and `0.02` for the soft worm (`lure: 3`). When `appeal === 0`, `response()` returns `0` and the fish never registers an inspection or peck.
-- **Claim to verify:** Bluegill eagerly strike small poppers in summer and routinely peck at the tails of full-sized soft worms even when they fail to get hooked. (Note that the in-game popper in `src/lures.js` is 87 mm / bass-sized, so low hookup odds make sense, whereas zero reaction to a popper does not.)
-- **Suggested fix:** Separate attraction/inspection from hookup fit (for example small non-zero appeal on poppers and worms paired with low size-fit hookup weight for small-mouthed bluegill).
+## Water comparisons
 
-## 6. Winter surface dissolved oxygen saturation is ~1.3 mg/L too low
-- **Where:** `src/water.js:119`
-- **Current behavior:** `const surfaceDO = 12.8 - 0.2 * lake.top` yields `12.6 mg/L` at `1°C`.
-- **Claim to verify:** Freshwater oxygen saturation at ~278 m elevation and 1°C is roughly 13.8 to 14.0 mg/L. Lycott measured `13.68 mg/L` at the surface of Stockbridge Bowl on January 5, 1989 (`context/ecology/water.md`).
-- **Suggested fix:** Use standard nonlinear oxygen saturation (or increase the cold-water intercept/slope) so `1°C` surface DO reaches ~13.7 to 14.0 mg/L while keeping summer surface DO around 8 to 8.5 mg/L.
+**Calibration inputs.** [Lycott Appendix D](https://archives.lib.state.ma.us/server/api/core/bitstreams/46a1bc30-dbb8-4a6f-83d5-180e0d50d1b9/content#page=175), its trout volume table and the [2005 MassDEP profile](water.md) informed the old curve. The revision uses the June 14–28 oxygen decline, October 24 residual gradient and January 5 winter profile. Surface saturation follows Benson–Krause. [Lily Brook station pairs](water.md#lily-brook-after-rain) constrain the summer proxy. Agreement on these dates is a fit check.
 
-## 7. Crappie have a hard zero-strike cliff 10.2 inches below them
-- **Where:** `src/population.js:240` (`response()`)
-- **Current behavior:** `if (Math.abs(gap) > vertical || (id === 4 && gap > 0.85)) return 0` cuts crappie strike probability immediately to zero whenever a lure is more than 0.85 ft (~10.2 in) below `fish.feet`.
-- **Claim to verify:** Black crappie strongly favor lures at or above eye level because of their upturned mouth and upward gaze, yet they will occasionally dip 1 to 2 ft downward for a close, slow bait rather than obeying a sharp 10-inch cutoff.
-- **Suggested fix:** Replace the hard `gap > 0.85` cliff with a steep smooth falloff (for example `fade(2.0, 0.2, gap)` when `gap > 0`).
+**Separate comparisons.** No day-specific weather adjustment was applied. Compare the seasonal basin column at the recorded depths in metres, converted to feet. Mean absolute error (MAE) weights each sampled depth equally. Measurements from one visit are correlated. The eight 2020 profiles are from another year. They were examined during development but did not supply fitted values. Additional Lycott dates share the original study and are weaker checks. No confidence interval is justified by this sampling design.
 
-## 8. Lily Brook inflow temperature uses 7-day air temperature as a constant cold-refuge proxy
-- **Where:** `src/water.js:76,118`, `src/ecology.js:114`
-- **Current behavior:** `inletTemp` equals the 7-day average air temperature (`w.mean`), and `holding()` allows rainbow trout (`id: 0`) to form a shallow thermal refuge at the inlet whenever `lake.inletTemp < lake.top`.
-- **Claim to verify:** Lily Brook drains shallow wetlands and Lily Pond (plus Marsh Brook) across the northeast watershed (`context/ecology/water.md`). In midsummer, shallow pond/wetland outflow can run as warm as or warmer than the lake surface, unlike a cold groundwater spring creek. Cool summer weeks can still bring modest cooling, though it is not guaranteed.
-- **Suggested fix:** Cap or bias `inletTemp` realistically for a wetland-fed tributary in summer, or verify local stream temperature characteristics before treating Lily Brook as a summer trout refuge.
+### Dissolved oxygen in mg/L
 
-## 9. Compressed lakewide population totals for panfish and bass
-- **Where:** `src/population.js:11`
-- **Current behavior:** `abundance = [800, 5500, 360, 520, 4000, 5200]` across ~392 acres corresponds to roughly 14 yellow perch/acre, 13 bluegill/acre, 10 black crappie/acre, 1.3 largemouth bass/acre, and 0.9 chain pickerel/acre.
-- **Claim to verify:** In a productive ~395-acre mesotrophic Massachusetts lake, panfish (yellow perch, bluegill, black crappie) typically number in the tens to hundreds of thousands, and adult largemouth bass densities are commonly ~5 to 15+ per acre (though 800 to 1,300+ trout matches stocking scale).
-- **Suggested fix:** Review whether `abundance` intentionally throttles visible 3D swimmers/encounter density for gameplay pacing (if so, document it purely as a gameplay tuning parameter rather than a biological estimate).
+[GZA 2020 table in the town watershed plan, printed p. 37](https://www.stockbridge-ma.gov/media/636#page=39). All eight dates have complete readings at 1 m steps from 1 to 13 m. Omit partial rows at 0.5, 14 and 15 m. Zeros are the reported values. Each row below has 13 pairs.
 
-## 10. Local Stockbridge Bowl hydrology and species details to verify
-- **Stocked trout species (`context/ecology/rainbow-trout.md`):** MassWildlife stocks both **rainbow trout** and **brown trout** (plus brook trout in some years/regions) in Stockbridge Bowl, and brown trout produce major multi-year holdovers. Only rainbow trout are currently modeled.
-- **Outlet naming (`context/ecology/water.md`):** The southern outflow stream leaving Stockbridge Bowl is officially **Larrywaug Brook**, which flows past **Pagenstecher Park** in Interlaken. Verify whether the 2022 Stockbridge Bowl watershed plan actually calls the shallow southern outlet cove "Pagenstecher Reach" or if that conflates the stream/park name.
-- **Chain pickerel vs yellow perch spawning curves (`src/ecology.js:92,153`):** Both species share identical `start = 6°C` and `fade(14, 3, bed)` spawning curves. In reality, chain pickerel spawn earlier right around ice-out (4 to 10°C / 40 to 50°F) in very shallow flooded weeds (1 to 3 ft), while yellow perch spawn slightly later (7 to 11°C / 45 to 52°F) and frequently spawn deeper (2 to 10+ ft) in clear lakes.
-- **Winter water level (`src/lake.js`, `context/ecology/water.md`):** Stockbridge Bowl undergoes a regulated winter drawdown (historically capped around ~2.9 ft by MassWildlife NHESP to protect the state-listed Boreal Marstonia snail after a 5.5 ft drawdown proposal was blocked). The game keeps summer water level fixed year-round.
-- **Black crappie lure appeal (`src/ecology.js:189`):** Crappie have >3x higher appeal for the 79 mm perch crankbait (`0.42`) than the 116 mm minnow jerkbait (`0.13`), whereas real crappie more readily take slender minnow profiles than deep-bodied perch plugs (and strongly favor small 1 to 2 inch jigs).
+| Date | Observed range | Revised range | Old MAE | Revised MAE |
+| --- | ---: | ---: | ---: | ---: |
+| Apr 29 | 10.3–11.3 | 11.25–11.35 | 0.20 | 0.27 |
+| May 19 | 7.1–10.5 | 6.58–11.01 | 0.62 | 0.61 |
+| Jun 18 | 0–12.4 | 3.73–10.05 | 3.06 | 2.61 |
+| Jul 27 | 0–12.4 | 0.29–9.16 | 2.05 | 1.95 |
+| Aug 28 | 0–10.3 | 0.16–9.64 | 0.54 | 0.53 |
+| Sep 17 | 0–9.2 | 0.49–9.84 | 0.80 | 0.80 |
+| Oct 15 | 0–8.1 | 4.21–9.97 | 3.18 | 2.36 |
+| Nov 10 | 5.9–8.9 | 10.71–11.47 | 3.39 | 3.25 |
+| **104 pairs** | **0–12.4** | **0.16–11.47** | **1.73** | **1.55** |
+
+At the 5 mg/L trout threshold, the last qualifying metre in July was 9 m observed and 7 m modeled. In August both reached 8 m. In October the model supplied oxygen too early at 11–12 m. November remained high at every depth. These measurements alone cannot locate the trout band without simultaneous temperatures.
+
+A separate **February 13, 1989** check at 0, 5, 7, 8, 9 and 10 m gives 8.17–16.85 observed and 2.00–13.82 simulated. MAE fell from 6.52 to 6.29. Appendix E dates a similar visit one day later. The apparent supersaturation and deep oxygen differ strongly from January. A single seasonal curve misses this variation. No matching light or snow series supports fitting a winter production term.
+
+### Temperature in °C
+
+Lycott Appendix D at the same six depths as the February check. These dates were excluded from new tuning. November coincides with the existing late-fall anchor. Treat it as a replay, not an independent test. Old and revised values agree to the precision shown.
+
+| Date | Observed range | Simulated range | MAE |
+| --- | ---: | ---: | ---: |
+| Aug 23, 1988 | 16.7–28.5 | 8.96–24.04 | 7.88 |
+| Sep 28 | 9.4–18.1 | 8.73–17.58 | 1.46 |
+| Nov 25 | 5.2–5.3 | 5.30–5.30 | 0.08 |
+| Feb 13, 1989 | 0.8–3.8 | 0.81–3.87 | 0.09 |
+
+Across 24 pairs the MAE was 2.38°C. At 7 m on August 23 the model gave 13.36°C against 25.5°C measured, enough to put trout on the wrong side of the thermal boundary. Multiple gradients during hot periods and year-to-year timing need additional paired profiles. The repeat 19.9 mg/L readings in the summer appendix are unsuitable as precise oxygen targets without probe range information.
+
+### Shallows after rain
+
+The three [summer inlet observations](water.md#lily-brook-after-rain) reduce the apparent seasonal cooling error. They do not supply a shallow lake profile or an inlet-to-control rain sequence. Case G samples 2 ft down at the mouth, the inlet fishing note 90 m out, and the southwest outlet as a distant control. Each cell gives modeled °C / dimensionless silt. The same high sun and 3 mph wind apply throughout. Active rain dims the first shower.
+
+| Rain history | Mouth | Outer station | Control |
+| --- | ---: | ---: | ---: |
+| Dry | 25.97 / 0 | 25.84 / 0 | 25.32 / 0 |
+| First shower, 0.05 in/h | 25.64 / 0.01 | 25.52 / 0 | 25.18 / 0 |
+| Three days at 1 in/day | 26.23 / 0.99 | 26.06 / 0.70 | 25.32 / 0 |
+| Four dry days later | 26.08 / 0.14 | 25.91 / 0 | 25.32 / 0 |
+
+The southwest outlet is vegetated and may have its own background turbidity. Zero means no modeled storm contribution. To calibrate attenuation and recovery, sample flow, temperature, NTU or Secchi depth, wind exposure and elapsed time together before rain, at peak and over subsequent days. Include depth-resolved oxygen at a shallow reference, snow and underwater light in winter.
+
+## Fish presence and location
+
+[MassWildlife](https://www.mass.gov/info-details/stockbridge-bowl) reports all five warmwater species, stocked trout and holdovers. [Lycott, pp. 59–60](https://archives.lib.state.ma.us/server/api/core/bitstreams/46a1bc30-dbb8-4a6f-83d5-180e0d50d1b9/content#page=72) reports perch at 65% and 54% of the 1978 and 1988 samples by number, pickerel at 3.5% and 7.8%, and bass at 3.5% and 2%. The 1988 sample combined rainbow and brown trout at 7.2%. The summary does not give a matching denominator of catchable individuals, size and gear selectivity, or standardized angling effort. Netting and electrofishing proportions cannot set swimmer counts.
+
+The harness checks all six species in **26 conditions** across A–K. Each census tiles the main Bowl by non-overlapping home cells at one instant. Output arrays follow the table order below and contain count, mean fish depth in feet, mean group size experienced by a fish, guard count, fraction over beds ≤8 ft, and profile activity. The latter is a relative response multiplier. Survey catches provide no comparable local school or activity series.
+
+| Species | Play target | July noon count | Mean depth July / January (ft) | July group | July noon / dark activity | Interpretation |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| [Rainbow trout](rainbow-trout.md) | 800 | 801 | 22.1 / 5.9 | 2.0 | 0.89 / 0.20 | Cold-water pursuit remains possible. Spring and fall increase encounters without simulating individual releases. |
+| [Yellow perch](yellow-perch.md) | 5,500 | 5,769 | 10.0 / 22.0 | 16.1 | 1.03 / 0.05 | Day schools follow deeper spawning flats than pickerel. |
+| [Chain pickerel](chain-pickerel.md) | 360 | 331 | 4.5 / 5.8 | 1.0 | 0.88 / 0.26 | Solitary in summer, pairs or trios near ice-out. |
+| [Largemouth bass](largemouth-bass.md) | 520 | 524 | 4.1 / 10.8 | 1.0 | 0.82 / 0.48 | Shallow guards overlap later crappie nests. Cooling pushes adults toward drops. |
+| [Black crappie](black-crappie.md) | 4,000 | 4,276 | 8.2 / 12.9 | 9.7 | 0.56 / 0.66 | Suspended groups rise at dusk. The below-fish penalty increases smoothly. |
+| [Bluegill](bluegill.md) | 5,200 | 5,219 | 4.8 / 12.2 | 12.3 | 0.99 / 0.05 | Colonies still had 132 guards on August 23. A large lure can draw interest without a hookup. |
+
+Values use C0, K1 and F0. Targets control the number of playable encounters. Multiplying them to represent all age classes would also multiply visible fish and strike opportunities. Leave these targets unchanged until there is an independent abundance estimate and a way to separate all fish from catchable fish. [Water notes](water.md#winter-level-and-oxygen) explain the fixed summer shoreline and conflicting drawdown figures.
+
+## Fishing effort and blank spells
+
+Case L uses ordinary strike rolls and the actual casting, fight and landing code. For each row and build, three ten-cast trips use seeds 148, 526 and 983 on the same fan of bearings. The population and cooldowns persist within a trip. Each trip begins with the same resident distribution for that condition. The comparison changes the strike rolls across trips, without independently sampling lakes or dates.
+
+One second of charging precedes each cast. After splashdown the player waits the listed seconds before reeling, sets the hook promptly and backs off under high tension. Simulation steps during flight, retrieve and fight are 0.08 s. Effort includes charging through landing or line return and excludes menus, travel and handling. Depth averages the three trip means while fishing. The last column gives each trip’s longest run of consecutive blank casts, including leading and trailing blanks.
+
+| Location and presentation | Mean ft | Revised minutes | Landed old → new | Fish/hour old → new | Blank runs now |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Jan 12 dock, slow spoon after 2 s | 5.11 | 18.24 | 4 → 0 | 14.33 → 0 | 10, 10, 10 |
+| May 20 dock, jiggle after 2 s | 5.16 | 44.21 | 10 → 10 | 13.57 → 13.57 | 4, 3, 4 |
+| Jul 25 dock, slow spoon after 10 s | 12.01 | 21.84 | 3 → 3 | 8.24 → 8.24 | 4, 6, 10 |
+| Oct 24 dock, jiggle after 4 s | 9.05 | 45.95 | 8 → 10 | 10.64 → 13.06 | 3, 3, 2 |
+| Jul 25 Lily Brook at dusk, twitch minnow immediately | 3.83 | 20.75 | 1 → 3 | 2.79 → 8.68 | 7, 5, 10 |
+| Jul 25 dock, fast popper immediately | 0 | 8.37 | 3 → 3 | 21.51 → 21.51 | 4, 9, 10 |
+| Fast popper in each of the other four conditions | 0 | 8.38–8.54 each | 0 → 0 each | 0 → 0 each | 10, 10, 10 each |
+
+The dock samples represent daytime. The boat sample faces west from the inlet note in low western sun. The harness lists exact light, wind and cloud inputs, with seasonal defaults for missing data. The summer popper caught bass despite missing the trout band. A fast retrieve covers more casts per hour, so always compare time and cast counts together.
+
+The revised run landed 2 rainbow trout, 19 perch, 0 pickerel, 3 bass, 3 crappie and 2 bluegill in 300 casts. **18 of 30 trips were blank**, compared with 16 before. Both runs landed 29 fish overall. All six species had residents and positive response to a nearby suitable lure in a separate geometry check. The absence of pickerel landings in this small sample says little about their numbers. Wider winter trout routes can take fish away from the dock even while they chase faster. Strike draws also shift with time step, so these results describe this protocol only.
+
+No matched local creel survey or trip series with failures and hours fished was available. Award catches and presence lists cannot establish catch per unit effort. Leave absolute strike rates, sight distance, feeding windows and encounter targets uncalibrated. Future comparisons need trip duration including zeros, species, time of day, weather history, broad habitat, fishing depth, lure size, retrieve, refusals and landings. Hold out whole trips and years. Keep personal records, photographs and private coordinates outside the repository and bundle.

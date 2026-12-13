@@ -1,14 +1,14 @@
 import { clamp, depth, random } from './lake.js'
 import { plants } from './habitat.js'
 import { fade, lakeState, station, water } from './water.js'
-import { holding, profiles, viable, weight } from './ecology.js'
+import { attraction, holding, hookFit, profiles, troutCold, viable } from './ecology.js'
 
 // Static habitat cells are independent of the player and casts. Only evaluate
 // nearby cells. Analytical paths keep running when the player moves away.
 const spacing = 12
-// Approximate standing populations. Every third cell in each direction
-// samples the current amount of usable habitat before groups are placed.
-const abundance = [800, 5500, 360, 520, 4000, 5200]
+// Playable encounter targets, not population estimates or stocking counts.
+// Every third cell in each direction samples usable habitat for placement.
+const encounterTargets = [800, 5500, 360, 520, 4000, 5200]
 const extent = [22, 12, 1.4, 6, 10, 4]
 const sight = [6, 3, 4, 5, 3.8, 2.3]
 const variation = (x, z) => 0.5 + 0.25 * Math.sin(x * 0.073 + z * 0.023) +
@@ -57,7 +57,7 @@ function balance(specs) {
     for (let j = -96; j <= 96; j += 3) residents(i, j, specs, samples)
   }
   for (const s of specs) {
-    const target = abundance[s.id] * (s.id === 0 ? 1 + 0.65 * (s.spring + s.fall) : 1)
+    const target = encounterTargets[s.id] * (s.id === 0 ? 1 + 0.65 * (s.spring + s.fall) : 1)
     let rate = 0.1
     // Match the expected number of individuals, accounting for saturation
     // of high-quality sites and for different school and colony sizes.
@@ -113,7 +113,9 @@ function residents(i, j, specs, samples) {
     }
     if (chance >= 1 - Math.exp(-s.density * home.quality)) continue
     const range = extent[id] * (0.4 + draw() * 0.6) * (1 - site.slope * 0.38)
-    const radius = home.nest ? 0.45 : range * (1 - s.cold * 0.42) *
+    // For trout the local route radius scales both excursion and speed.
+    const cold = id === 0 ? troutCold(home.temp) : s.cold
+    const radius = home.nest ? 0.45 : range * (1 - cold * (id === 0 ? 1 : 0.42)) *
       (id === 3 ? 1 + s.autumn * lake.trend * 0.33 : 1)
     const pace = s.speed * (0.6 + draw() * 0.65) / range
     const phase = draw() * Math.PI * 2
@@ -233,11 +235,15 @@ export function detection(s, fish, lure, action, verticalSpeed = 0) {
 }
 
 export function response(s, fish, lure, action, point, z, bed, verticalSpeed = 0) {
+  return interest(s, fish, lure, action, point, z, bed, verticalSpeed) * hookFit(s, lure, fish)
+}
+
+function interest(s, fish, lure, action, point, z, bed, verticalSpeed) {
   const { id } = s, { env } = fish
   const gap = z - fish.feet
   // Crappie watch overhead. A high popper is out of reach to deep fish.
   const vertical = [5.2, 2.8, 4.5, 5.5, 4, 2][id]
-  if (Math.abs(gap) > vertical || (id === 4 && gap > 0.85)) return 0
+  if (Math.abs(gap) > vertical) return 0
   let reach = detection(s, fish, lure, action, verticalSpeed)
   const distance = Math.hypot(point.x - fish.x, point.z - fish.z, gap * 0.3048)
   if (distance >= reach) return 0
@@ -250,8 +256,8 @@ export function response(s, fish, lure, action, point, z, bed, verticalSpeed = 0
   if (distance >= reach) return 0
   const intercept = fade(reach, 0, distance) * fade(vertical, 0, Math.abs(gap))
   const guarding = fish.group.home.nest && distance < 0.9
-  return intercept * weight(s, lure, action, z, bed, fish) * viable(id, env) *
-    (guarding ? 1.7 : 1) * (id === 4 && gap > 0 ? 0.26 : 1)
+  return intercept * attraction(s, lure, action, z, bed, fish) * viable(id, env) *
+    (guarding ? 1.7 : 1) * (id === 4 ? fade(2, 0, gap) ** 2 : 1)
 }
 
 export class Population {
@@ -294,7 +300,7 @@ export class Population {
       const lightCycle = 0.32 + 0.68 * clamp(s.score)
       // Integrate the changing angular speed so a weather refresh cannot
       // retroactively change the phase of an entire school.
-      const cooling = (1 - s.cold * (s.id === 2 ? 0.48 : 0.64)) / (1 - s.cold * 0.42)
+      const cooling = s.id === 0 ? 1 : (1 - s.cold * (s.id === 2 ? 0.48 : 0.64)) / (1 - s.cold * 0.42)
       this.travel[s.id] += dt * lightCycle * cooling
     }
     const cx = Math.floor(pos.x / spacing), cz = Math.floor(pos.z / spacing)
@@ -335,7 +341,7 @@ export class Population {
       if (Math.abs(fish.x - point.x) > 9 || Math.abs(fish.z - point.z) > 9) continue
       const s = this.specs[fish.id]
       if (!viable(s.id, target)) continue
-      const rate = response(s, fish, lure, action, point, z, bed, sim.verticalSpeed)
+      const rate = interest(s, fish, lure, action, point, z, bed, sim.verticalSpeed)
       if (!rate) continue
       // A refusal belongs to a resident, never to a frame or a cast.
       // After a sustained look it loses interest until the lure moves on.
@@ -347,7 +353,7 @@ export class Population {
       look.last = this.time
       look.duration += dt
       const patience = fish.id === 3 ? coldPause : 0
-      roll -= rate * pause * fade(6 + 12 * patience, 1 + 5 * patience, look.duration)
+      roll -= rate * hookFit(s, lure, fish) * pause * fade(6 + 12 * patience, 1 + 5 * patience, look.duration)
       if (roll < 0) {
         this.hooked = fish
         return fish

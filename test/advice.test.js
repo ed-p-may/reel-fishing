@@ -97,3 +97,15 @@ test('suggestions across all seasons fit the local water and tackle without look
   assert.equal(seen.size, 6)
   assert.deepEqual(advice({ ...dock, x: 1300, z: 1300 }, winter).plans, [])
 })
+
+test('notes distinguish cold trout, spawning margins and small-mouth presentations', () => {
+  assert.match(target(basin, winter, 0).why, /chase in cold water/)
+  const spring = { month: 4, day: 28, altitude: 0.6 }
+  assert.match(target(flat, spring, 1).why, /2 to 10 ft/)
+  assert.match(target({ ...brook, species: [2] }, spring, 2).why, /1 to 3 ft/)
+  assert.doesNotMatch(target(flat, summer, 1).why, /eggs/)
+  assert.equal(target({ ...brook, species: [0] }, { ...summer, mean: 52, precip: [1, 1] }, 0), undefined)
+  const blue = target({ ...flat, species: [5] }, summer, 5)
+  assert.equal(lures[blue.lure].name, 'Marabou jig')
+  assert.match(blue.why, /miss the hook/)
+})

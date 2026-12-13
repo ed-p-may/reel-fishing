@@ -15,7 +15,7 @@ Small bluegill tuck inside thick weeds to dodge predators, while big bluegill fe
 | Season | Location and behavior |
 | --- | --- |
 | Spring warming | Small groups move into quiet, sun-warmed bays with fresh insect hatches and plant cover; windy shores stay cooler. |
-| Late spring and early summer | Around 70°F (21°C), males gather in shallow sand or gravel colonies to fan and guard individual round nests. |
+| Late spring through August | Males gather in shallow sand or gravel colonies to fan individual nests. [Illinois DNR](https://dnr.illinois.gov/content/dam/soi/en/web/dnr/publications/documents/00000271.pdf#page=47) describes nesting through August. In play, mature cohorts alternate guarding and feeding in 19–27°C water. The roughly 12 days on and 12 off represent overlapping waves. Neither that timing nor lunar synchronization has been measured here. |
 | Later summer | Small bluegill stay tucked near stems and docks while large adults work outer weed edges or suspend above the thermocline over deeper water. |
 | Fall | Revisit summer weed lines and shallower cover on mild days, checking where green stems and insects still hold. |
 | Winter | Slower schools gather along deeper slopes and structure (Missouri suggests 12 to 20 ft as a starting range), balancing shelter against winter oxygen loss. |
@@ -28,4 +28,4 @@ Bluegill hunt by sight in daylight and warm summer evenings. At bright noon, sma
 
 **Rain and runoff.** A light shower softens surface glare without muddying water. Heavier runoff washes insects in while cutting visibility: [EPA turbidity reviews](https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=940052SB.TXT) and [Vinyard and O'Brien's experiments](https://biosurvey.ku.edu/pub/effects-light-and-turbidity-reactive-distance-bluegill-lepomis-macrochirus) show shorter reaction distances in cloudy water, though lower predator visibility may let bluegill feed along a slow plume edge.
 
-**Lure approach.** Match the bluegill's small mouth with a tiny marabou jig and gentle jiggles or a slow fall beside weed pockets. A full-sized 6-inch bass worm or big minnow plug is simply too large for clean takes, and fast lures outrun the school.
+**Lure approach.** Match the bluegill's small mouth with a tiny marabou jig and gentle jiggles or a slow fall beside weed pockets. The game allows an inspection of the full worm, jerkbait or bass popper, with a small chance of a clean take. A nip uses up interest without a bite prompt. Small fly poppers are a different presentation from this 87 mm plug.

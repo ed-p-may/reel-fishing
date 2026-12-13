@@ -33,13 +33,17 @@ function techniques(s) {
   }
 }
 
-function reason(s, site, feet) {
+function reason(s, site, feet, spawning) {
   switch (s.id) {
-    case 0: return s.lo > 13 ? 'Trout hold in cool, oxygenated water. Use a slow reel to keep the spoon in that band.' :
-      'Cool surface water lets trout cruise higher. Pause between slow turns so the spoon flutters.'
-    case 1: return site.bed - feet > 3 ? 'Perch may suspend above the bed. Work short lifts through that depth.' :
+    case 0: return feet > 13 ? 'Trout hold in cool, oxygenated water. Use a slow reel to keep the spoon in that band.' :
+      'Trout still chase in cold water. Try a few brisk turns, then pause to let the spoon flutter.'
+    case 1: return spawning && site.bed <= 10 ?
+      'Perch scatter eggs over weeds and brush. Work a jig close to the bed in 2 to 10 ft.' :
+      site.bed - feet > 3 ? 'Perch may suspend above the bed. Work short lifts through that depth.' :
       'Look for perch feeding along the bottom. Let the jig settle back down after each lift.'
-    case 2: return site.cover > 0.2 ? 'Pickerel ambush from thick weeds. Twitch through an open gap, pause, and probe the next pocket.' :
+    case 2: return spawning && site.bed < 5 ?
+      'Pickerel pair up near ice-out. Check gaps in the shallowest weeds, often in 1 to 3 ft.' :
+      site.cover > 0.2 ? 'Pickerel ambush from thick weeds. Twitch through an open gap, pause, and probe the next pocket.' :
       'With sparse weeds, work a twitch and pause along the drop so a pickerel can ambush.'
     case 3:
       if (feet === 0) return 'Bass often come shallow in dim light. Pop twice and let the rings settle.'
@@ -48,7 +52,7 @@ function reason(s, site, feet) {
       if (s.cold > 0.4 || s.late) return 'Cold bass rarely chase far. Give the worm one gentle lift, then let it sit.'
       return 'Bass patrol edges and cover here. Mix short pauses into your retrieve.'
     case 4: return 'Crappie feed upward. Keep the jig just above the pale fish arches on your cast profile.'
-    case 5: return 'Bluegill take small baits best. Use tiny jiggles and keep the jig right in the school.'
+    case 5: return 'Bluegill may nip a big worm and miss the hook. Jiggle a small jig right in the school.'
   }
 }
 
@@ -64,6 +68,7 @@ function plan(s, site) {
         length: s.min + size * (s.max - s.min) })
     }
   }
+  const spawning = samples.some(fish => fish.group.home.spawning)
   let best
   for (const [lure, action] of techniques(s)) {
     const item = lures[lure]
@@ -80,7 +85,7 @@ function plan(s, site) {
       if (score <= (best?.score ?? 0)) continue
       best = { name: s.name, id: s.id, lure, action, feet, env, score,
         seconds: item.sink > 0 ? Math.round(10 * feet / item.sink) / 10 : 0,
-        why: reason(s, site, feet), slow: s.score <= 0.56 }
+        why: reason(s, site, feet, spawning), slow: s.score <= 0.56 }
     }
   }
   return best
@@ -97,7 +102,7 @@ function conditions(lake, site, w) {
   if (site.warming > 0.5 && lake.afternoon) return 'Afternoon sun has warmed this shelf. Work the shallow edge before dark.'
   if (lake.sun < 0.18) return 'In dim light, try higher in the water column before fishing deep.'
   if (site.cover > 0.4) return 'Heavy weeds shelter baitfish but block strikes. Aim for clean lanes beside the green marks.'
-  if (lake.top < 10) return 'Cold water slows fish down. Give them extra time to reach your lure between lifts.'
+  if (lake.top < 10) return 'Cold water slows bass more than trout. Give bass extra time between lifts.'
   return ''
 }
 

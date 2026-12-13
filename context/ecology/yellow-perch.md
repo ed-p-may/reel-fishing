@@ -14,7 +14,7 @@ According to the [University of Michigan species account](https://animaldiversit
 
 | Season | Location and behavior |
 | --- | --- |
-| Ice-out and spring | Spawning schools move shallow around 45 to 52°F (7 to 11°C), draping egg ribbons over weeds and submerged brush without guarding nests. Spawning activity continues after dark. |
+| Ice-out and spring | Spawning schools move shallow around 45 to 52°F (7 to 11°C), draping egg ribbons over weeds and submerged brush without guarding nests. Spawning activity continues after dark. [Illinois DNR, p. 54](https://dnr.illinois.gov/content/dam/soi/en/web/dnr/publications/documents/00000271.pdf#page=54) describes spawning down to 10 ft. In play, schools follow the bed through 2–10 ft with some deeper use, later and farther down the slope than pickerel. |
 | Summer | Look outside weed lines, on points, and across flats where bottom food meets sufficient oxygen. Bigger perch shift deeper, or lift off the bed when deep oxygen fails. |
 | Fall | Fall turnover restores deep oxygen and reopens bottom feeding across flats and deep outer weed edges. |
 | Winter | Schools hold over deeper flats and channel breaks. Low winter oxygen near the mud pushes fish upslope or into suspension, where small slow-moving schools keep feeding. |

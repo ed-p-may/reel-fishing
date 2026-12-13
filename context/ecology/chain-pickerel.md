@@ -12,7 +12,7 @@ Chain pickerel are ambush hunters that sit hidden beside weed stems waiting for 
 
 | Season | Location and behavior |
 | --- | --- |
-| Early spring | Spawn in flooded or shallow weeds at 6 to 11°C (43 to 52°F) per [Ontario life-history data](https://www.ontariofishes.ca/fish_detail.php?FID=89), often one female with one or two males. |
+| Early spring | Spawn in flooded or shallow weeds at 6 to 11°C (43 to 52°F) per [Ontario life-history data](https://www.ontariofishes.ca/fish_detail.php?FID=89), often one female with one or two males. The model starts the ice-out run earlier (nominally 4–10°C), concentrating pairs in 1–3 ft weeds with a taper to 5 ft. The lower bound and depths are estimates. [Maryland DNR](https://dnr.maryland.gov/fisheries/pages/fish-facts.aspx?fishname=chain+pickerel) describes spawning near 50°F. |
 | Late spring and summer | Hold in shallow coves, weed tops, pockets, and outer edges. Hot midday sun pushes them toward shaded pockets or the cooler outside edge near prey. |
 | Fall | Concentrate along surviving green weeds, wood, and drop-offs where baitfish pack in, matching [Massachusetts fall guidance](https://www.mass.gov/info-details/fall-fishing-in-massachusetts). |
 | Winter | Shift toward deeper weed lines and edges beside forage, resting quietly between chases. Real winter drawdowns remove some shallow summer stations. |

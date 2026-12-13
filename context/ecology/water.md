@@ -55,11 +55,25 @@ Physical mechanisms rest on solid lake science, whereas fish responses carry mor
 
 ### Lily Brook after rain
 
-The [watershed plan, p. 17](https://www.stockbridge-ma.gov/media/636#page=17) locates **Lily Brook on the northeast shore**, fed in part by Marsh Brook through two culverts and a sediment basin. The shallow, weed-choked southwestern **outlet**, Pagenstecher Reach (Larrywaug Brook), drains differently. Long-term sediment build-up tells little about clarity on a given afternoon.
+The [watershed plan, pp. 17–18](https://www.stockbridge-ma.gov/media/636#page=19) locates **Lily Brook on the northeast shore**, fed in part by Marsh Brook through two culverts and a sediment basin. The plan calls the shallow southwestern outlet channel **Pagenstecher Reach**. Water continues downstream in **Larrywaug Brook**. Long-term sediment build-up tells little about clarity on a given afternoon.
 
 During [storm sampling on July 19, 1988](https://archives.lib.state.ma.us/server/api/core/bitstreams/46a1bc30-dbb8-4a6f-83d5-180e0d50d1b9/content#page=52), a small road drain measured 690 mg/L of suspended solids at just 0.02 cubic feet per second, while Lily Brook stood out for nitrogen rather than a major sediment spike. Total solids in mg/L do not convert cleanly to optical cloudiness (NTU) without local sampling.
 
-In play, compare the muddy inflow core, the clearer outer seam, sheltered pockets behind weeds, and a clean bay across the lake. Cool, clear creek flow carrying drifting insects draws trout, whereas warm, muddy water pushes fish out to the seam or blinds ambush fish in place.
+[Lycott Appendix E, stations 4 and 7S](https://archives.lib.state.ma.us/server/api/core/bitstreams/46a1bc30-dbb8-4a6f-83d5-180e0d50d1b9/content#page=178) pairs Lily Brook with the deep-hole surface. These samples constrain the summer inflow assumption. They do not track a storm. The turbidity pairs come from [E-15](https://archives.lib.state.ma.us/server/api/core/bitstreams/46a1bc30-dbb8-4a6f-83d5-180e0d50d1b9/content#page=192).
+
+| 1988 | Brook / basin °C | Brook / basin NTU | Observed difference °C | Old / revised seasonal difference °C |
+| --- | ---: | ---: | ---: | ---: |
+| June 14 | 23.0 / 21.2 | 4.8 / 2.9 | +1.8 | −2.67 / +0.50 |
+| July 5 | 24.1 / 23.7 | 4.5 / 2.7 | +0.4 | −3.14 / +0.50 |
+| August 15 | 28.1 / 28.5 | 3.1 / 2.8 | −0.4 | −4.35 / +0.50 |
+
+Above 20°C the model starts Lily Brook half a degree warmer than the surface, shifting by half the modeled weather anomaly (−1 to +2°C total contrast). Below 14°C it uses air temperature bounded within 5°C of the lake and blends between those cases in spring and fall. The northern inlet retains its separate air proxy. Mixing, solar heating and underwater viability determine whether trout can hold at the mouth. No local conversion from NTU to detection distance is available.
+
+## Winter level and oxygen
+
+The plan describes a **1.9 ft** constraint from the utility berm and [a proposal for 5.5 ft](https://www.stockbridge-ma.gov/media/636#page=16) with concerns about Marstonia habitat. [February 2022 reporting](https://stockbridgeupdates.com/su-edition-content/notes-from-the-stockbridge-bowl-stewardship-commission-sbsc-february-18-hybrid-meeting/) describes a requested 2.9 ft limit. These numbers refer to different conditions. A current fixed 2.9 ft operating rule and actual daily levels remain unverified. Keep the summer datum for fish, casts, boats and the visible bed together.
+
+Surface oxygen starts at [Benson–Krause freshwater saturation, USGS equation 7](https://water.usgs.gov/water-resources/memos/documents/WQ.2011.03.pdf#page=4) with an approximate 0.967 atmospheric pressure factor at 278 m. This is an equilibrium estimate. Respiration, photosynthesis and ice can move real water away from saturation. January depletion follows the Jan 5 profile. A June 28 anchor captures the sharp loss of deep oxygen following June 14. Residual oxygen loss with depth fades over roughly a month after fall mixing, based on the contrast between October 24 surface and 14 m readings (10.91 vs 8.05 mg/L). See [comparison errors](factual-audit.md).
 
 ## Data gaps
 

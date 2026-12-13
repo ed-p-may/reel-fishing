@@ -218,15 +218,16 @@ test('detection, intercept lanes and autumn pursuit respond independently of app
   assert.ok(Math.max(...passes) > Math.min(...passes))
 })
 
-test('a cooling inlet can open a shallow trout refuge, heavy silt weakens it, and docks provide shade', () => {
-  const visit = (mean, precip) => {
-    const lake = lakeState({ ...july, mean, precip })
+test('inlet cooling is limited in midsummer, silt weakens a viable June refuge, and docks provide shade', () => {
+  const visit = (month, mean, precip) => {
+    const lake = lakeState({ ...july, month, day: month === 6 ? 11 : 25, mean, precip })
     const site = habitat(lake, 568, -104)
     return holding(profiles(lake)[0], site, 0.5, 0.4)
   }
-  const refuge = visit(52, [0.38])
-  assert.ok(refuge.z < 3 && refuge.quality > visit(52, [1, 1, 1]).quality)
-  assert.equal(visit(77, [0.38]), null)
+  assert.equal(visit(7, 52, [0.38]), null)
+  const refuge = visit(6, 52, [0.38])
+  assert.ok(refuge.z < 3 && refuge.quality > visit(6, 52, [1, 1, 1]).quality)
+  assert.equal(visit(7, 77, [0.38]), null)
   const lake = lakeState(july)
   const dock = offset(start, 7)
   const side = offset(start, 7, 3)
@@ -293,7 +294,7 @@ test('a rejected lure loses appeal until the fish has had time away or sees a di
 test('spring feeding flats remain distinct from spawning margins, and guardians persist across June', () => {
   const april = census({ month: 4, day: 23 })
   const perch = april.population.specs[1]
-  assert.match(perch.tip, /1 to 5 ft/)
+  assert.match(perch.tip, /2 to 10 ft/)
   const feeders = april.fish[1].filter(f => !f.group.home.spawning)
   assert.ok(feeders.filter(f => f.feet <= perch.hi + 2.8).length > feeders.length * 0.8)
   const june = census({ month: 6, day: 30, mean: 53 })
@@ -475,4 +476,129 @@ test('nighttime trout stay visible inside usable water over a minute of vertical
     }
   }
   assert.ok(count > 500)
+})
+
+test('surface saturation, winter losses and oxygen recovery follow separate profiles', () => {
+  const jan = { month: 1, day: 5 }
+  assert.ok(Math.abs(column(jan, 0).oxygen - 13.68) < 0.3)
+  assert.ok(Math.abs(column(jan, 7 / 0.3048).oxygen - 4.14) < 1)
+  assert.ok(Math.abs(column(jan, 10 / 0.3048).oxygen - 1.12) < 0.5)
+  assert.ok(Math.abs(column(july, 0).oxygen - 8) < 0.2)
+  assert.ok(column({ month: 6, day: 14 }, 33).oxygen > 5)
+  assert.ok(column({ month: 6, day: 28 }, 33).oxygen < 1)
+  const fall = { month: 10, day: 24 }
+  assert.ok(Math.abs(column(fall, 0).temp - column(fall, 46).temp) < 0.3)
+  assert.ok(Math.abs(column(fall, 46).oxygen - 8.05) < 0.5)
+})
+
+test('Lily Brook tracks warm lake water while the north inlet retains a distinct source', () => {
+  const warm = lakeState({ ...july, precip: [1, 1] })
+  const cool = lakeState({ ...july, mean: 52, precip: [1, 1] })
+  assert.ok(warm.inletTemp > warm.top && warm.inletTemp - warm.top <= 2)
+  assert.ok(cool.inletTemp < cool.top && cool.top - cool.inletTemp <= 2)
+  const lily = water(cool, station(cool, 568, -104), 2)
+  const north = water(cool, station(cool, -315, -905), 2)
+  assert.ok(lily.temp > 21.1 && north.temp < lily.temp)
+})
+
+test('spring spawning windows overlap, with pickerel first and crappie ahead of bass', () => {
+  const home = (id, top, bed = 3, month = 5) => {
+    const lake = { ...lakeState({ month }), top }
+    const site = { ...habitat(lake, 490, -101), bed, cover: 0.4, slope: 0.1 }
+    return holding(profiles(lake)[id], site, 0.5, 0.3)
+  }
+  assert.ok(home(2, 5).spawning && !home(1, 5).spawning)
+  assert.ok(home(1, 8, 10).spawning && home(1, 8, 10).z > 7)
+  assert.equal(home(2, 8, 10), null)
+  assert.ok(home(4, 15).nest && !home(3, 15).nest)
+  assert.ok(home(4, 18).nest && home(3, 18).nest)
+  for (const id of [1, 2, 3, 4, 5]) assert.ok(!home(id, id < 3 ? 8 : 20, 3, 10)?.spawning)
+})
+
+test('bluegill cohorts leave and return to colonies in warm water through August', () => {
+  const guarding = (month, day, top = 25, size = 0.5) => {
+    const lake = { ...lakeState({ month, day }), top }
+    const site = { ...habitat(lake, 490, -101), bed: 3, slope: 0.1 }
+    return holding(profiles(lake)[5], site, size, 0.2)?.nest
+  }
+  const days = Array.from({ length: 31 }, (_, i) => i + 1)
+  for (const month of [6, 7, 8]) {
+    const waves = days.slice(0, month === 6 ? 30 : 31).map(d => guarding(month, d))
+    assert.ok(waves.includes(true) && waves.includes(false))
+    assert.ok(days.some(d => guarding(month, d) !== guarding(month, d, 25, 0.9)))
+  }
+  const day = days.find(d => guarding(8, d))
+  assert.ok(guarding(8, day, 27))
+  assert.ok(!guarding(8, day, 18) && !guarding(8, day, 28) && !guarding(8, day, 25, 0.1))
+  assert.ok(census({ month: 8, day: 23 }).fish[5].some(f => f.group.home.nest))
+})
+
+test('trout chase in cold water and cruise farther than the warmwater slowdown permits', () => {
+  const [trout, , , bass] = profiles(lakeState(winter))
+  const fast = (s, temp) => weight(s, 0, 1, 5, 12, { env: { temp } }) / s.score
+  assert.ok(fast(trout, 4) > 0.7 * fast(trout, 12))
+  assert.ok(fast(trout, 4) < fast(trout, 12) && fast(trout, 4) > 3 * fast(bass, 4))
+  const pop = new Population()
+  pop.advance(winter, basin, 0)
+  const groups = new Set(pop.near.filter(f => !f.id).map(f => f.group))
+  assert.ok(groups.size > 1)
+  assert.ok([...groups].some(g => g.radius > 13))
+  pop.advance(winter, basin, 1)
+  assert.ok(pop.travel[0] > 0.8)
+})
+
+test('winter panfish favor deeper shelter even without runoff or a sediment map', () => {
+  const lake = lakeState(winter)
+  const flat = { ...habitat(lake, -325, 600), bed: 4, cover: 0.05 }
+  assert.equal(flat.silt, 0)
+  for (const id of [4, 5]) {
+    const score = site => holding(profiles(lake)[id], site, 0.6, 0.5)?.quality ?? 0
+    assert.ok(score({ ...flat, bed: 14 }) > score(flat) * 4)
+    assert.ok(score({ ...flat, silt: 1 }) >= score(flat) * 0.85)
+  }
+})
+
+test('oversized bluegill lures draw inspections but rarely fit the mouth', () => {
+  const pop = new Population()
+  pop.advance(july, basin, 0)
+  const f = { ...basin, key: 42, id: 5, feet: 0.8, length: 7, bed: 45,
+    env: column(july, 0.8), group: { home: {} } }
+  pop.near = [f]
+  const take = lure => response(pop.specs[5], f, lure, 3, basin, 0, 45)
+  for (const lure of [2, 3, 4]) {
+    assert.ok(take(lure) > 0 && take(lure) < take(5) / 30)
+    const sim = { point: basin, z: 0, bed: 45, lure, reel: true, action: 3, rng: () => 0.9 }
+    assert.equal(pop.encounter(sim, 0.1), undefined)
+    assert.equal(pop.inspections.get(f.key).lure, lure)
+  }
+})
+
+test('crappie can dip for a close jig and prefer a minnow to a deep-bodied plug', () => {
+  const s = profiles(lakeState(july))[4]
+  const f = { ...basin, id: 4, feet: 10, length: 11, env: column(july, 10), group: { home: {} } }
+  const take = (gap, lure = 5) => response(s, f, lure, 3, basin, 10 + gap, 45)
+  assert.ok(take(-1) > take(1) * 3 && take(1) > take(1.5) && take(1.5) > 0)
+  assert.ok(take(0.86) > 0.9 * take(0.84))
+  assert.equal(take(2), 0)
+  assert.ok(take(0) > take(0, 2) && take(0, 2) > take(0, 1))
+})
+
+test('a winter trout completes a full cold-water circuit without vanishing or jumping', () => {
+  const pop = new Population()
+  pop.advance(winter, basin, 0)
+  const fish = pop.near.find(f => f.id === 0 && f.group.radius > 13)
+  const { x, z, key, group } = fish
+  const speed = group.pace * (0.32 + 0.68 * group.s.score)
+  const period = 2 * Math.PI / speed
+  const steps = Math.ceil(period * 2)
+  let farthest = 0
+  for (let n = 0; n < steps; n++) {
+    const prev = { x: fish.x, z: fish.z }
+    pop.advance(winter, basin, period / steps)
+    assert.ok(pop.near.some(f => f.key === key))
+    assert.ok(Math.hypot(prev.x - fish.x, prev.z - fish.z) <= 0.8 * period / steps)
+    farthest = Math.max(farthest, Math.hypot(x - fish.x, z - fish.z))
+  }
+  assert.ok(farthest > group.radius)
+  assert.ok(Math.hypot(x - fish.x, z - fish.z) < 1)
 })
