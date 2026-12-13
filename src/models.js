@@ -1187,6 +1187,11 @@ function carpetFinish(shader) {
 function marineFinish(shader) {
   shader.vertexShader = 'varying vec3 boatPoint;\n' + shader.vertexShader.replace(
     '#include <begin_vertex>', '#include <begin_vertex>\nboatPoint = position;')
+  // Avoid self-shadow stripes across the pale bow at grazing sun angles.
+  shader.vertexShader = shader.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
+    #if defined(BOAT_DECK) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+      vDirectionalShadowCoord[0].z -= 0.00038 * vDirectionalShadowCoord[0].w;
+    #endif`)
   shader.fragmentShader = 'varying vec3 boatPoint;\n' + shader.fragmentShader
     .replace('#include <map_fragment>', `#include <map_fragment>
       #ifdef USE_MAP
@@ -1238,6 +1243,21 @@ function marineFinish(shader) {
           float glint = 1.0 - smoothstep(0.0, 0.14, abs(elevation - 0.37));
           reflection += hemisphereLights[0].skyColor * glaze * glint * 1.8;
         #endif
+        #ifdef FIBERGLASS
+          float grain = sin(17.4*boatPoint.x + 10.5*boatPoint.z) * cos(13.0*boatPoint.z + 28.0*boatPoint.y);
+          float polish = 1.0 - smoothstep(0.0, 0.15, abs(elevation - 0.34 + 0.008*grain));
+          float edge = 1.0 - smoothstep(0.0, 0.09, abs(boatPoint.y - 0.56));
+          float scuff = sin(41.0*boatPoint.x + 4.0*grain) * cos(57.0*boatPoint.z + grain);
+          float stepArea = 1.0 - smoothstep(0.13, 0.49, abs(boatPoint.z - 0.68));
+          float lockerEdge = smoothstep(2.61, 2.78, boatPoint.z);
+          outgoingLight *= 1.0 - edge * (stepArea + lockerEdge) * 0.078 * smoothstep(0.25, 0.98, scuff);
+          float film = 1.0 - smoothstep(0.19, 0.285, roughnessFactor);
+          float cloud = 1.0 - smoothstep(0.0, 0.092, abs(elevation - 0.5 - grain * 0.014));
+          outgoingLight += hemisphereLights[0].skyColor * vec3(0.74, 0.88, 1.0)
+            * (0.03 + 0.155 * film) * cloud * aboveWater;
+          outgoingLight += hemisphereLights[0].skyColor * (0.056 + 0.093 * glaze) * polish
+            * (0.81 + 0.052 * grain) * (0.35 + 0.65 * aboveWater);
+        #endif
         #ifdef GELCOAT
           float variation = sin(boatPoint.z * 9.1 + boatPoint.y * 42.0) * cos(boatPoint.z * 15.6);
           float stripe = 1.0 - smoothstep(0.0, 0.046, abs(elevation - 0.27 + 0.04 * variation));
@@ -1267,7 +1287,21 @@ function marineFinish(shader) {
 export function boats(scene, library, ash) {
   let varnish
   const finishes = new Map()
-  for (const kind of ['Row', 'Utility', 'Canoe', 'Kayak', 'Bass']) library.getObjectByName(kind).traverse(part => {
+  for (const kind of ['Row', 'Utility', 'Canoe', 'Kayak', 'Bass', 'Dual']) library.getObjectByName(kind).traverse(part => {
+    if (part.material?.name === 'Fiberglass') {
+      part.material.defines.FIBERGLASS = 1
+      part.material.defines.BOAT_DECK = 1
+      part.material.userData.wetTint = 0.47
+      part.material.onBeforeCompile = marineFinish
+      return
+    }
+    if (part.material?.name === 'Upholstery') {
+      part.material.defines.BOAT_DECK = 1
+      part.material.userData.wetTint = 0.72
+      part.material.userData.wetRoughness = 0.29
+      part.material.onBeforeCompile = marineFinish
+      return
+    }
     if (part.material?.name === 'Vinyl') {
       part.material.userData.wetTint = 0.56
       part.material.defines.VINYL = 1
@@ -1330,7 +1364,9 @@ export function boats(scene, library, ash) {
     const details = group(boat)
     const edge = -side * spec.beam * 0.43
     const tie = [-side * 1.43, 0.57, -1.6]
-    const mooring = kind === 'Bass'
+    const mooring = kind === 'Dual'
+      ? piping(details, 0xc7a779, 0.013, [-side * 0.97, 0.637, -1.55], [-side * 1.12, 0.617, -1.56], tie)
+      : kind === 'Bass'
       ? piping(details, 0xc7a779, 0.013, [-side * 0.835, 0.52, -1.55], [-side * 1, 0.525, -1.56], tie)
       : kind === 'Kayak'
       ? piping(details, 0xc7a779, 0.012, [0, 0.35, -1.49], [-side * 0.48, 0.39, -1.57], tie)

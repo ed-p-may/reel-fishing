@@ -290,6 +290,8 @@ test('same charge gives shorter seated casts, stays outside each bow and agrees 
 test('fish/ski swivel seat and catch camera track both fishing heights', () => {
   const boat = get('Dual')
   const rig = boat.userData.rig
+  const seat = new Box3().setFromObject(boat.getObjectByName('HelmSeat').clone())
+  assert.ok(seat.min.z > -0.25 && seat.max.x < 0.27, 'the display must stay on the dash')
   const camera = new PerspectiveCamera(54, 1.6, 0.075, 100)
   const root = new Group()
   root.position.set(open.x, boat.userData.spec.deck, open.z)

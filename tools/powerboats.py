@@ -33,7 +33,7 @@ def molded(color, x, y, z, width, length, height, radius, name, angle=0):
     return loft(name, color, rings, True)
 
 
-def sport_hull(half, beam, deck, paint, trim, taper):
+def sport_hull(half, beam, deck, paint, trim, taper, floor=None):
     """Level casting surface inside a swept rub rail. Keep the deck clear of locker lids."""
     stations = [j / 40 for j in range(-40, 41)]
 
@@ -81,16 +81,19 @@ def sport_hull(half, beam, deck, paint, trim, taper):
         box(alloy, 0, y - t * 0.025, deck, x * 2, 0.05, 0.053, 0.009, "End trim")
     # A grid carries contact shading around pedestals and under the coaming.
     verts = [point(t, j * 0.95 / 20, deck) for t in stations for j in range(-20, 21)]
+    if floor:
+        # Drop the central stern panels into the engine well.
+        verts = [(x, y, z - 0.086 if abs(x) < 0.26 and y < -2.424 else z) for x, y, z in verts]
     mesh(
-        "Carpet",
-        "626b72",
+        "Sole" if floor else "Carpet",
+        floor or "626b72",
         verts,
         [(i, i + 1, i + 42, i + 41) for i in range(len(verts) - 41) if i % 41 != 40],
     )
     return point
 
 
-def bucket(x, y, z, w=0.52):
+def bucket(x, y, z, w=0.52, piping="b3a790"):
     """Vinyl with a crowned centre, piped side bolsters and exposed hinge plates."""
     molded(black, x, y, z - 0.106, w * 0.92, 0.415, 0.072, 0.026, "Seat pan")
     molded("b5a992", x, y, z - 0.057, w, 0.467, 0.087, 0.04, "Welt")
@@ -122,7 +125,7 @@ def bucket(x, y, z, w=0.52):
             v.co.x -= side * 0.033 * rise**2
         bolster.data.update()
         rod(
-            "b3a790",
+            piping,
             (bx - side * w * 0.094, y - 0.188, z + 0.013),
             (bx - side * w * 0.094, y + 0.187, z + 0.013),
             0.005,
@@ -134,9 +137,19 @@ def bucket(x, y, z, w=0.52):
             rod(black, (hx, yy, z + h), (hx + side * 0.012, yy, z + h), 0.011)
 
 
-def locker(x, y, z, w, length):
-    box(black, x, y, z + 0.002, w, length, 0.006, 0.002, "Gasket")
-    box("687178", x, y, z + 0.005, w - 0.019, length - 0.019, 0.007, 0.003, "Carpet lid")
+def locker(x, y, z, w, length, color="687178"):
+    box(black if color == "687178" else "817c6e", x, y, z + 0.002, w, length, 0.006, 0.002, "Gasket")
+    box(
+        color,
+        x,
+        y,
+        z + 0.005,
+        w - 0.019,
+        length - 0.019,
+        0.007,
+        0.003,
+        "Carpet lid" if color == "687178" else "Locker lid",
+    )
     pull = y - length * 0.34
     disc(alloy, x, pull, z + 0.008, 0.042, 0.006)
     disc(black, x, pull, z + 0.014, 0.032, 0.003)
