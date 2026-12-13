@@ -175,17 +175,17 @@ function dot(c, x, y, r, color, ry = r) {
   c.fill()
 }
 // Paint both flanks in body coordinates, with colour washed from back to belly.
-function skin({ id, h, colors, eye, gill, jaw, lip, rng, section }) {
-  return texture(2048, 1024, (c) => {
+export function skin({ id, h, colors, eye, gill, jaw, lip, rng, section }, width = 2048) {
+  return texture(width, width / 2, (c) => {
     c.translate(0, 0.5)
     c.scale(1, -2)
-    for (let i = 0; i < 1803; i++) {
-      const x = i / 2048,
+    for (let i = 0; i < Math.ceil(0.88 * width); i++) {
+      const x = i / width,
         [y, r] = section(x)
       const grad = c.createLinearGradient(0, y + r, 0, y - r - 0.0001)
       colors.forEach((color, j) => grad.addColorStop(j / 4, '#' + color))
       c.fillStyle = grad
-      c.fillRect(x, -0.25, 1 / 2048, 0.5)
+      c.fillRect(x, -0.25, 1 / width, 0.5)
     }
     function wash(x, y, a, b, col) {
       c.save()
@@ -260,7 +260,7 @@ function skin({ id, h, colors, eye, gill, jaw, lip, rng, section }) {
     if (id === 5) {
       wash(0.28, -0.095, 0.25, 0.148, '#ff6514ed')
       wash(0.173, -0.038, 0.127, 0.11, '#228997ff')
-      dot(c, gill + 0.015, 0.016, 0.039, '#102029', 0.024)
+      wash(gill + 0.009, 0.031, 0.064, 0.028, '#193c55ce')
     }
     for (let i = 0; i < 1300; i++) {
       dot(
@@ -320,7 +320,19 @@ function skin({ id, h, colors, eye, gill, jaw, lip, rng, section }) {
       [gill, -h * 0.31],
       [gill - 0.116, -h * 0.63],
     ])
-    if (id === 5) dot(c, gill + 0.018, 0.034, 0.035, '#070f13', 0.025)
+    if (id === 5) {
+      // A tapered extension of the operculum, tucked into its trailing edge.
+      c.beginPath()
+      c.moveTo(gill - 0.018, 0.053)
+      c.bezierCurveTo(gill + 0.006, 0.047, gill + 0.059, 0.055, gill + 0.057, 0.032)
+      c.bezierCurveTo(gill + 0.051, 0.014, gill + 0.02, 0.022, gill - 0.012, 0.013)
+      const edge = c.createLinearGradient(gill - 0.017, 0, gill + 0.052, 0)
+      edge.addColorStop(0, '#21426400')
+      edge.addColorStop(0.56, '#183353')
+      edge.addColorStop(1, '#152947')
+      c.fillStyle = edge
+      c.fill()
+    }
     const mouth = [
       [0.001, lip + 0.005],
       [0.032, lip + 0.003],
@@ -343,6 +355,17 @@ function skin({ id, h, colors, eye, gill, jaw, lip, rng, section }) {
         [ex, -0.02],
         [ex + 0.006, -0.058],
       ])
+    if (width < 2048) {
+      // Instanced shoals have no separate eye meshes. Reserve white at the
+      // unused right margin so the same atlas can carry tinted fins.
+      const r = eye[2] * 1.24
+      dot(c, ex, ey, r * 1.28, '#30291e')
+      dot(c, ex, ey, r, '#dbbc72')
+      dot(c, ex, ey, r * 0.75, '#071320')
+      dot(c, ex - r * 0.31, ey + r * 0.32, r * 0.23, '#ffffff')
+      c.fillStyle = '#fff'
+      c.fillRect(0.9, -0.25, 0.1, 0.5)
+    }
     dot(c, ex * 0.53, ey * 0.6 + lip * 0.56, 0.0036, '#262920')
   })
 }

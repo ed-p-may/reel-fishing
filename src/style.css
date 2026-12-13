@@ -654,6 +654,7 @@ dialog.tackle {
     background: #fcf5dcab;
     border-radius: 50%;
   }
+  #mask,
   #rod button {
     background: var(--glass);
     border-radius: 30px;

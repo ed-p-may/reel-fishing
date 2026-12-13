@@ -1,4 +1,14 @@
 import * as T from 'three'
+import { depth } from './lake.js'
+import { plants } from './habitat.js'
+import { fade } from './water.js'
+
+// Illustrative suspended sediment, separate from the fishing simulation.
+// Keep the shallow southern arms tea-green even after the weeds die back.
+export function turbidity(x, z, month) {
+  const bed = depth(x, z)
+  return fade(260, 790, z) * fade(37, 12, bed) * 0.76 + plants(x, z, month, bed) * 0.24
+}
 
 // Reconstruct each view ray up to its first solid hit or the water ceiling.
 // All distances here are metres, including the optical path through the lake.
@@ -19,7 +29,36 @@ export function underwater(camera, frame, uniforms, noise) {
     varying vec2 screen;
     uniform highp sampler2D sceneColor, depthMap;
     uniform mat4 inverseProjection, world;
-    uniform float runoff;
+    uniform float runoff, silt;
+    uniform vec3 grotto;
+    uniform vec4 treasure;
+
+    // A small pool of light on nearby receivers, plus scatter along the
+    // visible segment of the ray. A solid foreground occludes the source.
+    vec3 gleam(vec3 delta, vec3 ray, float d, vec3 tint, float radius, vec3 albedo){
+      float along=dot(ray,delta);
+      float nearRay=length(delta-ray*clamp(along,0.,d));
+      float r=length(delta-ray*d);
+      float halo=exp(-nearRay*4./radius)*smoothstep(-.3,.5,d-along);
+      return tint*(exp(-r*1.44/radius)*(.09+albedo*2.7)+.26*halo);
+    }
+
+    // Estimate contact shade over a palm-sized patch. Reconstruct in eye
+    // space so a sloping bed doesn't shadow itself or halo distant objects.
+    float contact(vec3 p, vec3 normal){
+      vec2 stepUV=vec2(.13)/max(.4,-p.z)/vec2(inverseProjection[0][0],inverseProjection[1][1]);
+      vec2 spoke=vec2(.86,.51);
+      float shade=0.;
+      for(int i=0;i<8;i++){
+        vec2 uv=screen+spoke*stepUV*(.23+.11*float(i));
+        vec4 q=inverseProjection*vec4(uv*2.-1.,texture2D(depthMap,uv).r*2.-1.,1.);
+        vec3 v=q.xyz/q.w-p;
+        float d=max(.001,length(v));
+        shade+=max(0.,dot(v,normal)/d-.09)*(1.-smoothstep(.18,.56,d));
+        spoke=mat2(-.737,.676,-.676,-.737)*spoke;
+      }
+      return 1.-min(.52,shade*.185)*(1.-smoothstep(7.,16.,-p.z));
+    }
 
     // Focus light at the edges of slowly deforming wave cells. Deep
     // receivers see a softer, dimmer pattern than shallow sand.
@@ -41,7 +80,9 @@ export function underwater(camera, frame, uniforms, noise) {
 
     void main(){
       vec4 eye=inverseProjection*vec4(screen*2.-1.,texture2D(depthMap,screen).r*2.-1.,1.);
-      vec3 delta=mat3(world)*(eye.xyz/eye.w);
+      vec3 view=eye.xyz/eye.w;
+      vec3 normal=normalize(cross(dFdx(view),dFdy(view)));
+      vec3 delta=mat3(world)*view;
       vec3 ray=normalize(delta);
       float ceiling=ray.y>0. ? -cameraPosition.y/ray.y : 1.e5;
       float d=min(36.,min(length(delta),ceiling));
@@ -59,7 +100,8 @@ export function underwater(camera, frame, uniforms, noise) {
       float upward=smoothstep(-.65,1.,ray.y);
       vec3 haze=mix(vec3(.001,.012,.036),vec3(.025,.36,.40),pow(upward,1.65)*light);
       haze*=ambient*(1.-.33*cloud);
-      vec3 transmission=exp(-vec3(.32,.119,.135)*d*(1.+.28*runoff));
+      haze=mix(haze,vec3(.108,.205,.079)*ambient*(.41+.76*upward),silt);
+      vec3 transmission=exp(-vec3(.277,.119,.135)*d*(1.+.28*runoff+silt*1.5));
       transmission*=1.-smoothstep(19.,35.,d);
       vec3 col=texture2D(sceneColor,screen).rgb;
 
@@ -74,11 +116,46 @@ export function underwater(camera, frame, uniforms, noise) {
         col=top+vec3(1.,.94,.68)*direct*(1.+glint*2.)*
           (pow(facing,36.)*.43+pow(facing,350.)*2.);
       }else{
+        if(d<16.) col*=contact(view,normal);
         float grain=caustic(hit.xz-hit.y*slope,max(0.,-hit.y));
         col*=vec3(1.18,1.63,1.65)*(.43+.64*ambient);
-        col+=direct*exp(hit.y*.19)*grain*(col+.084)*2.45;
+        col*=mix(vec3(1.),vec3(.59,.8,.92),smoothstep(5.,15.,-hit.y));
+        float up=max(0.,(mat3(world)*normal).y);
+        float cover=1.-smoothstep(2.1,4.6,length((hit-grotto).xz));
+        float mottling=.37+.69*noise(hit.xz*.61+time*.08);
+        float focus=direct*exp(hit.y*.19)*grain*mottling*(.14+.86*up);
+        col+=focus*(col+.084)*2.68*(1.-.79*silt)*(1.-cover);
       }
-      col=mix(haze,col,transmission);
+      vec3 lightPool=vec3(0.);
+      vec3 cave=grotto-cameraPosition;
+      if(dot(cave,cave)<1400.){
+        vec3 q=hit-grotto;
+        float inside=(1.-smoothstep(1.,3.9,abs(q.z)))*(1.-smoothstep(1.,3.,abs(q.x)));
+        col*=1.-.74*inside;
+        if(grotto.z>0.){
+          lightPool+=gleam(cave+vec3(1.6,1.04,5.),ray,d,vec3(1.88,.84,.12),2.25,col);
+        }else if(grotto.x>0.){
+          lightPool+=gleam(cave+vec3(.15,3.3,2.9),ray,d,vec3(.33,.77,1.79),4.5,col);
+        }else{
+          lightPool+=gleam(cave+vec3(-2.1,.88,4.),ray,d,vec3(.15,1.5,1.34),2.26,col);
+          lightPool+=gleam(cave+vec3(.15,3.3,-1.5),ray,d,vec3(.09,.77,1.3),2.9,col);
+        }
+      }
+      vec3 chest=treasure.xyz-cameraPosition;
+      if(dot(chest,chest)<1600.){
+        float flicker=.94+.06*sin(4.*time);
+        vec3 gold=vec3(1.,.43,.065)*flicker;
+        lightPool+=gleam(chest+vec3(0.,.3,0.),ray,d,gold*(.11+.46*treasure.w),1.38,col);
+        lightPool+=gleam(chest+vec3(-.22,2.16,7.2),ray,d,gold*1.34,2.6,col);
+        lightPool+=gleam(chest+vec3(-2.73,.78,-.44),ray,d,gold,2.35,col);
+        lightPool+=gleam(chest+vec3(-1.7,4.9,2.6),ray,d,vec3(.14,.65,.94),4.,col);
+        float wood=1.-smoothstep(4.,9.,length(hit-treasure.xyz));
+        transmission.r=mix(transmission.r,transmission.g,.38*wood);
+      }
+      col=mix(haze,col,transmission)+lightPool*transmission.g;
+      // Roll off reflected highlights on treasure and quartz.
+      vec3 bright=max(vec3(0.),col-.59);
+      col-=bright*bright/(.44+bright);
 
       // Integrate light through the moving surface pattern. Adjacent pixels
       // sample the same sunward columns, with small dithering to hide steps.
@@ -144,7 +221,11 @@ function particulates(pass, uniforms) {
     depthTest: false,
     depthWrite: false,
     vertexShader: `
-      uniform float time,day;
+      uniform float time,day,silt;
+      uniform vec4 treasure;
+      uniform vec3 grotto;
+      varying float sparkle;
+      varying vec3 mote;
       uniform vec2 size;
       varying float alpha,bubble;
       void main(){
@@ -157,15 +238,32 @@ function particulates(pass, uniforms) {
           p+=.13*sin(i+time*vec3(.41,.53,.35));
           p=mod(p-cameraPosition+8.,16.)-8.+cameraPosition;
         }
+        sparkle=0.;
+        mote=vec3(1.,.86,.38);
+        if(i>2280. && grotto.z<0. && distance(cameraPosition,grotto)<22.){
+          float t=fract(time*.089+i*.618);
+          float a=i*2.23+t*1.7;
+          p=grotto+vec3(cos(a)*1.84,.39+t*2.88,4.35*sin(i*62.37)+.23*sin(a));
+          sparkle=sin(t*3.14)*(.49+.39*sin(2.7*time+i));
+          mote=mix(vec3(.2,1.,.94),vec3(.76,.53,1.),seed);
+        }
+        if(i>2300. && treasure.w>0. && distance(cameraPosition,treasure.xyz)<17.){
+          float t=fract(time*.35+i*.618);
+          float a=i*2.23+t*2.;
+          p=treasure.xyz+vec3(cos(a)*(.28+t*.46),.15+t*1.82,sin(a)*.37-.22);
+          sparkle=sin(t*3.14)*treasure.w*(.52+.48*sin(5.*time+i));
+        }
         vec4 eye=viewMatrix*vec4(p,1.);
         float d=length(eye.xyz);
         alpha=smoothstep(.0,.24,-p.y)*(1.-smoothstep(5.,8.,d))
-          *smoothstep(.3,1.2,d)*(.2+.8*day);
+          *smoothstep(.3,1.2,d)*(.2+.8*day)*(1.+silt*(1.-bubble));
         gl_Position=projectionMatrix*eye;
-        gl_PointSize=clamp((.003+.008*seed)*size.y*(.98+2.5*bubble)/d,1.,17.);
+        gl_PointSize=clamp((.003+.008*seed)*size.y*(.98+2.5*bubble)/d,1.,17.)+sparkle*(10.+20.*seed);
       }`,
     fragmentShader: `
       uniform highp sampler2D depthMap;
+      varying float sparkle;
+      varying vec3 mote;
       uniform vec2 size;
       varying float alpha,bubble;
       void main(){
@@ -179,7 +277,10 @@ function particulates(pass, uniforms) {
         float edge=smoothstep(.6,.94,d);
         vec3 air=mix(vec3(.025,.21,.28),vec3(.51,.96,1.),edge*.66+inside*.64+shine);
         float a=mix(.34*(1.-smoothstep(.15,1.,d)),.21+.29*edge+.84*shine+.31*inside,bubble);
-        gl_FragColor=vec4(mix(vec3(.64,.96,1.),air,bubble),alpha*a);
+        if(sparkle>0.){
+          float star=exp(-abs(uv.x*uv.y)*93.)*(1.-d);
+          gl_FragColor=vec4(mote,sparkle*(star*.26+exp(-d*d*6.)+.19*exp(-d*d*2.)));
+        }else gl_FragColor=vec4(mix(vec3(.64,.96,1.),air,bubble),alpha*a);
       }`,
   }))
   particles.frustumCulled = false

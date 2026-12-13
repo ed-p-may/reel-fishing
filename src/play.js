@@ -23,7 +23,7 @@ const messages = {
   lost: 'The fish got away',
   return: 'Line in',
 }
-export function play(scene, camera, renderer, player, fleet, sky, weather) {
+export function play(scene, camera, renderer, player, fleet, sky, weather, discoveries) {
   let landing,
     run = 0,
     sprint = 0,
@@ -176,6 +176,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
   }
   function boatHint() {
     if (transfer || runner.resting) return ''
+    if (discoveries.near(pos, swimmer)) return 'Open chest'
     if (ride) return shore() ? 'Step ashore' : ''
     const boat = nearest()
     return boat ? (swimmer.water ? 'Climb into ' : 'Board ') + boat.userData.spec.name : ''
@@ -190,6 +191,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
   }
   function switchBoat() {
     if (transfer || runner.resting) return
+    if (discoveries.open(pos, swimmer)) return
     if (swimmer.depth) return ui.notice('Surface first to board')
     if (sim.state !== 'idle') {
       ui.notice('Bring in your line first')
@@ -243,6 +245,11 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
   }
   document.getElementById('jump').onclick = jump
   document.getElementById('boat').onclick = switchBoat
+  let closeLook = false, autoView = 0
+  const mask = document.getElementById('mask')
+  mask.onclick = () => {
+    if (!ui.paused && !mask.hidden) closeLook = !closeLook
+  }
   document.getElementById('cancel').onclick = () => sim.reset()
   const stick = document.getElementById('stick'),
     liftButton = document.getElementById('lift')
@@ -347,6 +354,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
     }
     if (k === 'KeyE') switchBoat()
     if (k === 'KeyJ') jump()
+    if (k === 'KeyX') mask.click()
     if (k === 'KeyC') toggleSeat()
     if (k === 'KeyR') document.getElementById('action').click()
     if (k === 'KeyB') document.getElementById('topo').click()
@@ -386,7 +394,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
   function move(dt) {
     yaw += (held('ArrowRight') - held('ArrowLeft')) * dt * 1.52
     pitch = clamp(pitch + (held('ArrowDown') - held('ArrowUp')) * dt * 0.62, -1.38, 0.85)
-    if (sim.state !== 'idle' || runner.resting) {
+    if (sim.state !== 'idle' || runner.resting || swimmer.rising) {
       forward = sideways = 0
       return
     }
@@ -420,7 +428,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
     const n = Math.ceil((speed * dt) / 0.22)
     for (let i = 0; i < n; i++) {
       const p = offset(pos, (forward * Math.cos(angle) * dt) / n, (sideways * dt) / n, heading)
-      if (swimmer.depth && pier(p.x, p.z)) break
+      if (swimmer.depth && (pier(p.x, p.z) || discoveries.blocked(p, swimmer.depth))) break
       if (Math.abs(p.x) > 1380 || Math.abs(p.z) > 1390) break
       if (ride) {
         if (!canSail(p, yaw, ride, fleet, weather.month)) {
@@ -642,6 +650,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       const previousDepth = swimmer.depth
       if (!transfer) {
         swimmer.tick(dt, immersion(pos, ride), forward, pitch, Math.hypot(forward, sideways))
+        if (swimmer.depth) discoveries.constrain(pos, swimmer, previousDepth, dt)
         if (swimmer.rising) pitch = T.MathUtils.damp(pitch, 0.15, 6, dt)
         if (previousDepth && !swimmer.depth && swimmer.recovering) pitch = 0.15
       }
@@ -788,11 +797,19 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       const bearing = yaw + orbit - 0.39 * fightView * clamp(camera.aspect - 0.6)
       const reelSpeed = sim.reeling && dt ? Math.max(0, oldRange - sim.range) / dt : 0
       audio.update(dt, pos, bearing, sim, reelSpeed, ride?.userData, speed, motion)
+      player.root.visible = true
+      if (!swimmer.depth) closeLook = false
+      let magnification = 1
+      const viewName = closeLook ? 'Chase view' : 'Look closer'
+      if (mask.textContent !== viewName) mask.textContent = viewName
       if (swimmer.swimming && !transfer) {
         // Pivot around the hips. Shorten the vertical boom near the waterline
         // so the camera follows through the surface even on a steep dive.
         const depth = swimmer.depth
         const follow = T.MathUtils.smoothstep(depth, 0, 0.95)
+        // Below the closest comfortable boom length, use the rest of
+        // the wheel travel to magnify the water beside Lincoln's shoulder.
+        const inspect = (1 - T.MathUtils.smoothstep(zoom, 2.25, 2.95)) * follow
         const radius = Math.max(2.95, zoom) + narrow * 1.35
         const target = 0.05 - depth - 0.19 * follow
         const offsetAngle = swimmer.rising ? 0.22 : 0.16
@@ -803,7 +820,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
           follow,
         )
         const behind = Math.sqrt(Math.max(0.5, radius ** 2 - rise ** 2))
-        const shoulder = Math.min(0.94, camera.aspect * 0.68, radius * 0.3)
+        const shoulder = Math.min(0.94, camera.aspect * 0.68, radius * 0.3) + 0.13 * inspect
         // Ease out of the raised contour view as the swimmer dives.
         const survey = viewLift * (1 - follow)
         const eye = offset(pos, -behind - survey * 3, shoulder, bearing)
@@ -817,7 +834,16 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
         const aim = clamp(elevationAngle - pitch, -0.12, offsetAngle)
         if (swimmer.rising) camera.rotateX(0.14 * narrow * follow)
         else camera.rotateX(aim * follow * clamp(1 - Math.abs(swimmer.tilt - pitch)))
+        // Switch to an unobstructed eye-level view in tight spaces.
+        autoView = discoveries.obscured(pos, target, camera.position) ? 0.28 : Math.max(0, autoView - dt)
+        mask.hidden = depth < 0.57 || autoView > 0
+        if (depth >= 0.57 && (closeLook || autoView)) {
+          player.root.visible = false
+          camera.position.set(pos.x, -depth, pos.z)
+          camera.rotation.set(-pitch, -bearing, 0, 'YXZ')
+        } else magnification += inspect * 0.52
       } else {
+        mask.hidden = true
         const eye = offset(pos, -back, side * (1 - 0.88 * seat) + viewLift * 0.8, bearing)
         const gaze = transfer?.boat && swimmer.swimming
           ? 0.44 + 1.4 * T.MathUtils.smoothstep(transfer.progress, 0.12, 0.92)
@@ -837,6 +863,11 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
         // Beyond the usual fishing view, tilt in place instead of lowering the camera into the lake.
         if (pitch < -0.22) camera.rotateX(-0.22 - pitch)
       }
+      if (camera.zoom !== magnification) {
+        camera.zoom = magnification
+        camera.updateProjectionMatrix()
+      }
+      discoveries.update(camera.position, dt)
       if (landing) {
         const mouth = landing.update(camera, t)
         tackleBox.show()
