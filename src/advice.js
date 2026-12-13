@@ -7,15 +7,15 @@ import { lakeState, water } from './water.js'
 // independent of which residents happen to be within casting range.
 export const spots = [
   { name: 'Dock drop-off', x: -445, z: -739, species: [3, 4, 0],
-    lesson: 'Close contours mark a steep drop. Cast past the break and lift the rod as the bottom rises toward you.' },
+    lesson: 'Tight contour lines mark a sharp drop. Cast past the break and lift your rod tip as the bottom climbs back toward you.' },
   { name: 'Deep basin', x: -70, z: -155, species: [0, 4],
-    lesson: 'Look for fish hanging in open water. Watch the lure depth on the cast profile as it sinks.' },
+    lesson: 'Watch for suspended fish over deep water. Track your lure depth on the cast profile as it falls.' },
   { name: 'Lily Brook inlet', x: 490, z: -101, species: [5, 2, 3, 0],
-    lesson: 'This inlet is shallow. Cast across the flow and start the retrieve before the lure hits bottom.' },
+    lesson: 'This inlet runs shallow. Cast across the flow and start reeling before your lure hits bottom.' },
   { name: 'Island weed edge', x: -330, z: 460, species: [2, 3, 4],
-    lesson: 'The shelf drops away east of the island. Follow a contour to keep the lure at the same height above the bed.' },
+    lesson: 'The shelf drops off east of the island. Cast along a contour to keep your lure at a steady height above the bed.' },
   { name: 'South flat', x: -230, z: 875, species: [1, 5, 4],
-    lesson: 'Wide contour spacing means a gentle slope. Fan your casts left and right to search for a school.' },
+    lesson: 'Wide contours show a gentle flat. Fan casts left and right to locate a moving school.' },
 ]
 
 // Lure and retrieve IDs follow fishing.js. Try only combinations that the
@@ -35,20 +35,20 @@ function techniques(s) {
 
 function reason(s, site, feet) {
   switch (s.id) {
-    case 0: return s.lo > 13 ? 'Trout need cool water with enough oxygen. Start a slow reel to stay in that layer.' :
-      'Cool water lets trout cruise higher. Pause between slow turns to let the spoon flutter.'
-    case 1: return site.bed - feet > 3 ? 'Perch can gather above the bottom. Try short lifts through that layer.' :
-      'Perch often feed near the bed. Let the jig fall back after each lift.'
-    case 2: return site.cover > 0.2 ? 'Pickerel hide in plants. Twitch through a gap, pause, then try the next gap along the edge.' :
-      'With little cover, try a short burst along the break. Pause so a pickerel can close in.'
+    case 0: return s.lo > 13 ? 'Trout hold in cool, oxygenated water. Use a slow reel to keep the spoon in that band.' :
+      'Cool surface water lets trout cruise higher. Pause between slow turns so the spoon flutters.'
+    case 1: return site.bed - feet > 3 ? 'Perch may suspend above the bed. Work short lifts through that depth.' :
+      'Look for perch feeding along the bottom. Let the jig settle back down after each lift.'
+    case 2: return site.cover > 0.2 ? 'Pickerel ambush from thick weeds. Twitch through an open gap, pause, and probe the next pocket.' :
+      'With sparse weeds, work a twitch and pause along the drop so a pickerel can ambush.'
     case 3:
-      if (feet === 0) return 'Bass may rise in low light. Pop twice and wait for the ripples to settle.'
+      if (feet === 0) return 'Bass often come shallow in dim light. Pop twice and let the rings settle.'
       if (s.autumn > 0.25 && s.lake.trend < -0.3)
-        return 'Cooling fall weather shortens the chase. Work slowly along the deeper side of the break.'
-      if (s.cold > 0.4 || s.late) return 'Cold bass make shorter chases. Give the worm one lift, then let it rest.'
-      return 'Bass often wait at a change in depth or cover. Break up the retrieve with short pauses.'
-    case 4: return 'Crappie look up. Keep the jig just above the pale arches on the cast profile.'
-    case 5: return 'Bluegill take small lures. Use tiny movements and keep the jig close to the school.'
+        return 'Cooling fall water slows bass down. Fish slowly along the deeper side of the break.'
+      if (s.cold > 0.4 || s.late) return 'Cold bass rarely chase far. Give the worm one gentle lift, then let it sit.'
+      return 'Bass patrol edges and cover here. Mix short pauses into your retrieve.'
+    case 4: return 'Crappie feed upward. Keep the jig just above the pale fish arches on your cast profile.'
+    case 5: return 'Bluegill take small baits best. Use tiny jiggles and keep the jig right in the school.'
   }
 }
 
@@ -88,16 +88,16 @@ function plan(s, site) {
 
 function conditions(lake, site, w) {
   if (site.silt > 0.12)
-    return 'Runoff clouds the inlet. Fish see a shorter distance here. Try the clearer outer edge with closer casts.'
+    return 'Runoff muddies this inlet and cuts visibility. Cast near the clearer outer edge.'
   if (water(lake, site, site.bed).oxygen < 3)
-    return 'Oxygen is low near the bottom. Search higher, even where the deep water is cold.'
+    return 'Oxygen is low on the bottom. Fish higher in the water column even when deep water is cold.'
   if (lake.sun < -0.16)
-    return 'In the dark, many fish feed less and see less. Make shorter passes close to the target.'
-  if (w.rain) return 'Rain dims the surface. Keep the lure close to the fish and watch for a take on the pause.'
-  if (site.warming > 0.5 && lake.afternoon) return 'Sun has warmed this shelf. Check the shallow end again before dusk.'
-  if (lake.sun < 0.18) return 'In low light, check above the usual daytime depth before going deeper.'
-  if (site.cover > 0.4) return 'Plants shelter small fish but can block a strike. Find an open lane beside the green marks.'
-  if (lake.top < 10) return 'Cold water slows pursuit. Give fish time to reach the lure between lifts.'
+    return 'Fish slow down and see less in the dark. Make shorter casts right over likely cover.'
+  if (w.rain) return 'Rain dims the water. Keep your lure close to the fish and watch for strikes on the pause.'
+  if (site.warming > 0.5 && lake.afternoon) return 'Afternoon sun has warmed this shelf. Work the shallow edge before dark.'
+  if (lake.sun < 0.18) return 'In dim light, try higher in the water column before fishing deep.'
+  if (site.cover > 0.4) return 'Heavy weeds shelter baitfish but block strikes. Aim for clean lanes beside the green marks.'
+  if (lake.top < 10) return 'Cold water slows fish down. Give them extra time to reach your lure between lifts.'
   return ''
 }
 

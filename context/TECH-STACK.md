@@ -8,7 +8,7 @@ The runtime uses JavaScript ES modules bundled for ES2022, Three.js and WebGL 2,
 
 ## Build and data layout
 
-[build.mjs](../tools/build.mjs) bundles game.js with esbuild and [WebP materials](../data/land/README.md) as data URLs, inserts CSS, JavaScript and three gzip/base64 payloads into game.html, and includes the Three.js and Astronomy Engine licenses. The output `Stockbridge Bowl.html` is ignored. The inputs below are tracked so a clone can build offline after dependency installation.
+[build.mjs](../tools/build.mjs) bundles game.js with esbuild and [WebP materials](../data/land/README.md) as data URLs, inserts CSS, JavaScript, three gzip/base64 payloads and a separate base64 MP3 into game.html, and includes the Three.js and Astronomy Engine licenses. The output `Stockbridge Bowl.html` is ignored. The inputs below are tracked so a clone can build offline after dependency installation.
 
 The terrain payload concatenates four raw files **in this order**, without a header. Keep the producer, build order and `initLake` offsets in sync.
 
@@ -19,8 +19,9 @@ The terrain payload concatenates four raw files **in this order**, without a hea
 | cover.bin | 400 × 400 unsigned bytes | NAIP-derived woodland density |
 | sentinel.bin | 500 × 500 unsigned bytes | Sentinel-2 green-band variation |
 
-[gis.json](../data/gis.json) enters through the lake.js import. Three.js GLTFLoader parses the two other payloads, [lincoln.glb](../data/lincoln.glb) and [boats.glb](../data/boats.glb).
+[gis.json](../data/gis.json) enters through the lake.js import. Three.js GLTFLoader parses the two model payloads, [lincoln.glb](../data/lincoln.glb) and [boats.glb](../data/boats.glb).
 
+- **Sound editing.** [Sources and recutting](../data/sounds.md) cover the embedded base64 MP3 and its matching cue times.
 - **Boat editing.** See [the fleet export instructions](BOATS.md#editing-the-fleet) for the editable Blender scene and runtime geometry.
 - **Character editing.** [Lincoln.blend](../assets/Lincoln.blend) is the editable model. The runtime consumes the GLB. [lincoln.py](../tools/lincoln.py) can regenerate both under Blender 5.3. Back up manual changes first and follow the [rig and export notes](../README.md#editing-lincoln).
 - **GIS preprocessing.** [terrain.py](../tools/terrain.py) reads raw inputs from its working directory and writes to this checkout's data directory. Use a separate scratch directory and an isolated Python 3.12 environment. Follow [the source recipe](../README.md#rebuilding-the-derived-data). Upstream data can change.
@@ -45,6 +46,7 @@ Run a focused file with e.g. `node --test test/motion.test.js`. The full `pnpm t
 | [scenery](../test/scenery.test.js) | Trail clearance, dry steps, seasonal planting, repeat visits and open water | Compare the boat view, walk up a bank and travel between access points. Inspect shadows, reflections, waterline and near-to-far tree transitions. |
 | [sites](../test/sites.test.js) | Shore grades, patch joins and paths to the water | Visit both map starts. Walk to the water and check shore continuity and obstructions. |
 | [motion](../test/motion.test.js) | Stride, stamina, foot contact and strokes | Watch side and rear views through jog, sprint, recovery and wading. Check rowing near the pier. |
+| [audio](../test/audio.test.js) | Heel strikes, line transitions, blade contacts, hulls, engines and bird locations | Enable sound from disk. Cast, reel, row away from the pier, change power, then mute and reopen the chart. Listen for stuck or repeated effects. |
 | [lincoln](../test/lincoln.test.js) | GLB, joints, expressions, clothing and grip | Check both hats, casting, reeling, handoff and seated fishing poses. |
 | [fleet](../test/fleet.test.js) and [docks](../test/docks.test.js) | Hull scale, moorings, clearance, stroke, stance and landing | Board each type, steer, use Shift, cast and release, jump out, reboard and land. Check both dual-console stances and map hints. |
 

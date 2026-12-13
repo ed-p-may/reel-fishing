@@ -41,13 +41,20 @@ export function strideLength(run, water, sprint = 0) {
 // Phase zero is right midstance. While loaded, a foot travels backwards
 // relative to the pelvis at exactly the speed of the ground. Match both
 // position and velocity at toe-off and contact with a Hermite return.
+const support = (run, sprint) => lerp(0.198, 0.1 - 0.034 * sprint, run)
+
+// Count both heels as each swings into the loaded part of footPath.
+export function footContacts(phase, run, sprint) {
+  return Math.floor(phase / Math.PI + 2 * support(run, sprint))
+}
+
 function footPath(phase, run, water, sprint) {
   let p = phase / tau
   p -= Math.round(p)
   // The longer sprint travels farther in flight. Keep the loaded foot
   // within reach of the hip as it moves backwards at ground speed.
   const length = strideLength(run, water, sprint),
-    edge = lerp(0.198, 0.1 - 0.034 * sprint, run)
+    edge = support(run, sprint)
   if (Math.abs(p) <= edge) return { z: length * p, lift: 0, pitch: 0 }
   const swing = 1 - 2 * edge,
     u = ((p < 0 ? p + 1 : p) - edge) / swing

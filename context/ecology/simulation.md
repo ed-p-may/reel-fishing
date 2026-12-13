@@ -4,52 +4,52 @@
 
 ## Acceptance cases
 
-Review each of the six species independently. A case passes only when all three reviewers score that species at least 9/10. Scores assess ecological plausibility against the briefs and the behaviour of the game. They cannot establish accuracy against present-day fish locations.
+Test each of the six species independently. A case passes when all three reviewers score each species at least 9/10 for ecological consistency against the species briefs and in-game behavior. Scores check internal consistency rather than real-world catch prediction.
 
-| Case | Conditions | Compare |
+| Case | Conditions | What to check |
 | --- | --- | --- |
-| A | Spring mixing and first warming | Shallows, spawning grounds and open water |
-| B | Late spring | Nesting, schools, size and cover |
-| C | Hot clear summer noon | Sun vs shade, food, shallow vs deep |
-| D | Late summer stratification | Surface, refuge, hypoxic bed and suspended fish |
-| E | Dawn vs dusk | Travel, feeding and afternoon heat |
-| F | Full night | Light loss, school cohesion and detection |
-| G | First rain vs several wet days | Lily Brook core, edge, unaffected water and clearing |
-| H | Wind and cold front | Mixing, heat loss and recent history |
-| I | Early fall | Forage around remaining vegetation |
-| J | Late fall | Stable vs falling temperatures, afternoon, steep vs flat, matched spring temperature |
-| K | Winter | Open, clear ice and snow light assumptions, oxygen and movement |
-| L | Lure encounter | Target depth, visibility, size, speed, pauses, refusal and empty water |
+| A | Spring mixing and first warming | Shallows, spawning grounds, and open water |
+| B | Late spring | Nesting, schools, fish size, and weed cover |
+| C | Hot clear summer noon | Sun vs shade, baitfish, shallow vs deep |
+| D | Late summer stratification | Warm surface, trout band, low-oxygen bed, suspended fish |
+| E | Dawn vs dusk | Travel routes, feeding, and afternoon shelf warming |
+| F | Full night | Darkness, school scatter, and shorter sightlines |
+| G | First shower vs wet week | Lily Brook core, outer seam, clean bay, and clearing rate |
+| H | Wind and cold front | Surface mixing, cooling, and seven-day history |
+| I | Early fall | Baitfish and predators around surviving weeds |
+| J | Late fall | Steady vs cooling weeks, afternoon warmth, steep vs flat banks, spring comparison |
+| K | Winter | Open water, clear ice vs snow dimming, oxygen, and slow movement |
+| L | Lure encounter | Target depth, visibility, size, retrieve speed, pauses, refusal, and blank casts |
 
-Check seasonal transitions, casts and releases, weather refresh, missing weather, survey visibility and browser performance across these cases. No user-facing time overrides or additional live services.
+Verify seasonal transitions, casting and landing flows, weather refreshes, offline fallbacks, survey visibility, and browser framerate across these cases. Keep gameplay on live local clock and weather without user time overrides.
 
 ## How the simulation works
 
-1. [Water](../../src/water.js) interpolates seasonal anchors for the basin. It adjusts the upper layer with the previous week's air anomaly and trend. Recent strong winds deepen the transition, and cold, windy autumn weather can bring turnover forward. Oxygen falls independently below a seasonal depth. A lagged heating curve lets exposed shallows stay warm into the evening. Samples toward the sun, vegetation and dock footprints provide local shade. Where wind direction is available, five upwind samples of the bed estimate open-water fetch. A bank sheltered by nearby land can warm while the far bank stays mixed. Without a bearing, use lakewide wind. Inferred ice attenuates mixing as well as light. At night the [moon’s elevation and illuminated fraction](../ARCHITECTURE.md#sky-and-lake-time) determine its weak contribution to underwater light. Clouds, ice and snow attenuate it. Moonlight does not affect solar heating.
-2. Completed hours of liquid precipitation since local midnight and the latest complete day have the most influence on runoff. Earlier liquid precipitation decays by a factor of 0.58 per day. Current rain can affect light before the inlet discolours. The Lily Brook and northern stream mouths are approximations based on [Figure 10](https://archives.lib.state.ma.us/server/api/core/bitstreams/46a1bc30-dbb8-4a6f-83d5-180e0d50d1b9/content#page=148). Runoff affects visibility and the temperature of the upper water separately. A cool inflow may provide trout with a second refuge even over a shallow bottom. Silt reduces contrast. Neither the inlet discharge nor the sediment load is measured. A winter light estimate uses cold water and recent snow. This supplies no playable ice, lake-level change or actual snow or ice observation.
-3. [Species profiles](../../src/ecology.js) separate seasonal search depths, preferred stations, grouping, reproduction and food from the response to a particular presentation. An oxygen-poor bed can push a feeding group into suspension. Food is a spatial proxy based on variation, vegetation, slope, sun and runoff. Fish do not consume other simulated populations. Size, seasonal water temperature and a late-season adjustment stagger the start and end of spawning across cohorts. Reproduction changes location, association and nest defence. It does not add offspring.
-4. [Residents](../../src/population.js) are sampled at reproducible locations in 12 m cells. Nearby groups follow timed paths along contours even while the line is in. A bottom check shortens a trout school’s loop and commute near shoals. Fish face their actual direction of movement and follow speed limits through changes in lighting. If part of a rise or dive would enter unsuitable water, the fish stops at the boundary. Individuals keep their lateral spacing and can steer toward deeper water. Their sizes and group identities come from location seeds. On a change of conditions, a 36 m sample grid estimates how much habitat remains. Adjusting occupancy for that area and for group size keeps approximate lakewide numbers stable while fish concentrate in suitable water. Spring and fall trout cohorts vary separately. Changes in habitat suitability can repopulate a station. This represents seasonal redistribution statistically. It does not track fixed numbers of marked fish through migrations, birth or mortality. No real stocking dates are assumed.
-5. [Swimming fish](../../src/shoals.js), [cast-section marks](../../src/profile.js) and [strikes](../../src/fishing.js) use the same residents. A strike requires spatial overlap, suitable water, detection and a presentation response. Lure motion, including rod lifts, changes detection. The path to the lure can cross vegetation or be blocked by the bottom. A resting worm holds interest longer than a stationary spoon. A resident normally loses interest after six seconds of inspection. Cold water extends the effective pause of a suspending jerkbait for bass to as long as eighteen seconds. A rod lift during a fast retrieve still carries the pursuit cost of a fast retrieve. A different lure or twelve seconds away allows another inspection. There is no guaranteed encounter. A fish on the line leaves its group and is unavailable for 45 seconds of play after a release, miss or lost fight. The strike calculation estimates a short intercept without simulating the entire pursuit.
+1. [Water](../../src/water.js) interpolates seasonal deep-basin profiles and nudges the upper layer using seven-day air averages and temperature trends. High winds deepen the mixed layer, and windy cold snaps in autumn bring turnover forward. Deep oxygen declines below a seasonal threshold. Afternoon sun warms calm shallows into evening, while shorelines, weeds, and docks cast shade. When wind bearing is known, five upwind depth checks estimate shelter from nearby land; otherwise lakewide wind applies. Inferred ice blocks wind mixing and dims underwater light (snow cuts light further). At night, [moon elevation and phase](../ARCHITECTURE.md#sky-and-lake-time) add faint underwater light without warming the water.
+2. Completed hourly rainfall since Eastern midnight and recent wet days drive creek flow and silt plumes, decaying by 0.58 per day. Active rain dims surface light right away before runoff clouds the inlets. Lily Brook and the north inlet sit at approximate locations from [Figure 10](https://archives.lib.state.ma.us/server/api/core/bitstreams/46a1bc30-dbb8-4a6f-83d5-180e0d50d1b9/content#page=148). Runoff adjusts clarity and surface temperature separately, so a cool inflow can create a shallow trout pocket while thick silt shortens sightlines. Neither creek flow nor real sediment load is measured. Winter light dimming estimates ice and snow from cold water and snow totals while keeping the virtual surface open year-round.
+3. [Species profiles](../../src/ecology.js) separate seasonal depth bands, preferred cover, grouping, spawning, and food from lure reaction. Low bottom oxygen forces bottom feeders higher into suspension. Food is a habitat score combining noise, weeds, slope, local warmth, and runoff seams rather than a tracked minnow count. Fish size, water temperature, and late-season heat stagger spawning dates across cohorts, changing locations and nest defense without spawning fry.
+4. [Populations](../../src/population.js) spawn at repeatable seeds across a 12 m grid. Nearby groups cruise along timed contour loops even while a lure sinks, shortening routes near shoals and stopping vertical moves at unsuitable water boundaries. Individuals keep spacing and turn smoothly through lighting changes. On weather updates, a 36 m sample grid estimates total remaining habitat across the lake and scales occupancy to keep approximate lakewide totals steady (while bumping trout numbers in spring and fall). This packs fish tighter when summer heat shrinks usable water, without tracking individual tagged fish across migrations or stocking dates.
+5. [Visible swimmers](../../src/shoals.js), [cast-profile marks](../../src/profile.js), and [strikes](../../src/fishing.js) read the same active residents. A bite requires proximity, tolerable water, visual detection, and a lure-response check. Retrieve speed and rod lifts boost detection, while hills on the bed and dense weeds block or shorten reach. A paused soft worm holds attention longer than a stationary spoon. Fish normally lose interest after six seconds of looking at one lure, though cold bass can watch a paused suspending jerkbait for up to 18 seconds. Switching lures or waiting 12 seconds resets interest, and any missed, lost, or released fish rests for 45 seconds. Strike rolls estimate a short intercept without simulating full chases.
 
-## What to look for
+## Species behavior to check
 
-| Species | Observable behaviour |
+| Species | Observable behavior |
 | --- | --- |
-| Rainbow trout | Some summer groups move along contours between daylight and low light. Autumn cooling gradually opens the shallows. |
-| Yellow perch | Daytime groups spread gradually at dusk. Snow reduces winter visibility while daytime schools stay together. Spawning groups retain cohesion and movement. Nonbreeders can stay on feeding flats. |
-| Chain pickerel | Usually alone, sometimes in pairs or trios in spring. Hot exposed shallows favour the deeper edge. A gap in the weeds gives a clearer attack path. |
-| Largemouth bass | Look for cover beside a drop. Fall cooling limits pursuit and warm, still afternoons can open a shallower route. Roaming covers more ground in a warming week. At matched temperatures, stable or warming conditions give no extra fall appetite or pursuit range. The video’s proposed advantage is uncertain. |
-| Black crappie | Check above the bed, especially at twilight. Passing below the school can fail at close range. |
-| Bluegill | Look for smaller fish in cover, larger fish farther out and multiple individually guarded nests close together in the spawning period. |
+| Rainbow trout | Some summer schools commute along contours by day and rise slightly at dusk. Fall cooling reopens shallow water gradually. |
+| Yellow perch | Daytime schools scatter at dusk. Winter snow dims water without breaking up daytime schools. Spawners keep moving in groups while non-breeders stay on deeper flats. |
+| Chain pickerel | Usually solitary, with pairs or trios in early spring. Hot shallow sun pushes them to shaded pockets or outer weed edges. Gaps in weeds give clearer strike lanes. |
+| Largemouth bass | Favor cover next to drop-offs. Fall cooling shortens chases, while calm sunny afternoons reopen shallow shelves. Warming trends expand roaming slightly. At identical water temperatures, steady vs warming fall weather gives no built-in appetite boost over spring. |
+| Black crappie | Suspend off bottom, rising at twilight. Passing a jig below the school misses strikes even at close horizontal range. |
+| Bluegill | Small fish hug dense weeds; bigger fish roam outer edges or suspend. Males guard tight clusters of shallow nests in early summer. |
 
-## Limits on accuracy
+## Modeling limits
 
-The profile tests use a subset of historical measurements as calibration targets. Agreement at those depths is not independent validation. Regional observations support relative behaviour more strongly than absolute numbers. Group densities, speeds, response distances, shading, lure appeal, feeding rates and catch frequency are gameplay estimates. Rain does not measure inflow. Air temperature does not measure water temperature. The mixed layer and oxygen profile have seasonal memory through the anchors and short weather history, without a hydrodynamic or nutrient model.
+Historical water readings serve as seasonal calibration targets rather than independent validation. Regional studies guide relative behavioral shifts rather than exact catch numbers. Fish densities, swimming speeds, sight ranges, shade strength, lure appeal, and strike odds are gameplay estimates. Rain totals do not measure stream flow, air temperature does not measure water temperature, and the water column lacks real hydrodynamic or nutrient physics.
 
 ## Verification on December 12, 2026
 
-The fifth council review met the threshold for each species in every case above. Claude Sonnet filled the Gemini seat throughout because Gemini could not read the new files. The reviewers assessed code, tests and sampled behaviour against the research. Their ratings measure plausibility within these cases. They do not validate the estimates against a live fish survey.
+The fifth council review reached at least 9/10 for all six species across cases A through L (Claude Sonnet filled the Gemini seat because Gemini could not read the new files). Ratings confirm internal consistency against the briefs rather than real-world fish locations.
 
-- All 80 project tests passed, including 27 [ecology tests](../../test/ecology.test.js). The July night regression followed 801 trout at one-second intervals for a minute without losing or gaining any. Shorter 50 ms checks covered heading, speed and morning and evening light changes.
-- The standalone build ran from disk in WebGL 2 Chrome offline and with live weather. A controlled browser study covered 25 sets of conditions across A–K, then checked depth mismatch and possible takes for all six species in L. A forced strike roll verified the catch, release and log sequence. That roll says nothing about the ordinary strike rate.
-- Remaining approximations include monthly plant growth steps and possible changes in which groups are present during a weather refresh. Detection uses light at the fish, so the contrast of a sunlit lure seen from shade is approximate. Spawning perch can move at night while retaining the normal nighttime feeding penalty. Summer perch more often move up a slope than suspend far above the bed.
+- All 80 project tests passed, including 27 [ecology tests](../../test/ecology.test.js). A July night regression tracked 801 trout at one-second steps for a full minute without losing or duplicating fish, and 50 ms checks verified headings, speed limits, and dawn/dusk transitions.
+- The standalone HTML build ran in WebGL 2 Chrome offline and with live Open-Meteo weather. Controlled checks sampled 25 condition sets across A through K, plus depth errors and takes across all six species in L (a forced zero roll verified the hook, fight, landing, and log flow without testing natural strike rates).
+- Known simplifications: plant cover updates in monthly steps, weather refreshes can shift group placements, detection uses light at the fish rather than lure-vs-background contrast, spawning perch still take a nighttime feeding penalty while moving, and summer perch climb slopes more often than they suspend far off bottom.

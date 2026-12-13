@@ -1,113 +1,117 @@
 # Reel Fishing · Stockbridge Bowl
 
-Open **Stockbridge Bowl.html** in a recent desktop browser with WebGL 2. You can copy that one file to another computer. No login, server or installation is required. The game uses the browser clock in Eastern time. Only the weather request needs internet access. It sends fixed lake coordinates to Open-Meteo. Lincoln’s reference photos stay outside the game. The browser keeps catches locally, so changing browsers or moving the file may start a fresh log.
+Open **Stockbridge Bowl.html** in a current desktop browser with WebGL 2. You can copy that single file to any computer with no login, server, or install. The game runs on Eastern time using your computer's clock. Only live weather connects to the internet, sending Stockbridge Bowl's fixed coordinates to Open-Meteo. Reference photos stay outside the game, and your catch log saves locally in your browser.
 
-**Starting from a clone?** Follow [Development](#development) to generate the playable HTML. See [AGENTS.md](AGENTS.md) for working conventions and the [project map](context/README.md) for requirements, architecture and decisions.
+**Starting from a clone?** Follow [Development](#development) to build the standalone HTML file. See [AGENTS.md](AGENTS.md) for repo rules and the [project map](context/README.md) for requirements, architecture, and decisions.
 
 ## A first cast
 
-Face across the lake from the starting dock. Hold Space for about half a second, then release. Let the spoon fall for three or four seconds. Hold Space to reel slowly and release to pause. Watch for the rod to dip and the amber strike prompt. Press Space again to set the hook. Mint means fish on. Release Space when the fish runs or the tension prompt turns coral. If the line breaks, the tip springs back and the loose end curls. On a successful landing, the camera follows the fish from the water into Lincoln’s hand. On a dock he can take a few steps along the boards to reach it. In a boat, he turns toward an open side to land and release the fish. Drag to look around the catch and scroll to zoom. The species, length and estimated girth stay on screen until you press **E** or tap **Release fish**. Repeated Space presses cannot dismiss a catch. The lake keeps moving, and any active contour view returns when you release the fish. Open **L** later and select a catch to rotate the model in the log.
+Face the lake from the starting dock. Hold **Space** for half a second, then release to cast. Let the silver spoon sink for three or four seconds, then hold **Space** to reel slowly and release to pause. Watch for your rod tip to dip and the amber strike prompt, then press **Space** again to set the hook. Mint means fish on. Release **Space** when the fish runs or tension turns coral; too much tension snaps the line.
+
+When you land a fish, the camera follows it into Lincoln's hand. On a dock he steps along the boards to reach it; in a boat he turns toward an open side. Drag to turn the catch and scroll to zoom. Species, length, and estimated girth stay on screen until you press **E** or tap **Release fish** (repeated Space presses will not dismiss a catch). Open **L** anytime to inspect past catches in 3D.
 
 | Control | Action |
 |---|---|
-| WASD | Walk, swim or steer |
-| Shift + WASD | Jog or increase boat speed. Double-tap W and hold the second press to jog forward. |
-| Option + W (Alt + W) | Sprint on land. Release Option to slow down or keep Shift held to ease into a jog. |
+| WASD | Walk, swim, or steer |
+| Shift + WASD | Jog or boost boat speed. Double-tap W and hold to jog forward. |
+| Option + W (Alt + W) | Sprint on land. Release Option to slow down, or hold Shift to drop to a jog. |
 | Drag, right-drag, wheel | Aim, look around Lincoln, zoom |
-| Arrows | Turn or tilt the camera. Hold ↑ or drag upward to look high into the sky. |
-| Space or the cast prompt | Charge and cast, reel, set hook |
-| T, R, F | Open tackle box, cycle retrieve, lift rod |
-| E | Release a landed fish. Otherwise board the nearest boat, climb back aboard from the water or step ashore |
-| C | Switch between sitting and standing on the dual-console with the line in |
-| J | Jump into the water from a boat after retrieving your line |
-| B or the contour icon | Toggle 5 ft contours, fishing notes and the live cast cross-section |
+| Arrows | Turn or tilt camera (hold ↑ or drag up to look skyward) |
+| Space or cast prompt | Charge and cast, reel, set hook |
+| T, R, F | Open tackle box, cycle retrieves, lift rod |
+| E | Release a fish, board a boat, climb back in, or step ashore |
+| C | Switch between sitting and standing on the dual-console boat (with line in) |
+| J | Jump overboard from a boat (with line in) |
+| B or contour icon | Toggle 5 ft lakebed contours, fishing notes, and cast profile |
 | G, M, L | Field guide, depth chart, catch log |
 | I | Open or close Lake Ecology |
-| Esc | Close a panel, bring line in, restore hidden controls |
-| V | Take off or put on Lincoln’s hat, including while holding a fish |
-| H, ? | Hide controls, open help |
+| Esc | Close panel, bring line in, restore hidden HUD |
+| V | Put on or take off Lincoln's hat (even while holding a fish) |
+| H, ? | Hide HUD, open help |
 
-Tap the speaker for synthesized water sounds. On touchscreens, push the circular control partway to walk, to the edge to jog or speed up a boat, or beyond the forward edge to sprint, drag the view to turn, and tap the action prompts. The chart reports approximate survey depth and straight-line distance at the pointer. On the chart (**M**), choose **Boat ramp** for the west approach, **Town Beach** for the east lawn, or **Fishing dock** to return to the opening float and recall the rowboat if needed. From either land start, walk straight down to the water before casting. Visiting a location reels in the line and leaves any boat behind. The 43 docks and 33 boats are gameplay additions. In-game movement does not establish real shoreline access.
+Tap the speaker to turn lake sounds on or off. Listen for the line running out, the lure touching down and the reel changing speed. From the rowboat, each oar makes a splash on entry and drips as it comes up. Geese call as they pass. Walk inland among the trees in fair daylight for chickadees and robins. Opening a menu or switching tabs quiets the game.
 
-Open **T** to see the six lures. Hover or move keyboard focus over a lure to turn it in the light. Select it to tie it on. The tackle box and the line use the same models. With reduced motion enabled or a second WebGL context unavailable, the tackle box uses still images of those models. The gold dot in lakebed view marks the lure so it stays visible at long range.
+On touchscreens, push the stick partway to walk, to the edge to jog or speed up a boat, or past the forward edge to sprint; drag the view to turn and tap the action buttons.
+
+Open the chart (**M**) to check depths and straight-line distances under the pointer, or jump straight to the **Boat ramp** (west), **Town Beach** (east), or **Fishing dock** (starting float). Jumping brings your line in and leaves any boat behind. The 43 docks and 33 boats are placed for play and do not show real public shoreline access.
+
+Open **T** to pick from six lures. Hover or focus a lure to turn it in the light, then select it to tie it on (reduced-motion mode or systems without a second WebGL context show static images instead). In contour view, the gold dot marks your lure so you can track its depth at long range.
 
 ### Reading the water
 
-Press **B**, then cast. The camera rises and the water clears to show the lakebed. Solid lines mark 10 ft intervals. Dashed lines mark the 5 ft steps in between. These contours use the same depth grid as the simulation, draped over the terrain mesh. Pale arches mark nearby fish in the cross-section. The gold marker moves to the simulated lure depth with a dashed line down to the bed. The cross-section runs from Lincoln along the cast. The gold dot follows the lure as it sinks and returns. The dashed segment shows clearance, green strokes indicate estimated vegetation, and the horizontal and vertical axes use different scales. This is a diagram of the line, without a physical simulation of slack, current or drag. Turn it off at any time with B.
+Press **B** and cast. The camera rises and the water clears to show 10 ft solid contours and 5 ft dashed contours draped over the survey bed. Pale fish arches mark nearby fish within two meters of your cast line, green strokes show estimated weeds, and the gold dot follows your lure with a dashed drop line down to the bottom. Horizontal and vertical scales differ on the cast profile, and the line path ignores current, slack, and wind bow. Press **B** again to turn contours off.
 
 ### Fishing notes
 
-At the opening dock, press **B** before casting. Tap the mint book over the drop-off. Compare the suggested fish and watch the gold dot change depth. The diagram cuts across the slope at the book. Green marks show plants. The depth is measured down from the surface. For a sinking lure, start counting when it splashes down and check the gold dot on the live profile.
+Before casting from the starting dock, press **B** and tap the mint book floating over the drop-off. Compare the suggested fish and watch the gold dot jump to each target depth. Each book diagram slices across the local slope at that spot, showing estimated weeds in green and target depth in gold from the surface down.
 
-Choose **Use this lure and retrieve** to set both controls. You still aim, cast, lift, pause and reel. The books disappear during a cast. Open **M** to read a lesson with the line out, then close it to resume. Changing tackle from a lesson requires bringing the line in first.
+Tap **Use this lure and retrieve** to equip that setup (your line must be in first to swap lures). You still aim, cast, count down, lift, and reel. Books hide while your line is out, though you can still open **M** to check any of the five notes (**Dock drop-off**, **Deep basin**, **Lily Brook inlet**, **Island weed edge**, and **South flat**). Toggle **Show fishing notes** on the chart to inspect boats or depths underneath.
 
-The chart has five lessons. Look for the dock drop-off, deep basin, Lily Brook inlet, island weed edge and south flat. Outside contour mode, choose **Show fishing notes** on the chart. Hide the books to inspect a boat or depth underneath. Reading a note keeps Lincoln where he is.
-
-The suggestions use the season, light, available weather and simulated habitat when you open the note. Try another depth or move along the same contour if a spot is quiet. A book marks a place to learn from. It can be empty.
+Notes check season, light, recent weather, and local habitat without peeking at live fish positions. If a spot stays quiet, shift a few feet up or down or work along the contour.
 
 ### Lake Ecology
 
-Press **I** or choose **Lake Ecology** at the top of the Field Guide (**G**). Each fish in the guide also links to its illustrated account. On a small screen, tap **Contents** to browse or search. Follow links between articles or turn the page at the bottom. Close the book to return to your cast.
+Press **I** or click **Lake Ecology** inside the Field Guide (**G**) to read about Stockbridge Bowl and its six fish species. Tap **Contents** on narrow screens to browse or search offline.
 
-Start with **Life below the surface** to see how a summer trout layer meets the two sides of the Bowl. Then open **Temperature & oxygen** to compare that historical example with the simulated basin when you opened the book. The other chapters explain the seasons, runoff, plants, schools, spawning, the five Fishing Notes and how a fish decides whether to strike. **Evidence & limits** explains which observations informed the game. The book works offline.
-
-On each species page, **Through the year** pairs four north-up lake maps with depth bars. Gold shows where that species concentrates within each season. The bars cover the middle half of simulated fish depths below the surface, across the whole main basin. A trout over a 40 ft bottom might be swimming only 20 ft down.
-
-The book compares three midday samples per season under a light breeze and dry skies. Spring starts in March, summer in June, fall in September and winter in December. Use the Field Guide for today's conditions.
+Start with **Life below the surface** to see how a summer trout layer meets the steep west bank and shallow east shelf, then open **Temperature & oxygen** to inspect the deep basin right now. Species pages include **Through the year**, pairing four seasonal concentration maps with depth bars covering the middle 50% of simulated fish in the main basin at midday under light breeze and dry skies (spring starts in March, summer in June, fall in September, winter in December). Check the Field Guide for today's live weather.
 
 ### Boats
 
-Press **E** to board the green rowboat at the opening dock. **W** moves bow first, **S** reverses and **A/D** steer. Hold **Shift** to pull harder. On the motor rowboat, Shift switches from oars to outboard. Right-drag to watch from the side.
+Press **E** to board the green rowboat at the starting dock. Use **W** to row forward, **S** to reverse, **A/D** to steer, and **Shift** to pull harder (or engage the outboard on motor rowboats). Right-drag to look from the side.
 
-Open **M** and point at or tap a white dot to identify a boat and check how much water it needs. Gold squares mark docks. Berths change when you reload. The only dual-console fish/ski boat starts at least 580 m from the fishing dock.
+On the chart (**M**), hover or tap white dots to see each boat's drive, stance, and draft. Gold squares mark docks. Boat locations shuffle on reload, with the single fast fish/ski boat moored at least 580 m from the starting dock.
 
-- Both rowboats, the single-paddle canoe and the double-paddle kayak fish seated. Hold **Space** to stow the blades and cast. Sitting reduces casting distance by 28%. The kayak turns fastest and reaches the shallowest water.
-- Stand on the bass boat for slow electric trolling or on the broad fishing pontoon. The fast dual-console lets you choose either stance with **C**.
-- Retrieve your line before stepping ashore with **E** or jumping overboard with **J**. To change boats, land at another dock and walk up to the next boat.
+- Rowboats, the single-paddle canoe, and the double-paddle kayak cast seated (cutting cast distance by 28%). Hold **Space** to stow the blades and cast. The kayak turns tightest and floats in the shallowest water.
+- Stand on the bass boat (electric trolling motor) or pontoon. Press **C** on the fish/ski boat to switch between sitting and standing.
+- Bring your line in before stepping ashore with **E** or jumping overboard with **J**. To swap boats, pull up to another dock, step out, and walk to the next boat.
 
-See the [fleet table and Blender instructions](context/BOATS.md) for speeds, drafts and visual references.
+See [the fleet table and Blender notes](context/BOATS.md) for boat dimensions, speeds, and drafts.
 
 ### Wading and swimming
 
-Lincoln can jog indefinitely. Sprinting drains a separate **20-second** reserve only while moving. Slowing down restores two seconds of sprint stamina per second. If the bar empties, Lincoln stops to catch his breath for **five seconds**. He can look around during the countdown. Movement, boarding and casting resume when the bar is full. If you keep holding the sprint keys, he sets off again automatically.
+Lincoln can jog indefinitely. Sprinting uses a separate **20-second** stamina bar while moving and recovers at two seconds per second when you slow down. Running stamina down to zero forces a **five-second** rest where Lincoln catches his breath before moving, boarding, or casting again (keep holding the sprint keys to resume automatically).
 
-Lincoln is modeled at about 6 ft 2 in. He wears a knit hat and gray sweats from November through March and a navy cap and green-sleeved hoodie the rest of the year. Press **J** to jump into the water and **E** within 4.35 m of a boat to climb aboard. The boat stays where you left it. Lincoln wades at 0.87 to 1.68 m/s depending on depth, can still fish, and stows the rod automatically when the water exceeds 1.33 m. In deeper water, swimming or treading water drains a 90-second stamina reserve. Return to water shallower than 1.21 m, a dock or a boat to recover. A fully soaked outfit slows movement on foot by 38% initially and dries in 75 seconds out of water. At zero swimming stamina the game ends. Restart at the ramp with the catch log intact. These thresholds are game mechanics only.
+Lincoln stands about 6 ft 2 in tall, wearing a knit hat and gray sweats from November through March and a navy cap with a green-sleeved hoodie the rest of the year. You can wade and cast up to 1.33 m deep (0.87 to 1.68 m/s depending on depth); deeper water stows the rod and starts a 90-second swim timer. Reach water shallower than 1.21 m, a dock, or a boat (press **E** within 4.35 m) to recover. Soaked clothes slow walking speed by 38% at first and dry in 75 seconds out of water. Running out of swim stamina ends the run and restarts you at the boat ramp with your catch log saved.
 
 ## The two access areas
 
-December field photos, camera locations and compass headings guide the paved launch, parking areas, fishing walk, beach, bathhouse and trees. These models approximate the views. Grades, signs, vehicles and furniture are illustrative. The hill elevations come from the existing terrain data.
+December field photos, camera locations, and compass headings guide the paved boat ramp, parking areas, fishing walk, Town Beach, bathhouse, and trees. Grades, signs, vehicles, and furniture approximate the real views using 3DEP terrain elevations.
 
-On the development machine, open `reference_images/View references.html` to compare the game with the photos. Shadow lift affects the viewer only. The originals, position metadata, viewer and comparison renders stay outside Git and the standalone game. The game uses live lake time and weather independently of the fixed lighting used to compare views.
+On a development machine, open `reference_images/View references.html` to compare game views side by side with the reference photos. Originals and viewer files stay out of Git and the standalone HTML build.
 
 ## What corresponds to the lake
 
-- [MassWildlife's Stockbridge Bowl profile, launch photographs and species](https://www.mass.gov/info-details/stockbridge-bowl) and [survey map](https://www.mass.gov/doc/stockbridge-bowl/download) locate the Route 183 launch and eastern access. The model uses the lake in Stockbridge near Lenox. The opening dock is a gameplay float at the end of the concrete fishing walk north of the launch. It remains available year-round. No Street View imagery was incorporated.
-- [MassGIS Inland Water Bathymetry](https://www.mass.gov/info-details/massgis-data-masswildlife-inland-water-bathymetry) supplies interpolated depths and shoreline, including the island. The source survey map reports 12,050 sonar soundings. The game's two-metre samples yield about 392 acres, mean 25.14 ft, maximum 51.48 ft. MassWildlife describes 398 acres, 25 ft and 52 ft. This difference is retained. Water level stays fixed and the surface remains playable year-round. Winter light and mixing are estimates. Do not use the game for navigation, ice conditions or access decisions.
-- [USGS 3DEP](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer) supplies elevations. [MassGIS building structures](https://www.mass.gov/info-details/massgis-data-building-structures-2-d) and [MassDOT roads](https://www.mass.gov/info-details/massgis-data-massachusetts-department-of-transportation-massdot-roads) supply simplified building locations and road alignments. Heights, architecture, local ramp details, vegetation, banks and distant forest are stylized. Buildings use oriented rectangles. NAIP aerial texture guides tree density. Distant tonal variation contains modified Copernicus Sentinel-2 data (2025).
-- [Stockbridge Bowl Association](https://www.thesba.org/explore) documents the island, woods and Canada geese. Tree placement uses woodland cover and seasonal growth. Individual plants, flock behavior and game docks are illustrative.
+- [MassWildlife's Stockbridge Bowl profile, launch photos, and species list](https://www.mass.gov/info-details/stockbridge-bowl) and [survey map](https://www.mass.gov/doc/stockbridge-bowl/download) place the Route 183 boat ramp and eastern access. The starting dock sits at the concrete fishing walk just north of the ramp and stays open year-round. No Street View imagery was used.
+- [MassGIS Inland Water Bathymetry](https://www.mass.gov/info-details/massgis-data-masswildlife-inland-water-bathymetry) provides the interpolated depth grid and shoreline (including Kwuniikwat Island) from 12,050 sonar soundings. The game's two-meter samples measure about 392 acres with a 25.14 ft mean depth and 51.48 ft max depth (MassWildlife reports 398 acres, 25 ft mean, and 52 ft max). Water level stays fixed and ice-free for play. Never use this game for navigation, ice safety, or shore access.
+- [USGS 3DEP](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer) supplies ground elevation, while [MassGIS building structures](https://www.mass.gov/info-details/massgis-data-building-structures-2-d) and [MassDOT roads](https://www.mass.gov/info-details/massgis-data-massachusetts-department-of-transportation-massdot-roads) supply simplified building footprints and roads. Building shapes, docks, and nearby trees are stylized using NAIP aerial imagery and modified Copernicus Sentinel-2 data (2025).
+- [Stockbridge Bowl Association](https://www.thesba.org/explore) documents the island, shoreline woods, and Canada geese; individual trees, goose flocks, and residential docks are generated for play.
 - Cottage locations match mapped footprints, while porches, terraces, paths, and steps are added details. See [surface materials and sources](data/land/README.md) for textures.
-- The [Association’s 2026 report](https://www.thesba.org/presidents-report-2026) includes GEI’s June milfoil study, water chestnut removal observations and white water lilies. The game approximates several dense milfoil patches and major observation clusters from that map. See the local coordinates in `src/habitat.js`. It combines these with slope, depth, the sheltered southern outlet, procedural variation and seasonal growth. The water lilies are representative. The game does not infer a current water chestnut bed from removal records. No live plant inventory is available in the game.
-- [Stockbridge Town Beach](https://www.thesba.org/getting-to-the-bowl) is at the southeastern end. The game approximates the swimming enclosure from NAIP aerial imagery. June through August, buoy lines mark a boat exclusion area. Swimmers appear only in fair, warm daylight. Occasional anglers, paddlers and boaters use routes sampled against the depth grid. Their timing, weather cutoffs and routes are fictional. Winter has no visitor boats or swimmers.
-- [Astronomy Engine](https://github.com/cosinekitty/astronomy) calculates the sun and moon at Stockbridge Bowl (42.335° N, 73.318° W) every second, even offline. Both follow the date and time on your computer. The moon can appear in daylight or be below the horizon at night. Its lit side faces the sun. The hills, trees and simulated clouds can hide either disk. The stars turn with the sky, but the patterns are illustrative.
-- [Open-Meteo forecast API](https://open-meteo.com/en/docs) supplies modeled near-surface air conditions every 15 minutes and seven previous local days. The guide compares the first three and last three daily means. A failed refresh uses the labeled cached reading for up to 24 hours. Without a usable reading the game uses moderate cloud cover, the guide uses season and sun angle, and weather shows as unavailable. There is no time or weather selector.
+- The [Association's 2026 report](https://www.thesba.org/presidents-report-2026) includes GEI's June milfoil survey, water chestnut monitoring, and white water lilies. `src/habitat.js` places main milfoil beds from that survey alongside depth, slope, outlet shelter, and monthly growth. Water lilies are illustrative, water chestnut removals are not mapped, and live plant coverage is unmeasured.
+- [Stockbridge Town Beach](https://www.thesba.org/getting-to-the-bowl) sits at the southeastern cove, with swim buoys placed from June through August based on NAIP imagery. Bathers appear only on warm, dry summer days, and visitor boats follow sampled depth-safe routes with fictional schedules and no winter traffic.
+- [Astronomy Engine](https://github.com/cosinekitty/astronomy) calculates sun and moon angles at Stockbridge Bowl (42.335° N, 73.318° W) every second offline from your computer's Eastern-time clock. Hills, trees, and clouds can hide the sun or moon; background stars rotate with the sky using illustrative patterns.
+- [Open-Meteo forecast API](https://open-meteo.com/en/docs) fetches current weather every 15 minutes along with seven completed days of local history (the Field Guide compares the first three days against the last three). If a fetch fails, cached readings stay valid for 24 hours before falling back to seasonal averages.
 
 ## Fishing assumptions
 
-Open **G** to compare estimated temperatures and oxygen in the deep basin. The depths beside each species are starting points. On a hot day, a trout may be squeezed between warm water overhead and a cold bottom with little oxygen. Count a spoon down into the cooler layer, then retrieve before it sinks through. With **B** on, the profile estimates conditions at your lure. Pale arches show fish within two metres of the cast line. You can miss a suspended school by fishing underneath it.
+Open **G** to check estimated basin temperatures and oxygen. On hot summer days, trout get pinched between warm surface water and oxygen-poor deep water, so count a spoon down into that band and reel slowly before it drops through. With **B** on, the cast profile shows estimated conditions at your lure and pale fish arches within two meters of your line.
 
-Six species move through the lake even with your line in. Perch and crappie can arrive together and leave a spot quiet. Pickerel hold near cover. Bass may work up a slope on a mild fall afternoon. Small bluegill often stay in weeds. Runoff can cloud an inlet after rain stops. Vary the location, depth and retrieve. A short pause after a twitch can work. A lure left motionless loses appeal, and a fish that has already inspected it may ignore it. Some casts never come near a fish.
+All six species cruise along their own routes even while your line is wet. Perch and crappie schools can move through and leave a spot empty, pickerel hold beside weed gaps, bass slide shallower on mild fall afternoons, and small bluegill stay tight to stems. Runoff muddies inlets after rain. Vary your depth, spot, and retrieve, watch for bites on the pause, and switch lures if fish look without committing.
 
-[Ecology notes](context/ecology/simulation.md) separate observations from estimates. Water temperature, oxygen, visibility, winter light, prey, fish numbers, behaviour and lure response are simulated. There are no live water readings or actual stocking records in play. The model does not predict real fishing conditions.
+[Ecology notes](context/ecology/simulation.md) document sources, modeled rules, and [known ecological gaps](context/ecology/factual-audit.md). Water temperatures, oxygen, silt plumes, baitfish, fish counts, routes, and strike odds are simulated estimates and do not predict real fishing on Stockbridge Bowl.
 
-The fight, landing, release and log use six original 3D models with markings guided by [MassWildlife’s fish identification guide](https://www.mass.gov/info-details/freshwater-fishes-of-massachusetts). Each catch’s species and simulated total length determine its shape and markings, including when reopened from an older log. During play the fish is scaled in inches relative to Lincoln. The log fits each fish to the window, with a scale bar for the broadside view. Estimated girth comes from the largest elliptical body section, excluding fins. Proportions and swimming motions are illustrative.
+Six 3D fish models follow [MassWildlife's fish identification guide](https://www.mass.gov/info-details/freshwater-fishes-of-massachusetts), scaled in inches from species and length both on the hook and in the catch log (girth comes from the widest elliptical body cross-section, excluding fins).
 
-Technique references include [MassWildlife trout tips](https://www.mass.gov/info-details/trout-identification-and-fishing-tips), [NYSDEC on crappie](https://dec.ny.gov/things-to-do/freshwater-fishing/learn-to-fish/tips-skills/fishing-for-crappie), [NYSDEC freshwater lure guidance](https://dec.ny.gov/sites/default/files/2024-01/nycfishnmap.pdf) and [Wisconsin DNR on perch and panfish](https://dnr.wisconsin.gov/topic/Fishing/outreach/hookyourcatch.html).
+Lure tips draw on [MassWildlife trout tips](https://www.mass.gov/info-details/trout-identification-and-fishing-tips), [NYSDEC on crappie](https://dec.ny.gov/things-to-do/freshwater-fishing/learn-to-fish/tips-skills/fishing-for-crappie), [NYSDEC freshwater lure guidance](https://dec.ny.gov/sites/default/files/2024-01/nycfishnmap.pdf), and [Wisconsin DNR on perch and panfish](https://dnr.wisconsin.gov/topic/Fishing/outreach/hookyourcatch.html).
 
 ## Development
 
-Use Node 24 and pnpm 10. Run `pnpm install --frozen-lockfile`, `pnpm test` and `pnpm build`. The build embeds Three.js, its license, the game code, compressed local terrain, shore textures, Lincoln’s rigged model and the boat library into the HTML. Optional `pnpm start` serves only that build on 127.0.0.1 port 4173. The data files are already included.
+Use Node 24 and pnpm 10. Run `pnpm install --frozen-lockfile`, `pnpm test` and `pnpm build`. The build embeds Three.js, its license, the game code, compressed local terrain, shore textures, Lincoln's rigged model and the boat library into the HTML. Optional `pnpm start` serves only that build on 127.0.0.1 port 4173. The data files are already included.
 
-The level uses EPSG 26986 metres centered at E 50200, N 899900. Game X increases east and Z south. Y is relative to the 3DEP lake surface of 277.97 m. Local terrain transitions to the mapped waterline. Bilinear interpolation of the 2 m grid drives fishing and movement. Rendering uses a 4 m local mesh and 64 m hills. The two access areas use a 0.5 m mesh. The game blends the steep transition at the edge of the DEM into local ramp and lawn grades after interpolation. This leaves zero and negative heights unchanged. This adds no new survey measurements. The playable bounds extend about 1.38 km each way from the origin.
+The level uses EPSG 26986 meters centered at E 50200, N 899900. Game X increases east and Z south. Y is relative to the 3DEP lake surface of 277.97 m. Local terrain transitions to the mapped waterline. Bilinear interpolation of the 2 m grid drives fishing and movement. Rendering uses a 4 m local mesh and 64 m hills. The two access areas use a 0.5 m mesh. The game blends the steep transition at the edge of the DEM into local ramp and lawn grades after interpolation. This leaves zero and negative heights unchanged. This adds no new survey measurements. The playable bounds extend about 1.38 km each way from the origin.
+
+### Editing sound
+
+The HTML includes the [sound bank](data/sounds.md). That page lists the recordings, credits and instructions for cutting new clips.
 
 ### Editing Lincoln
 
@@ -130,7 +134,7 @@ A stride is the distance from one footfall to the next landing of that same foot
 #### Deferred character refinements
 
 - Revisit the crank close-up. The fingers can still look cylindrical and overlap the handle internally. Try a lighter thumb-and-index grip and verify contact through a full crank revolution.
-- Check the low bend of the left elbow during the fish hold. Preserve contact with the fish’s mouth throughout pickup and release.
+- Check the low bend of the left elbow during the fish hold. Preserve contact with the fish's mouth throughout pickup and release.
 - Refine the fixed right fist when the rod is stowed, particularly in swimming and climbing poses. Check oar and paddle contact before changing the wrist.
 - Watch the overlap of the boots and thighs at sprint recovery on slopes. Check toe clearance, foot sliding and transitions into wading before adjusting stride or hip height again.
 

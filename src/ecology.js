@@ -49,24 +49,24 @@ export function profiles(lake) {
   const late = fall > 0.25 && top < 14
   const rows = [
     [upper, troutLimit, 0.52 + 0.37 * day + 0.24 * twilight,
-      'Silver spoon', upper > 1 ? 'Let the spoon fall into cool, oxygenated water. Check oxygen before going deeper.' :
-        'Search points and open water. Pause between slow turns to vary the depth.'],
+      'Silver spoon', upper > 1 ? 'Let the spoon sink into cool, oxygenated water. Check oxygen before fishing deeper.' :
+        'Search deep points and open water. Pause between slow turns to sweep different depths.'],
     [5 + 3 * cold, 21 + 11 * cold,
       0.21 + 0.82 * perchDay + 0.12 * twilight, 'Marabou jig',
-      spawn > 0.1 ? 'Look for spawners in 1–5 ft near new vegetation. Other schools still feed over deeper flats.' :
-        'Work short lifts along a flat. If oxygen runs low, try above the bed or move up the slope.'],
+      spawn > 0.1 ? 'Look for spawners in 1 to 5 ft near new weeds. Non-spawning schools stay out on deeper flats.' :
+        'Hop a jig along a gentle flat. If deep oxygen drops, fish higher off the bed or move shallower.'],
     [2 + 3 * cold - 3 * spawn + 2 * summer, 9 + 6 * cold - 7 * spawn + 4 * summer, 0.58 + 0.3 * day + 0.25 * twilight,
       cold > 0.5 ? 'Silver spoon' : 'Minnow jerkbait',
-      'Cross a gap in cover with a short burst and pause. In winter check the deeper edge.'],
+      'Twitch and pause across weed gaps. In winter, check deeper weed edges and drop-offs.'],
     [1 + (1 + 8 * cold) * (1 - shallow), 8 + (4 + 9 * cold) * (1 - shallow),
       (1 - cold * 0.72) * (0.82 + twilight * 0.38), late || cold > 0.4 ? 'Soft worm' :
         twilight > 0.5 ? 'Surface popper' : 'Perch crankbait',
-      late ? 'Try the break by surviving weeds. Check the shelf after a mild afternoon, deeper water after a cold front.' :
-        cold > 0.4 ? 'Rest a worm beside the drop. Leave time for a short chase.' : 'Pass the shaded edge of cover. Watch for prey over the plants.'],
+      late ? 'Fish breaks beside green weeds. Try shallow shelves on mild afternoons and deeper drops after cold snaps.' :
+        cold > 0.4 ? 'Drag a worm slowly down a drop-off and let it sit.' : 'Work shaded weed edges and dock pilings where baitfish gather.'],
     [2 + (4 + 2 * cold) * (1 - crappieShallow), 8 + (8 + 6 * cold) * (1 - crappieShallow), 0.83 + 0.4 * twilight - 0.29 * light,
-      'Marabou jig', 'Search suspended schools off cover. Jiggle a small bait just above the fish.'],
+      'Marabou jig', 'Look for suspended schools off weed edges or breaks. Jiggle a small jig just above the fish.'],
     [2 + 9 * cold * (1 - spring) - blueSpawn, 8 + 11 * cold * (1 - spring) + 5 * summer, (0.25 + day * 0.74 + (0.15 + 0.42 * summer) * twilight) * (1 - cold * 0.5),
-      'Marabou jig', 'Keep the smallest jig near a pocket of cover. Larger fish can suspend outside the bed.'],
+      'Marabou jig', 'Work a tiny jig inside weed pockets. Bigger bluegill often suspend just beyond the outer edge.'],
   ]
   return rows.map(([lo, hi, score, lure, tip], id) => ({
     ...species[id], id, lo: Math.max(1, lo), hi, lure, tip,

@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 416" width="1080" height="416" role="img" aria-labelledby="title desc">
 <title id="title">Where does a layer 16 to 25 feet down meet the bed?</title>
-<desc id="desc">Two bathymetric sections at the same scales. The historical July 25 trout layer intersects the steep west bank close to shore and clears the east shelf only well offshore. The layer is extrapolated from the basin.</desc>
+<desc id="desc">Two bathymetric sections at the same scales. The July 25, 1988 trout layer meets the steep west bank close to shore and clears the east shelf only well offshore.</desc>
 <rect width="1080" height="416" fill="#f8f8f4"/>
 <g font-family="Helvetica,Arial,sans-serif" fill="#153948">
 <text x="30" y="36" font-size="23" font-weight="bold">Where a summer layer meets the lakebed</text>
 <rect x="30" y="56" width="25" height="13" fill="#70c2ad"/>
-<text x="65" y="68" font-size="16">July 25, 1988  ·  Trout habitat estimate projected across both slopes  ·  16.4–24.6 ft below the surface</text>
+<text x="65" y="68" font-size="16">July 25, 1988  ·  Trout habitat estimate projected across both slopes  ·  16.4 to 24.6 ft below the surface</text>
 <g transform="translate(75 126)" font-size="14">
 <text y="-17" font-weight="bold" font-size="17">West bank  /  eastward</text>
 <rect width="430" height="220" fill="#dcebf0"/>

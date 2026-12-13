@@ -283,24 +283,24 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
           : (w.trend < 0 ? 'down ' : 'up ') + Math.abs(w.trend) + '°F'
         : ''
       content.innerHTML =
-        `<button class="openBook">${icon('book')}<span>Lake Ecology<small>Explore the lake and its six fish species</small></span>${key('I')}</button>` +
+        `<button class="openBook">${icon('book')}<span>Lake Ecology<small>Read about Stockbridge Bowl and its six fish species</small></span>${key('I')}</button>` +
         `<h2>${w.summary} · ${w.time}</h2>` +
         (trend
-          ? `<p>Air now ${w.temp}°F · Wind ${w.wind} mph. The seven-day air average is ${Math.round(w.mean)}°F, ${trend === 'steady' ? 'with a steady trend' : 'trending ' + trend} between the first and last three days. Precipitation totaled ${w.wet.toFixed(2)} in.</p><div class="days">${w.temps.map((t) => '<span style="--h:' + Math.max(4, 9 + t - Math.min(...w.temps)) + 'px">' + Math.round(t) + '°</span>').join('')}</div>`
+          ? `<p>Air ${w.temp}°F · Wind ${w.wind} mph · 7-day average ${Math.round(w.mean)}°F (${trend}) · ${w.wet.toFixed(2)} in rain/snow past week.</p><div class="days">${w.temps.map((t) => '<span style="--h:' + Math.max(4, 9 + t - Math.min(...w.temps)) + 'px">' + Math.round(t) + '°</span>').join('')}</div>`
           : '<p>Weather unavailable. Estimates use local time and season.</p>') +
-        '<h2>Deep basin · simulated</h2><table class="column"><thead><tr><th>Depth</th><th>Water</th><th>Oxygen</th></tr></thead><tbody>' + samples + '</tbody></table>' +
-        '<p>Inferred from season and available weather. No live water or ice readings. Low oxygen can push fish off the bottom. ' +
-        (lake.plume > 0.25 ? 'Runoff may cloud the Lily Brook inlet. Try the clearer margin. ' : '') +
-        'Press B during a cast for estimates at the lure.</p><h2>Where to start</h2><p>Suggested search depths. Schools move, and a good spot can be empty.</p>' +
+        '<h2>Deep basin (estimated)</h2><table class="column"><thead><tr><th>Depth</th><th>Water</th><th>Oxygen</th></tr></thead><tbody>' + samples + '</tbody></table>' +
+        '<p>Estimated from season and recent weather; no live water or ice sensors. Low oxygen pushes fish off the bottom. ' +
+        (lake.plume > 0.25 ? 'Runoff is clouding the Lily Brook inlet; try the clearer outer edge. ' : '') +
+        'Press B during a cast to see conditions at your lure.</p><h2>Where to fish</h2><p>Starting depth ranges. Schools move around, and a good spot can be quiet.</p>' +
         activity(w)
           .sort((a, b) => b.score - a.score)
           .map(
             (s) =>
-              `<div class="species"><h2>${s.name}<small>${s.score > 0.95 ? 'Active' : s.score > 0.56 ? 'Fair' : 'Slow'}</small></h2><b>${s.hi ? Math.round(s.lo) + '–' + Math.round(s.hi) + ' ft · ' + s.lure : 'No cool, oxygenated layer'}</b><p>${s.tip}</p><button class="readFish" data-fish="${s.id}">Read about ${s.name.toLowerCase()} ›</button></div>`,
+              `<div class="species"><h2>${s.name}<small>${s.score > 0.95 ? 'Active' : s.score > 0.56 ? 'Fair' : 'Slow'}</small></h2><b>${s.hi ? Math.round(s.lo) + ' to ' + Math.round(s.hi) + ' ft · ' + s.lure : 'No cool, oxygenated layer'}</b><p>${s.tip}</p><button class="readFish" data-fish="${s.id}">Read about ${s.name.toLowerCase()} ›</button></div>`,
           )
           .join('') +
-        '<h2>Reading the weed beds</h2><p>Try the milfoil edges east of the island and across the eastern shelf. White water lilies favor the sheltered outlet. Expect less cover on steep banks and in winter. Green in the cast profile estimates growth from the June 2026 survey, slope, depth and season.</p>' +
-        '<footer>Species and habitat · MassWildlife<br>Forecast and recent history · <a target="_blank" rel="noopener" href="https://open-meteo.com/">Open-Meteo</a> · ' +
+        '<h2>Weed beds</h2><p>Look along milfoil edges east of the island and across the eastern shelf, and around lilies in the sheltered south outlet. Steep banks and winter cold hold fewer weeds. Green strokes on the cast profile show estimated cover.</p>' +
+        '<footer>Species and habitat · MassWildlife<br>Weather · <a target="_blank" rel="noopener" href="https://open-meteo.com/">Open-Meteo</a> · ' +
         w.status +
         '</footer>'
       content.querySelector('.openBook').onclick = () => open('reference')
@@ -319,17 +319,17 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
     }
     if (name === 'chart')
       content.innerHTML =
-        '<div class="destinations"><button class="primary" id="ramp">Boat ramp</button><button class="primary" id="beach">Town Beach</button><button class="primary" id="home">Fishing dock</button></div><div class="mapArea"><canvas id="map" width="900" height="1250"></canvas></div><button id="notesToggle"></button><p id="probe">Point or tap to check depth or identify a boat.</p><p>Show fishing notes, then tap a book. Hide notes to check the water underneath.<br>North up · 5 ft contours · Gold circles mark the two starts. Gold squares mark docks. White dots mark boats.</p><footer>MassWildlife survey depths. Winter drawdown and ice are not modeled. For play only.</footer>'
+        '<div class="destinations"><button class="primary" id="ramp">Boat ramp</button><button class="primary" id="beach">Town Beach</button><button class="primary" id="home">Fishing dock</button></div><div class="mapArea"><canvas id="map" width="900" height="1250"></canvas></div><button id="notesToggle"></button><p id="probe">Point or tap to check depth or identify a boat.</p><p>Show fishing notes to tap a book, or hide them to check depths underneath.<br>North up · 5 ft contours · Gold circles mark starts, gold squares mark docks, white dots mark boats.</p><footer>MassWildlife survey depths. Winter drawdown and ice are not modeled. For play only.</footer>'
     if (name === 'help')
       content.innerHTML = `<p>For Lincoln · Merry Christmas!</p><h2>Explore</h2>
-   <p>${key('W A S D')} Walk or steer &nbsp; Hold ${key('Shift')} to jog or increase boat speed. Double-tap and hold ${key('W')} to jog forward.<br>Hold ${key('Option / Alt')} + ${key('W')} to sprint for up to ${sprintSeconds} seconds. Ease off to refill the bar. Empty it and Lincoln stops for ${restSeconds} seconds to catch his breath.<br>Drag to aim, right-drag to look around, scroll to zoom. Arrow keys turn and tilt. ${key('V')} Take off or put on Lincoln’s hat. ${key('E')} Board, climb back in or step ashore. ${key('J')} Jump into the water with your line in. Use the map to visit the boat ramp, Town Beach or the starting dock.</p>
-   <p class="touch">Drag the round control to move. Push to the edge to jog or speed up a boat. Drag farther forward to sprint. Tap the boat prompt to board or land. Hold the cast prompt to cast or reel.</p><h2>Boats</h2><p>Find white dots on the map. Point at one to check its draft and fishing stance. The starting rowboat has oars only. Hold ${key('Shift')} to pull harder or engage the motor on a motor rowboat.</p>
-   <p>For shallow coves take a kayak. The canoe has a single paddle. Both fish seated, with 28% less casting distance. Stand on the bass boat or pontoon. One fast fish/ski boat is out on the lake. Use ${key('C')} aboard it to sit or stand.</p><h2>Water</h2><p>Wade to cast from the shallows. In deeper water the rod stows and you have ${swimSeconds} seconds to swim. Reach shallow water, a dock or a boat to recover. Wet clothes slow you on foot until dry.</p>
-   <h2>Fish</h2><p>${key('B')} See the lakebed. With your line in, tap a book on the water or the map for a local lesson. Compare species and try the suggested lure and retrieve. Solid lines mark 10 ft intervals, dashes mark the 5 ft steps between them. Cast to see the bottom along your retrieve, your lure in gold and estimated plant cover in green.</p><p>Face open water. Hold ${key('Space')} or the cast button to build distance, then release. Let the lure settle. Hold again to retrieve and release to pause.</p>
+   <p>${key('W A S D')} Walk or steer &nbsp; Hold ${key('Shift')} to jog or boost boat speed. Double-tap and hold ${key('W')} to jog forward.<br>Hold ${key('Option / Alt')} + ${key('W')} to sprint for up to ${sprintSeconds} seconds. Ease off to refill stamina. If it hits zero, Lincoln rests for ${restSeconds} seconds.<br>Drag to aim, right-drag to look around, scroll to zoom. Arrow keys turn and tilt the camera. ${key('V')} Take Lincoln's hat on or off. ${key('E')} Board a boat, climb back in, or step ashore. ${key('J')} Jump overboard when your line is in. Use the map to jump to the boat ramp, Town Beach, or the starting dock.</p>
+   <p class="touch">Drag the stick to move, push to the edge to jog or boost boat speed, and push past the forward edge to sprint. Tap the boat button to board or step ashore, and hold the cast button to cast or reel.</p><h2>Boats</h2><p>White dots on the map mark boats. Hover or tap one to check its draft and fishing stance. The starting rowboat uses oars only; on a motor rowboat, hold ${key('Shift')} to run the outboard.</p>
+   <p>Take a kayak or single-paddle canoe into shallow coves; you cast seated from both, which cuts range by 28%. Stand to cast from a bass boat or pontoon. One fast fish/ski boat sits out on the lake; press ${key('C')} aboard it to switch between sitting and standing.</p><h2>Water</h2><p>You can wade and cast in the shallows. Beyond chest-deep water, the rod stows and you have ${swimSeconds} seconds of swim stamina. Reach shallow water, a dock, or a boat to recover. Wet clothes slow walking until they dry.</p>
+   <h2>Fish</h2><p>${key('B')} Toggle lakebed contours. With your line in, tap a floating book on the water or map to open local notes on species, depths, and lures. Solid lines mark 10 ft steps, dashed lines mark 5 ft steps. Once you cast, a live profile shows the bottom, your lure in gold, and weeds in green.</p><p>Face open water. Hold ${key('Space')} or the cast button to charge, then release. Let sinking lures count down, then hold to reel and release to pause.</p>
    <p>${key('T')} Pick a lure &nbsp; ${key('R')} Cycle retrieves<br>${key('F')} Lift the rod &nbsp; ${key('Esc')} Bring in line</p>
-   <h2>Land a fish</h2><p>Press again on the amber strike signal to set the hook. Mint means fish on. Reel when the fish rests and ease off as tension climbs. When Lincoln holds up the fish, drag to look around it or scroll to zoom. Press ${key('E')} or tap Release fish to let it go. Space won’t dismiss a catch. Select a fish in the log to inspect it again.</p>
+   <h2>Land a fish</h2><p>Press ${key('Space')} on the amber strike prompt to set the hook. Mint means fish on. Reel when the fish rests and ease off as tension climbs. When Lincoln holds up a catch, drag to turn the fish and scroll to zoom. Press ${key('E')} or tap Release fish to let it go (Space will not dismiss a catch). Open the catch log anytime to inspect past fish in 3D.</p>
    <p>${key('G')} Field guide &nbsp; ${key('I')} Lake Ecology<br>${key('M')} Depth chart &nbsp; ${key('L')} Log<br>${key('H')} Hide controls &nbsp; ${key('?')} Help</p>
-   <footer>Local play · Stockbridge, Massachusetts<br>Time follows the lake. Weather updates every 15 minutes. Open water is simulated year-round.</footer>`
+   <footer>Local play · Stockbridge, Massachusetts<br>Clock follows Eastern time; weather updates every 15 minutes; open water year-round.</footer>`
     if (name === 'log') {
       content.innerHTML = log.length
         ? ''

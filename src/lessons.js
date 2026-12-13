@@ -85,8 +85,8 @@ export function lesson(content, spot, w, bait, equip, back) {
     <p>${spot.lesson}</p>
     ${note ? '<p class="lessonNote">' + note + '</p>' : ''}
     <div class="targets">${plans.map(p => '<button>' + p.name + '</button>').join('')}</div>
-    <div class="methodPlan" aria-live="polite">Try another spot. Conditions here are poor for these fish.</div>
-    <footer>${w.status} · Simulated conditions. This spot can be empty.</footer>
+    <div class="methodPlan" aria-live="polite">Conditions are poor for these fish right here. Try another spot.</div>
+    <footer>${w.status} · Conditions are simulated and fish move around.</footer>
     <button class="allNotes">View all spots on map ›</button>`
   content.querySelector('.allNotes').onclick = back
   const targets = content.querySelectorAll('.targets button')
@@ -95,8 +95,8 @@ export function lesson(content, spot, w, bait, equip, back) {
     targets.forEach((node, k) => node.setAttribute('aria-pressed', String(k === i)))
     const { lure, action, feet, why, env, slow, seconds } = plans[i]
     const item = lures[lure]
-    const start = seconds ? 'Let it sink for about ' + seconds + ' seconds after splashdown.' :
-      item.dive ? 'Reel to dive. Watch the depth as you approach the mark.' : 'Keep it on the surface.'
+    const start = seconds ? 'Count down ' + seconds + ' seconds after splashdown.' :
+      item.dive ? 'Reel to dive, watching your depth as you pass the mark.' : 'Fish it right on top.'
     detail.innerHTML = `
       <div class="lessonDepth"><b>${feet ? 'Try ' + feet + ' ft' : 'Surface'}</b><span>${site.bed.toFixed(1)} ft bottom · ${cover} cover</span></div>
       ${section(site, w.month, feet)}

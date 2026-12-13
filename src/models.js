@@ -1188,6 +1188,7 @@ export function geese(scene) {
       g.rotation.z = 0.097 * Math.sin(u)
       g.position.y += 0.12 * Math.sin(2 * t + i)
       w.forEach((a, j) => (a.rotation.z = (j ? -1 : 1) * (0.13 + Math.sin(t * 5 + i) * 0.48)))
+      return g.position
     }
   })
 }

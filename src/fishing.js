@@ -5,34 +5,34 @@ export const lures = [
   {
     name: 'Silver spoon',
     sink: 2.1,
-    tip: 'Let it flutter down, then reel steadily. Pause to drop back into the feeding zone.',
+    tip: 'Count it down as it flutters, then reel steadily. Pause to let it sink back to depth.',
   },
   {
     name: 'Perch crankbait',
     sink: -1,
     dive: 10,
-    tip: 'Reel to dive along a drop-off. Pause to let it float over shallow cover.',
+    tip: 'Reel to dive along drop-offs. Pause so it floats up over shallow weeds.',
   },
   {
     name: 'Minnow jerkbait',
     sink: 0,
     dive: 5,
-    tip: 'Twitch twice and wait. It suspends on the pause. Give it longer in cold water.',
+    tip: 'Twitch twice and pause. It suspends in place; pause longer in cold water.',
   },
   {
     name: 'Soft worm',
     sink: 1.25,
-    tip: 'Let it touch bottom, lift the tip, then wait for the line to move.',
+    tip: 'Let it hit bottom, lift your rod tip, and watch for the line to move.',
   },
   {
     name: 'Surface popper',
     sink: 0,
-    tip: 'Pop it over shallow cover in low light. Let the rings settle between pulls.',
+    tip: 'Pop it over shallow cover at dawn or dusk. Let the rings fade between pulls.',
   },
   {
     name: 'Marabou jig',
     sink: 2.8,
-    tip: 'Count it down to depth. Use small lifts and watch for a take on the fall.',
+    tip: 'Count it down to depth, work small lifts, and watch for bites on the drop.',
   },
 ]
 export const actions = ['Slow reel', 'Fast reel', 'Twitch', 'Jiggle', 'Jig']

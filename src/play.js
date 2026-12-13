@@ -13,7 +13,7 @@ import * as T from 'three'
 import { start, offset, height, pier, clamp, gis } from './lake.js'
 import { Fishing } from './fishing.js'
 import { interfaceUI } from './ui.js'
-import { lakeSounds } from './audio.js'
+import { lakeSounds } from './soundscape.js'
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const messages = {
   miss: 'It slipped away',
@@ -54,7 +54,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
   const tackleBox = tackle(renderer, scene)
   let hooked
   const sim = new Fishing(weather, (name) => {
-    audio.cue(name)
+    audio.cue(name, sim)
     if (name === 'splash' || name === 'bite') sky.splash(sim.point.x, sim.point.z)
     if (name === 'snap') {
       sim.snap = 1
@@ -70,7 +70,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       worldFocus()
       sim.lift = 0
       sim.reel = false
-      landing = landFish(scene, sim, pos, player, ui, sky, hooked, ride)
+      landing = landFish(scene, sim, pos, player, ui, sky, hooked, ride, audio.fishSplash)
       hooked = null
     }
     if (messages[name]) ui.notice(messages[name])
@@ -445,6 +445,10 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
   const tip = new T.Vector3()
   const end = new T.Vector3(),
     anchor = new T.Vector3()
+  function bladeWash(i, point, amount) {
+    sky.bladeWash(i, point, amount)
+    audio.blade(i, point, amount)
+  }
   let wakeAt = 0
   function drawLine(t) {
     const { state, lure, reel, point, snap } = sim
@@ -572,12 +576,15 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
   }
   return {
     weather: ui.weather,
+    environment: audio.environment,
     update(dt, t) {
+      audio.pause(ui.paused)
       if (ui.paused) {
         clearMotion()
         return
       }
       if (activeRig !== ride?.userData.rig) forward = sideways = facing = pace = run = sprint = 0
+      const oldRange = sim.range
       const old = pos
       const motion = transfer || landing ? null : move(dt)
       const travelled = distance(old, pos)
@@ -628,7 +635,10 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       }
       const prior = swimmer.swimming
       if (!transfer) swimmer.tick(dt, immersion(pos, ride))
-      if (jumping || (swimmer.swimming && !prior)) sky.splash(pos.x, pos.z)
+      if (jumping || (swimmer.swimming && !prior)) {
+        sky.splash(pos.x, pos.z)
+        audio.swim(true)
+      }
       if (swimmer.swimming && !prior) sim.reset()
       if (swimmer.stamina <= 0) {
         ui.gameOver()
@@ -652,6 +662,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
           yaw,
         )
         sky.splash(splashPoint.x, splashPoint.z, swimmer.swimming ? 0.56 : 0.37)
+        if (swimmer.swimming) audio.swim(false, 0.32 * Math.sign(Math.sin(t * 4.1)))
         wakeAt = t + (swimmer.swimming ? 0.74 : 0.57)
       }
       sim.tick(dt, pos, held('KeyF'))
@@ -676,6 +687,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
         stride += landing.step * 3.75
         pos = next
       }
+      audio.steps(pos, stride, run, sprint, swimmer.water, (onFoot || landing?.step) && !swimmer.swimming)
       const stance = landing?.shift ? offset(pos, landing.shift, 0, landing.heading) : pos
       player.root.position.set(stance.x, feet, stance.z)
 
@@ -701,7 +713,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
         motion?.travel,
         motion?.turn,
         motion?.boost,
-        sky.bladeWash,
+        bladeWash,
         !!transfer,
       )
       const seat = rowing?.seat || 0
@@ -762,6 +774,8 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       const onLine = sim.state === 'bite' || sim.state === 'fight'
       fightView = T.MathUtils.damp(fightView, onLine && !ui.topo && !drag ? 1 : 0, 7, dt)
       const bearing = yaw + orbit - 0.39 * fightView * clamp(camera.aspect - 0.6)
+      const reelSpeed = sim.reeling && dt ? Math.max(0, oldRange - sim.range) / dt : 0
+      audio.update(dt, pos, bearing, sim, reelSpeed, ride?.userData, speed, motion)
       const eye = offset(pos, -back, side * (1 - 0.88 * seat) + viewLift * 0.8, bearing)
       const gaze = transfer?.boat && swimmer.swimming
         ? 0.44 + 1.4 * T.MathUtils.smoothstep(transfer.progress, 0.12, 0.92)
