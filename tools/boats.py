@@ -11,6 +11,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rowboat
+from powerboats import bucket, locker, molded, sport_hull, trolling_motor
 from blender_parts import box, disc, group, loft, mesh, path, rod
 
 root = Path.cwd()
@@ -140,10 +141,14 @@ def hatch(x, y, z, w, length):
         box(alloy, x + side * w * 0.31, y + length * 0.48, z + 0.021, 0.087, 0.026, 0.009)
 
 
-def console(x, y, z, w):
-    box(navy, x, y, z + 0.245, w, 0.39, 0.49, 0.069, "Helm")
-    box(cream, x, y, z + 0.458, w + 0.045, 0.42, 0.14, 0.05, "Dash")
-    box(black, x, y - 0.218, z + 0.418, w * 0.87, 0.046, 0.16, 0.02, "Instruments")
+def console(x, y, z, w, body=box):
+    body(navy, x, y, z + 0.245, w, 0.39, 0.49, 0.069, "Helm")
+    if body == molded:
+        molded(cream, x, y, z + 0.455, w + 0.04, 0.426, 0.116, 0.022, "Dash")
+        molded("c3ae84", x, y, z + 0.407, w + 0.054, 0.434, 0.019, 0.008, "Dash lip")
+    else:
+        box(cream, x, y, z + 0.458, w + 0.045, 0.42, 0.14, 0.05, "Dash")
+    body(black, x, y - 0.218, z + 0.418, w * 0.87, 0.046, 0.16, 0.02, "Instruments")
     for i in [-1, 0, 1]:
         rod(alloy, (x + i * 0.132, y - 0.236, z + 0.43), (x + i * 0.132, y - 0.256, z + 0.43), 0.053, 16)
         rod(black, (x + i * 0.132, y - 0.256, z + 0.43), (x + i * 0.132, y - 0.263, z + 0.43), 0.045, 16)
@@ -472,25 +477,24 @@ canoe()
 kayak()
 
 begin("Bass")
-p = shell("Bass", 2.69, 1.045, 0.457, "942133", alloy, True)
-for s in [-1, 1]:
-    path(black, [p(t / 16, s, 0.99, 0.46) for t in range(-16, 17)], 0.028)
-    chair(s * 0.39, -1.17, 0.817)
-    box(black, s * 0.39, -1.17, 0.578, 0.41, 0.36, 0.24, 0.025)
-    hatch(s * 0.39, -1.96, 0.46, 0.69, 0.74)
-    hatch(s * 0.39, 0.37, 0.46, 0.73, 1.36)
-    cleat(s * 0.92, -1.55, 0.48)
-hatch(0, 1.445, 0.46, 1.3, 0.675)
-hatch(0, 1.996, 0.46, 0.91, 0.35)
-console(0.68, -0.55, 0.46, 0.48)
-box(rubber, -0.46, 1.62, 0.53, 0.226, 0.365, 0.135, 0.038, "Foot control", 0.18)
-box(black, -0.30, 2.275, 0.543, 0.232, 0.54, 0.14, 0.034, "Bow mount")
-path(alloy, [(-0.30, 2.27, 0.58), (-0.24, 2.82, 0.61), (-0.24, 2.82, -0.36)], 0.032)
-rod(black, (-0.24, 2.82, 0.44), (-0.24, 2.82, 0.94), 0.039)
-rod(black, (-0.24, 2.67, 0.94), (-0.24, 2.92, 0.94), 0.08)
-rod("f7c238", (-0.24, 2.88, 0.94), (-0.24, 2.91, 0.94), 0.081)
-rod(black, (-0.24, 2.73, -0.36), (-0.24, 2.97, -0.36), 0.064)
-path(rubber, [(-0.34, 2.09, 0.63), (-0.56, 2.32, 0.91), (-0.42, 2.62, 1.03), (-0.24, 2.73, 0.94)], 0.018)
+p = sport_hull(2.69, 1.045, 0.485, "aa2232", alloy, 0.64)
+for s in (-1, 1):
+    bucket(s * 0.39, -1.17, 0.817)
+    box(black, s * 0.39, -1.17, 0.59, 0.452, 0.422, 0.21, 0.025, "Seat base")
+    box(rubber, s * 0.39, -1.17, 0.666, 0.463, 0.433, 0.019, 0.007, "Seat rim")
+    locker(s * 0.39, -1.99, 0.485, 0.682, 0.74)
+    locker(s * 0.39, 0.37, 0.485, 0.73, 1.36)
+    cleat(s * 0.92, -1.55, 0.485)
+    cleat(s * 0.835, 1.55, 0.485)
+locker(0, 1.239, 0.485, 1.312, 0.312)
+locker(0.155, 1.682, 0.485, 0.819, 0.476)
+locker(0.164, 2.164, 0.485, 0.503, 0.37)
+console(0.68, -0.475, 0.485, 0.48, molded)
+molded(rubber, 0.68, -0.475, 0.502, 0.528, 0.421, 0.046, 0.018, "Plinth")
+rod(black, (0.68, -0.795, 0.745), (0.68, -0.898, 0.745), 0.053)
+molded(alloy, 0.68, -0.475, 0.856, 0.491, 0.39, 0.021, 0.009, "Dash trim")
+rod(alloy, (0.68, -0.898, 0.745), (0.68, -0.906, 0.745), 0.039)
+trolling_motor()
 
 begin("Dual")
 p = shell("Dual", 2.91, 1.18, 0.509, navy, brass, True)
@@ -625,6 +629,9 @@ for name, rough, metal in [
     ("Enamel", 0.405, 0.08),
     ("Lacquer", 0.23, 0.14),
     ("Hardware", 0.28, 0.45),
+    ("Gelcoat", 0.32, 0.085),
+    ("Vinyl", 0.39, 0),
+    ("Carpet", 1, 0),
     ("Polymer", 0.38, 0),
     ("Matte", 0.81, 0),
     ("Fabric", 1, 0),
@@ -651,6 +658,10 @@ for craft in crafts:
             if c.startswith("Ash ")
             else "Hardware"
             if c in (silver, brass, alloy)
+            else "Carpet" if ob.name.startswith("Carpet")
+            else "Gelcoat" if craft.name == "Bass" and c in (cream, navy, "aa2232")
+            else "Vinyl" if craft.name == "Bass" and c in (foam, "c6bba7", "e3d7c0", "b5a992")
+            else "Fabric" if craft.name == "Bass" and c in (black, rubber)
             else "Polymer" if craft.name == "Kayak" and ob.name.startswith(("Polyethylene", "Molded", "Channel"))
             else "Fabric" if craft.name == "Kayak" and c in (rubber, deck, black)
             else "Fabric" if (craft.name == "Canoe" and (c in (rubber, black) or ob.name.startswith("Liner")))
@@ -658,7 +669,7 @@ for craft in crafts:
             if c in (rubber, foam, deck, black) and not ob.name.startswith("Sole")
             else "Glass"
             if c == "497787"
-            else "Lacquer" if craft.name in ("Utility", "Canoe", "Kayak") else "Enamel"
+            else "Lacquer" if craft.name in ("Utility", "Canoe", "Kayak", "Bass") else "Enamel"
         ]
         tint = data.color_attributes.new(name="Paint", type="BYTE_COLOR", domain="POINT")
         data.color_attributes.active_color = tint
@@ -667,6 +678,18 @@ for craft in crafts:
                 shade = rowboat.shade(ob, v)
             else:
                 shade = min(1, max(0.32, 0.64 + v.co.z * 1.16)) * (0.9 + 0.1 * v.normal.z)
+                if craft.name == "Bass":
+                    x, y, z = v.co
+                    if ob.name.startswith("Carpet"):
+                        seat = max(abs(abs(x) - 0.39) - 0.226, abs(y + 1.17) - 0.21)
+                        helm = max(abs(x - 0.68) - 0.264, abs(y + 0.475) - 0.21)
+                        motor = max(abs(x + 0.26) - 0.11, abs(y - 2.275) - 0.28)
+                        shade *= 0.27 + min(0.78, max(0, min(seat, helm, motor)) * 3.6)
+                        shade *= 0.92 + 0.09 * cos(y * 11 + x * 9)
+                    if ob.name.startswith("Gelcoat"):
+                        shade *= (0.65 + 0.34 * sin(y*7 + x*22)**2) * (0.4 + 1.58*z)
+                    if ob.name.startswith(("Vinyl", "Bolster", "Seat shell")):
+                        shade *= 0.84 + 0.29 * v.normal.z + 0.098 * sin(28*x + 7*y)
                 if craft.name == "Kayak":
                     x, y, z = v.co
                     if ob.name.startswith(("Polyethylene", "Molded")):

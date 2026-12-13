@@ -176,6 +176,19 @@ test('canoe frames stay inside the shell and the stowed paddle clears the rails'
   }
 })
 
+test('bass boat locker lids stay above the carpet and clear the casting stance', () => {
+  const hull = scene.getObjectByName('BassHull')
+  const deck = fleetTypes.Bass.deck
+  const top = (x, z) => new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0)).intersectObject(hull)[0]
+  for (const [x, z] of [[0.39, 1.99], [-0.39, 1.99], [0.39, -0.37], [-0.39, -0.37],
+    [0, -1.239], [0.155, -1.682], [0.164, -2.164]]) {
+    const lid = top(x, z)
+    assert.equal(lid.object.material.name, 'Carpet')
+    assert.ok(lid.point.y > deck && lid.point.y < deck + 0.01)
+  }
+  assert.ok(Math.abs(top(0, 0).point.y - deck) < 0.001)
+})
+
 test('each deal starts with oars, a single distant fish/ski boat and free piers', () => {
   const rare = new Set()
   for (let seed = 1; seed <= 36; seed++) {
