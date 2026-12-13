@@ -805,7 +805,7 @@ export function landscape(scene, month, survey, maps) {
   const shade = new Float32Array(terrain.userData.firstDetail)
   const { occupied, sets } = forestMeshes(scene, month, shade, maps, grade, rng, survey.rain)
   streets(scene, maps.pavement)
-  const entries = cottages(scene, shade, survey.day, maps, grade, rng, month)
+  const entries = cottages(scene, shade, survey.day, maps, grade, rng, month, survey.rain)
   const marks = groundMarks(entries, grade)
   maps.marks = marks.map
   for (const group of sets)

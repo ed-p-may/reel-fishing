@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Matrix4, Scene, Texture, Vector3 } from 'three'
 import { shoreStones } from '../src/stone.js'
+import { cottages } from '../src/cottages.js'
 import { forestMeshes } from '../src/forest.js'
-import { initLake, siteDocks, docks, height, pier, random } from '../src/lake.js'
+import { gis, initLake, siteDocks, docks, height, pier, random } from '../src/lake.js'
 import { trailSteps } from '../src/land.js'
 import { groundMarks } from '../src/ground.js'
 import { understory } from '../src/understory.js'
@@ -112,7 +113,7 @@ test('trail construction gives steep sections level fill and finite timber trans
   assert.ok(level > 0)
 })
 
-test('distant trees keep their locations and the near roots follow a sloping bank', (t) => {
+function mockCanvas(t) {
   const noop = () => {}
   const ctx = new Proxy({ createLinearGradient: () => ({ addColorStop: noop }) }, {
     get: (target, key) => target[key] ?? noop,
@@ -123,6 +124,58 @@ test('distant trees keep their locations and the near roots follow a sloping ban
     if (doc === undefined) delete globalThis.document
     else globalThis.document = doc
   })
+}
+
+test('porch returns land on the deck and the underside spans both ends', (t) => {
+  mockCanvas(t)
+  const houses = gis.houses
+  t.after(() => { gis.houses = houses })
+  const x = 50.51, z = 996.3
+  gis.houses = [[x, z, 16, 10, 0]]
+  const y = height(x, z)
+  const grade = (u, b) => y + (b - z) * 0.03
+  const scene = new Scene()
+  const entries = cottages(scene, new Float32Array(751 ** 2).fill(1), { value: 1 }, {},
+    grade, random(709), 7, { value: 0 })
+  assert.equal(entries.length, 1)
+  assert.ok(entries[0].z < z - 7)
+  const { geometry } = scene.children.find((m) => m.geometry.attributes.detail)
+  const p = geometry.attributes.position
+  const vertices = Array.from({ length: p.count }, (_, i) =>
+    new Vector3(p.getX(i) - x, p.getY(i) - y, z - p.getZ(i) - 5))
+  for (const side of [-1, 1]) {
+    const post = vertices.filter((v) => Math.abs(v.x - side * 3.81) < 0.06 && Math.abs(v.z - 0.24) < 0.001)
+    assert.ok(post.some((v) => Math.abs(v.y - 0.39) < 0.001))
+    assert.ok(post.some((v) => v.y > 1.35))
+  }
+  // Match the underside of the 38 mm floorboards.
+  let area = 0
+  for (let i = 0; i < geometry.index.count; i += 3) {
+    const face = [0, 1, 2].map((j) => vertices[geometry.index.getX(i + j)])
+    if (!face.every((v) => Math.abs(v.y - 0.352) < 0.001)) continue
+    const [a, b, c] = face
+    area += Math.abs((b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)) / 2
+  }
+  assert.ok(Math.abs(area - 7.8 * 2.12) < 0.001)
+
+  // A walkout is almost three metres lower. Each joist still has the
+  // same finish from its own lower edge to the underside of the deck.
+  const walkout = new Scene()
+  cottages(walkout, new Float32Array(751 ** 2).fill(1), { value: 1 }, {},
+    (u, b) => y + (b - z) * 0.55, random(709), 7, { value: 0 })
+  const { position, detail } = walkout.children.find((m) => m.geometry.attributes.detail).geometry.attributes
+  const edges = new Set()
+  for (let i = 0; i < position.count; i++) {
+    if (detail.getZ(i) !== 10) continue
+    const aboveCurb = position.getY(i) - y + 2.76
+    assert.ok(Math.abs(detail.getY(i) - aboveCurb) < 0.001)
+    edges.add(Math.round(aboveCurb * 1000))
+  }
+  assert.deepEqual(edges, new Set([0, 172]))
+})
+
+test('distant trees keep their locations and the near roots follow a sloping bank', (t) => {
+  mockCanvas(t)
   const scene = new Scene()
   let tilt = 0
   const grade = (x, z) => 2 + tilt * (0.21 * (x + 434) - 0.14 * (z + 190))
