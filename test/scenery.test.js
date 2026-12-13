@@ -43,6 +43,35 @@ test('shore stones keep seeded transforms and follow the bank across mesh sizes 
   assert.equal(seed(), 0.509495904436335)
 })
 
+test('a rotated tread clears projecting stone faces without moving adjacent rocks', () => {
+  function build(steps) {
+    const scene = new Scene()
+    const marks = { steps, stamp() {} }
+    const seed = random(709)
+    shoreStones(scene, [[1, 0, 3, 1.1], [1, 0, 5, 1.1]], seed, () => 1, marks, new Texture(), { value: 0 })
+    return { mesh: scene.children[0], next: seed() }
+  }
+  const original = build([])
+  const { mesh, next } = build([[0.6, 0.7, 3, Math.PI / 2, 0.45, 1]])
+  assert.equal(next, original.next)
+  const before = [...original.mesh.instanceMatrix.array]
+  const after = [...mesh.instanceMatrix.array]
+  assert.ok(after[13] < before[13])
+  before[13] = after[13]
+  assert.deepEqual(after, before)
+  const transform = new Matrix4()
+  mesh.getMatrixAt(0, transform)
+  const positions = mesh.geometry.attributes.position
+  let count = 0
+  for (let i = 0; i < positions.count; i++) {
+    const p = new Vector3().fromBufferAttribute(positions, i).applyMatrix4(transform)
+    if (p.x < 0.52 || p.x > 1.12 || Math.abs(p.z - 3) > 0.755) continue
+    assert.ok(p.y < 0.985)
+    count++
+  }
+  assert.ok(count > 0)
+})
+
 test('shore paths stay open through shadow stamps and steps stay above water', () => {
   const { stamp, worn, steps } = groundMarks([], height)
   for (const { x, z } of docks.slice(1)) {

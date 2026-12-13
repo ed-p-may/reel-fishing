@@ -186,6 +186,39 @@ export function stoneMaterial(map, rain) {
   return material
 }
 
+// Test the actual faces in tread coordinates. A ledge can overhang the
+// gravel even when its centre lies well outside the worn path.
+function clearTreads(matrix, positions, steps) {
+  const { elements: e } = matrix
+  const reach = 2 * matrix.getMaxScaleOnAxis()
+  for (const [x, , z, angle, , top] of steps) {
+    const dx = e[12] - x, dz = e[14] - z, dy = e[13] - top + 0.015
+    if (Math.abs(dx) > reach + 1 || Math.abs(dz) > reach + 1 || dy < -reach) continue
+    const local = new T.Matrix4().makeRotationY(-angle).multiply(matrix)
+    const c = Math.cos(angle), s = Math.sin(angle)
+    local.setPosition(dx * c - dz * s, dy, dx * s + dz * c)
+    const box = new T.Box3(new T.Vector3(-0.755, 0, -0.08), new T.Vector3(0.755, dy + reach, 0.52))
+    const face = new T.Triangle()
+    let drop = 0
+    for (let i = 0; i < positions.count; i += 3) {
+      face.a.fromBufferAttribute(positions, i).applyMatrix4(local)
+      face.b.fromBufferAttribute(positions, i + 1).applyMatrix4(local)
+      face.c.fromBufferAttribute(positions, i + 2).applyMatrix4(local)
+      box.min.y = drop
+      if (!box.intersectsTriangle(face)) continue
+      // Find the highest part inside the tread to within a centimetre.
+      let lo = drop, hi = Math.max(face.a.y, face.b.y, face.c.y)
+      while (hi - lo > 0.01) {
+        box.min.y = (lo + hi) / 2
+        if (box.intersectsTriangle(face)) lo = box.min.y
+        else hi = box.min.y
+      }
+      drop = hi
+    }
+    if (drop > 0) e[13] -= drop + 0.01
+  }
+}
+
 // Draw placements in the original cell order before splitting by size.
 // Keep the secondary debris on its own seed so it cannot move a shoreline.
 export function shoreStones(scene, rocks, rng, grade, marks, lichen, rain) {
@@ -195,7 +228,9 @@ export function shoreStones(scene, rocks, rng, grade, marks, lichen, rain) {
   pebble.setAttribute('recess', new T.Float32BufferAttribute(new Float32Array(pebble.attributes.position.count), 1))
   const material = stoneMaterial(lichen, rain)
   const palette = [0xaca79e, 0x8a8177, 0x777a74]
+  let nearby
   function place(m, i, [matrix, color]) {
+    if (nearby.length) clearTreads(matrix, m.geometry.attributes.position, nearby)
     const { elements } = matrix
     bankSlope(m, i, elements[12], elements[14], grade)
     m.castShadow = true
@@ -204,6 +239,8 @@ export function shoreStones(scene, rocks, rng, grade, marks, lichen, rain) {
   }
   for (const group of sectionGroups(rocks)) {
     const large = [], small = [], flakes = []
+    const [x0, , z0] = group[0]
+    nearby = (marks.steps ?? []).filter(([x, , z]) => Math.abs(x - x0) < 104 && Math.abs(z - z0) < 104)
     for (const [x, , z, scale] of group) {
       obj.rotation.set(rng() * 0.38, rng() * 6.28, rng() * 0.3)
       obj.scale.set(0.29 + rng() * 0.68, 0.16 + rng() * 0.48, 0.21 + rng() * 0.68)
