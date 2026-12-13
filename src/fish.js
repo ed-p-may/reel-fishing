@@ -588,12 +588,8 @@ export function animatedFish(form) {
   return { fish, form, animate, dispose }
 }
 
-export function showFish(container, form) {
-  const renderer = detailRenderer()
-  const canvas = renderer.domElement
-  container.append(canvas)
-  const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(29, 2, 0.01, 10)
+function specimenScene(form) {
+  const scene = new T.Scene()
   const { fish, animate, dispose } = animatedFish(form)
   scene.add(fish, new T.HemisphereLight(0xf2ffff, 0xfff0d5, 1.64))
   function light(color, intensity, x, y, z) {
@@ -603,6 +599,35 @@ export function showFish(container, form) {
   }
   light(0xffefcc, 1.63, -2, 4, 3)
   light(0xafeeff, 2.3, 1, 2, -2)
+  return { scene, fish, animate, dispose }
+}
+
+// One broadside print. The log and tackle box keep the shared renderer.
+export function fishPlate(canvas, form) {
+  const renderer = detailRenderer()
+  const { scene, dispose } = specimenScene(form)
+  try {
+    const half = form.id >= 4 ? 0.65 : 0.56
+    const h = half * canvas.height / canvas.width
+    const camera = new T.OrthographicCamera(-half, half, h, -h, 0.01, 10)
+    camera.position.z = 2
+    renderer.setPixelRatio(1)
+    renderer.setSize(canvas.width, canvas.height, false)
+    renderer.render(scene, camera)
+    canvas.getContext('2d').drawImage(renderer.domElement, 0, 0)
+    canvas.hidden = false
+  } finally {
+    dispose()
+    renderer.renderLists.dispose()
+  }
+}
+
+export function showFish(container, form) {
+  const renderer = detailRenderer()
+  const canvas = renderer.domElement
+  container.append(canvas)
+  const camera = new T.PerspectiveCamera(29, 2, 0.01, 10)
+  const { scene, fish, animate, dispose } = specimenScene(form)
   let yaw = 0,
     tilt = 0,
     start,

@@ -1,3 +1,4 @@
+import { station, water } from './water.js'
 import { depth, offset } from './lake.js'
 import { plants } from './habitat.js'
 
@@ -34,7 +35,7 @@ export function profile(canvas, sim) {
       previous = null
     }
     const { range, samples, limit } = section
-    const id = [sim.range, sim.z, sim.state].join()
+    const id = [sim.range, sim.z, sim.state, Math.floor(sim.population.time * 6)].join()
     if (id === previous) return
     previous = id
     const y = (d) => y0 + (span * d) / limit
@@ -62,6 +63,12 @@ export function profile(canvas, sim) {
       ink = '#edf8ed'
     label('Lure  ' + sim.z.toFixed(1) + ' ft', x0, 25, gold, 14)
     label('Bottom  ' + sim.bed.toFixed(1) + ' ft', 297, 25, ink, 14, 'right')
+    const { x: east, z: south } = sim.point
+    const lake = sim.population.lake
+    const site = station(lake, east, south, sim.bed, plants(east, south, lake.month, sim.bed))
+    const env = water(lake, site, sim.z)
+    label('Est. ' + Math.round(env.temp * 1.8 + 32) + '°F  ·  O₂ ' + env.oxygen.toFixed(1) +
+      ' mg/L' + (env.silt > 0.28 ? '  ·  Silty' : ''), x0, 40, env.oxygen < 3 ? '#ffac83' : '#b1d7de', 11)
     const grad = c.createLinearGradient(0, y0, 0, 148)
     grad.addColorStop(0, '#28787d')
     grad.addColorStop(1, '#113d49')
@@ -92,9 +99,19 @@ export function profile(canvas, sim) {
         1.4,
       )
     })
+    // A narrow slice through actual residents, with no species labels.
+    const eastward = Math.sin(sim.yaw), southward = -Math.cos(sim.yaw)
+    for (const fish of sim.population.near) {
+      const dx = fish.x - pos.x, dz = fish.z - pos.z
+      const along = dx * eastward + dz * southward
+      if (along < 0 || along > range || Math.abs(dx * southward - dz * eastward) > 2) continue
+      if (fish.feet >= samples[Math.round(140 * along / range)].bed) continue
+      const u = x0 + width * along / range, v = y(fish.feet)
+      path([[u - 2, v + 1], [u, v - 0.5], [u + 2, v + 1]], '#d3f3ef', 1.35)
+    }
     const x = x0 + (width * sim.range) / range,
       yy = y(sim.z)
-    const tip = [x0 + 12, y0 - 12]
+    const tip = [x0 + 12, y0 - 5]
     const entry = x0 + (x - x0) * Math.max(0.3, 1 - sim.z / (sim.z + 4))
     path([[x0, y0], tip], ink, 2)
     path([tip, [entry, y0], [x, yy]], ink, 1.4)

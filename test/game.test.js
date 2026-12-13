@@ -56,6 +56,19 @@ test('perch favor bottom and trout shift deeper in summer', () => {
   assert.ok(activity({ ...winter, mean: 72, month: 7 })[0].lo > trout.hi)
   assert.ok(weight(perch, 5, 4, 19, 20, pos) > weight(perch, 5, 4, 9, 20, pos))
 })
+// Fight tests need a known resident in the lure path. Exercise the real
+// detection and strike code independently of the seasonal distribution.
+function placeTrout(sim) {
+  const population = sim.population
+  const advance = population.advance.bind(population)
+  population.advance = (...args) => {
+    advance(...args)
+    if (sim.state !== 'fish') return
+    population.near = [{ ...sim.point, id: 0, key: 1, length: 14, feet: 3, bed: sim.bed,
+      env: { temp: 6, oxygen: 10, light: 0.5, silt: 0 },
+      group: { site: { cover: 0 }, home: {} } }]
+  }
+}
 function cast(roll) {
   const events = []
   const sim = new Fishing(
@@ -64,6 +77,7 @@ function cast(roll) {
     () => roll,
   )
   sim.press()
+  if (roll === 0) placeTrout(sim)
   sim.tick(0.68, pos)
   sim.release(pos, start.yaw)
   for (let i = 0; i < 30; i++) sim.tick(0.05, pos)
@@ -295,6 +309,7 @@ test('boat retrieve stops at the same water point where the landing begins', () 
     () => 0,
   )
   sim.press()
+  placeTrout(sim)
   sim.release(boat, start.yaw, true)
   for (let i = 0; i < 90 && sim.state !== 'bite'; i++) sim.tick(0.05, boat)
   assert.equal(sim.state, 'bite')

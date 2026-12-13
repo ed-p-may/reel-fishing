@@ -6,6 +6,8 @@ Start with [AGENTS.md](../AGENTS.md) for the local workflow. Choose a page by th
 | --- | --- |
 | What should the game feel like and what can the player do? | [Product requirements](PRD.md) |
 | Which module owns this behavior? How do units and state fit together? | [Architecture](ARCHITECTURE.md) |
+| What do we know about fish behaviour, water temperature and oxygen? | [Stockbridge Bowl ecology research and six species briefs](ecology/README.md) |
+| How are fish distributed, and which conditions do we check? | [Underwater simulation and acceptance cases](ecology/simulation.md) |
 | How do I build, test or replace an asset? | [Technical stack](TECH-STACK.md) |
 | What can each boat do and how do I edit it? | [Fleet and visual references](BOATS.md) |
 | Which choices have we settled and why? | [Decisions](DECISIONS.md) |
@@ -13,6 +15,6 @@ Start with [AGENTS.md](../AGENTS.md) for the local workflow. Choose a page by th
 
 ## Current handoff
 
-As of December 12, 2026, Stockbridge Bowl is playable from the fishing dock, west ramp and east Town Beach. The character pass paused after separating the jog and sprint, lengthening the stride and adding sprint recovery. Keep the current face and standing proportions as the baseline. [Character notes and open refinements](../README.md#editing-lincoln) cover the rig, hand contact and footwork.
+As of December 13, 2026, Stockbridge Bowl is playable from the fishing dock, west ramp and east Town Beach. [The sun and moon](ARCHITECTURE.md#sky-and-lake-time) follow the current sky at the lake, including lunar phase. The character pass paused after separating the jog and sprint, lengthening the stride and adding sprint recovery. Keep the current face and standing proportions as the baseline. [Character notes and open refinements](../README.md#editing-lincoln) cover the rig, hand contact and footwork.
 
-Seven Blender boats are playable. Start with [boat dependencies](ARCHITECTURE.md#boats-and-hand-contact) for changes to the seats, contact points or dock clearances. Fish, buildings, trees and ground remain later visual interests.
+Seven Blender boats are playable. Start with [boat dependencies](ARCHITECTURE.md#boats-and-hand-contact) for changes to the seats, contact points or dock clearances. Five optional [fishing notes](../README.md#fishing-notes) teach casting depth and lure choice on the chart and in contour view. The [Lake Ecology reference](../README.md#lake-ecology) opens from the Field Guide or with **I** and explains the model behind those suggestions. Each species page compares [seasonal locations and depths](ARCHITECTURE.md#seasonal-diagrams). The [underwater simulation](ecology/simulation.md) covers the water column, six species and field checks.

@@ -891,3 +891,469 @@ dialog.tackle {
   font-size: 13px;
   padding: 10px 3px;
 }
+
+.column {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-size: 14px;
+  border-collapse: collapse;
+}
+.column :is(td, th) {
+  padding: 4px 0;
+  border-bottom: 1px solid #a0cfc42b;
+}
+.column :is(td, th):first-child {
+  text-align: left;
+}
+
+/* Fishing notes on the survey and north-up chart */
+.mapArea {
+  position: relative;
+  width: min(100%, 38.16dvh);
+  margin: 0 auto 10px;
+}
+.mapArea #map {
+  width: 100%;
+  margin: 0;
+}
+.lessonPin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  top: 0;
+  left: 0;
+  margin: -49px 0 0 -21px;
+  background: #a8ead2;
+  color: #103236;
+  border-radius: 50%;
+  box-shadow: 0 2px 9px #051a20a8, 0 0 0 2px #102e34;
+  touch-action: manipulation;
+}
+.lessonPin:hover,
+.lessonPin:focus-visible {
+  color: var(--ink);
+  background: var(--gold);
+}
+.lessonPin::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  width: 2px;
+  height: 7px;
+  background: currentColor;
+  box-shadow: 0 7px 0 2px #a8ead2;
+}
+.mapArea .lessonPin {
+  width: 30px;
+  height: 30px;
+  margin: -37px 0 0 -15px;
+}
+@media (max-height: 540px) {
+  .mapArea {
+    width: min(100%, 196px);
+  }
+  .mapArea #map {
+    max-height: none;
+  }
+}
+.mapArea .lessonPin svg,
+#notesToggle svg {
+  width: 17px;
+  height: 17px;
+}
+.hideNotes .lessonPin {
+  display: none;
+}
+#notesToggle,
+.targets button {
+  background: #ffffff12;
+  border-radius: 24px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px;
+}
+#notesToggle {
+  display: block;
+  margin: 0 auto 10px;
+  padding: 7px 15px;
+}
+#notesToggle svg {
+  margin-right: 5px;
+}
+#notesToggle[aria-pressed='true'],
+.targets button[aria-pressed='true'] {
+  background: #a8ead2;
+  color: var(--ink);
+}
+.lessonTime,
+.allNotes {
+  color: #a8ead2;
+  font-weight: 600;
+}
+.lesson p {
+  margin: 8px 0;
+}
+.lessonNote {
+  color: var(--cream);
+}
+.targets {
+  display: flex;
+  gap: 6px;
+  margin: 17px 0;
+}
+.targets button {
+  flex: 1;
+}
+.lessonDepth,
+.lessonBait {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lessonDepth {
+  justify-content: space-between;
+  font-size: 13px;
+}
+.lessonDepth b {
+  font-size: 17px;
+  font-weight: 600;
+}
+.lessonBed {
+  width: 100%;
+  height: auto;
+  margin: 6px 0 2px;
+  border-radius: 10px;
+}
+.waterReadout {
+  font-size: 12px;
+  color: #baddd6;
+  margin-bottom: 7px;
+}
+.lessonBait {
+  font-size: 16px;
+}
+.lesson footer {
+  margin-top: 10px;
+}
+.allNotes {
+  padding: 12px 0 0;
+}
+
+/* Lake Ecology shares the guide dialog. Only the contents and page scroll. */
+.openBook {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 12px 15px;
+  background: #b8e8ce19;
+  border-radius: 12px;
+  text-align: left;
+  font: 21px Georgia, serif;
+  color: var(--cream);
+}
+.openBook svg {
+  width: 27px;
+  height: 27px;
+}
+.openBook small {
+  float: none;
+  display: block;
+  margin-top: 3px;
+  font: 13px/1.35 system-ui, sans-serif;
+}
+.openBook kbd {
+  margin-left: auto;
+}
+.readFish {
+  color: #b2dec8;
+  font-weight: 600;
+}
+.guide .species p {
+  margin-bottom: 4px;
+}
+dialog.reference {
+  margin: auto;
+  width: min(1000px, 94vw);
+  height: min(820px, 91dvh);
+  background: #133a3b;
+  overflow: hidden;
+}
+.reference header {
+  padding-block: 15px;
+}
+.reference article {
+  display: grid;
+  grid-template-columns: 234px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+  padding: 0;
+  overflow: hidden;
+}
+.bookBar {
+  position: absolute;
+  top: 15px;
+  right: 74px;
+  font-weight: 600;
+  color: #c7e4d9;
+}
+.bookBar button {
+  padding: 6px 4px;
+}
+.bookMenu {
+  display: none;
+}
+#bookIndex {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 12px 18px;
+}
+#bookIndex input {
+  margin: 0 6px;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--cream);
+  border: 0;
+  border-radius: 9px;
+  background: #09292c;
+  color-scheme: dark;
+}
+#bookIndex input::placeholder {
+  color: #b3cdca;
+}
+.bookList {
+  overflow: auto;
+  margin-top: 6px;
+  scrollbar-color: #537a72 transparent;
+}
+.bookList h3 {
+  margin: 16px 10px 5px;
+  color: #b3d5c9;
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.bookList p {
+  padding: 10px;
+}
+.bookList button {
+  width: 100%;
+  padding: 6px 10px;
+  text-align: left;
+  border-radius: 7px;
+  color: var(--cream);
+}
+.bookList button:hover, .bookList button:focus-visible {
+  background: #ffffff15;
+}
+.bookList [aria-current] {
+  color: #ffdc99;
+  background: #ffffff15;
+  font-weight: 600;
+}
+.bookPage {
+  padding: clamp(20px, 3.5vw, 42px) clamp(24px, 4vw, 54px);
+  user-select: text;
+  overflow: auto;
+  color: #253f40;
+  background: #faf9f0;
+  font: 16px/1.62 system-ui, sans-serif;
+  scrollbar-color: #88a9a0 transparent;
+}
+.bookPage:focus-visible {
+  outline: 2px solid #69a595;
+  outline-offset: -2px;
+}
+.bookPage h2 {
+  font: clamp(29px, 3.3vw, 41px)/1.08 Georgia, serif;
+  letter-spacing: -.025em;
+  color: #103e40;
+  margin: 0 0 13px;
+}
+.bookLead {
+  font: 21px/1.42 Georgia, serif;
+  color: #3b605e;
+}
+.bookPage h3 {
+  color: #104e4d;
+  font: bold 21px/1.25 Georgia, serif;
+  margin: 24px 0 7px;
+}
+.bookPage figure {
+  margin: 22px 0 16px;
+}
+.bookPage figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.bookPage figcaption {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #49635f;
+}
+.specimenPlate div {
+  background: linear-gradient(164deg, #e1efea, #a0cac7);
+}
+.specimenPlate canvas {
+  width: min(420px, 100%);
+  height: auto;
+  margin: auto;
+}
+.bookPage strong {
+  color: #134e4e;
+}
+.bookFacts, .bookWatch {
+  font-size: 15px;
+}
+.bookWatch {
+  background: #e2eee3;
+  padding: 15px 18px;
+  margin: 24px 0;
+}
+.bookWatch strong {
+  display: block;
+}
+.bookLink, .bookTurn button {
+  color: #006a69;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.bookLink {
+  display: inline;
+  text-align: inherit;
+}
+.bookPage button:hover, .bookPage button:focus-visible {
+  color: #914916;
+}
+.bookTurn {
+  margin-top: 30px;
+  padding-top: 16px;
+  border-top: 1px solid #bad1c8;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font: 600 14px/1.5 system-ui, sans-serif;
+}
+.bookTurn button {
+  text-decoration: none;
+  text-align: left;
+}
+.bookTurn .bookNext {
+  margin-left: auto;
+  text-align: right;
+}
+@media (max-width: 740px) {
+  dialog.reference {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .reference header {
+    padding: 12px 17px 2px;
+  }
+  .reference article {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .bookBar {
+    position: static;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 14px 5px;
+  }
+  .bookMenu {
+    display: block;
+  }
+  .reference article:not(.showIndex) #bookIndex, .showIndex .bookPage {
+    display: none;
+  }
+  #bookIndex input, .bookList button {
+    padding: 9px 12px;
+    font-size: 16px;
+  }
+  .bookPage {
+    padding: 24px 20px;
+  }
+  .bookLead {
+    font-size: 19px;
+  }
+  .bookPage figure {
+    margin-inline: -20px;
+  }
+  .bookPage figcaption {
+    margin-inline: 20px;
+  }
+}
+
+/* Keep the same map and depth scales when the four seasons wrap in pairs. */
+.bookPage .seasonFigure {
+  margin-top: 12px;
+}
+.seasonKey, .seasonGrid {
+  background: #e0ece3;
+  color: #184947;
+  font-size: 14px;
+}
+.seasonKey {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 15px;
+  font-size: 13px;
+}
+.seasonKey i {
+  display: inline-block;
+  vertical-align: middle;
+  width: 80px;
+  height: 9px;
+  margin-inline: 4px;
+  background: linear-gradient(90deg, #12374d, #238585 45%, #9fd5a9 70%, #ffcd59);
+}
+.seasonGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  text-align: center;
+  line-height: 1.3;
+}
+.season strong {
+  display: block;
+  font: bold 19px Georgia, serif;
+  margin: 8px 0;
+}
+.seasonMap {
+  width: 88%;
+  height: auto;
+  margin: auto;
+}
+.season span {
+  display: block;
+  margin: 8px 0 13px;
+}
+.seasonDepth, .season svg {
+  background: #123e4b;
+}
+.seasonDepth {
+  color: var(--gold);
+  font-weight: 650;
+  font-size: 16px;
+  padding-top: 10px;
+}
+@media (max-width: 535px), (min-width: 741px) and (max-width: 875px) {
+  .seasonGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .seasonMap {
+    width: min(84%, 146px);
+  }
+  .season strong {
+    margin-top: 15px;
+  }
+}
