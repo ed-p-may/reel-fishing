@@ -48,7 +48,7 @@ The [comparison report](factual-audit.md) separates historical calibration targe
 
 ## Verification on December 13, 2026
 
-Run `node tools/ecology-check.mjs` for the [comparison protocol and results](factual-audit.md). The harness runs independently of the build, with 26 weather and season variants across A–K and 300 ordinary casts in L. All 110 project tests passed. The standalone game ran offline in Chrome WebGL 2 at desktop and narrow sizes. A separate launch with current Eastern time retrieved live weather. Checks covered the guide, six species, map books, tackle selection, contours and returning to a cast. A separate controlled browser fixture exercised route cycles, a weather change, landing, release and the log with a forced strike roll. The earlier panel scores below apply only to that earlier build.
+Run `node tools/ecology-check.mjs` for the [comparison protocol and results](factual-audit.md) and [independent field checks](field-validation.md). The field validation pass added four tests (119 passed in total) and preserved the A–L results. The harness runs independently of the build, with 26 weather and season variants across A–K and 300 ordinary casts in L. In the earlier 110-test pass, the standalone game ran offline in Chrome WebGL 2 at desktop and narrow sizes. A separate launch with current Eastern time retrieved live weather. Checks covered the guide, six species, map books, tackle selection, contours and returning to a cast. A separate controlled browser fixture exercised route cycles, a weather change, landing, release and the log with a forced strike roll. The earlier panel scores below apply only to that earlier build.
 
 ## Verification on December 12, 2026
 

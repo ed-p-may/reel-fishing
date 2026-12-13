@@ -4,6 +4,8 @@ December 13, 2026 · [Issue 6](https://github.com/ed-p-may/reel-fishing/issues/6
 
 The revised model fits winter surface saturation and removes an unsupported summer cold pocket at Lily Brook. Deep oxygen timing remains uncertain. In one hot August profile the seasonal estimate misclassified water at 7 m as cool enough for trout. Fish numbers and catch rates remain gameplay estimates.
 
+[Issue 7 field validation](field-validation.md) adds independent years, checks size ranges and identifies the observations still needed. It preserves the calibration and gameplay reported here.
+
 ## Repeat the comparison
 
 With the [project dependencies](../../AGENTS.md#local-loop) installed, run `node tools/ecology-check.mjs` from the checkout root. To compare against the original code using the identical protocol and unchanged lake grid, run the following in the revised checkout.
@@ -13,7 +15,7 @@ mkdir -p _private
 base=$(mktemp -d _private/compare.XXXXXX)
 git archive 682b059 src data/gis.json package.json | tar -x -C "$base"
 mkdir -p "$base/tools"
-cp tools/ecology-check.mjs "$base/tools/"
+cp tools/ecology-*.mjs "$base/tools/"
 node "$base/tools/ecology-check.mjs" > "$base/before.log"
 node tools/ecology-check.mjs > "$base/after.log"
 diff -u "$base/before.log" "$base/after.log"

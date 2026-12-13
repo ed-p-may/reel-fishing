@@ -8,7 +8,7 @@ Start with [AGENTS.md](../AGENTS.md) for the local workflow. Choose a page by th
 | Which module owns this behavior? How do units and state fit together? | [Architecture](ARCHITECTURE.md) |
 | What do we know about fish behaviour, water temperature and oxygen? | [Stockbridge Bowl ecology research and six species briefs](ecology/README.md) |
 | How are fish distributed, and which conditions do we check? | [Underwater simulation and acceptance cases](ecology/simulation.md) |
-| How well does the simulation match observations? | [Calibration results and evidence gaps](ecology/factual-audit.md) |
+| How well does the simulation match observations? | [Calibration](ecology/factual-audit.md) and [independent field checks](ecology/field-validation.md) |
 | How do lake sounds follow the action? | [Sound timing](ARCHITECTURE.md#sound-timing) and [recording credits](../data/sounds.md) |
 | How do I build, test or replace an asset? | [Technical stack](TECH-STACK.md) |
 | What can each boat do and how do I edit it? | [Fleet and visual references](BOATS.md) |

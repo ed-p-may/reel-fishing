@@ -1,4 +1,6 @@
 // Offline comparison only. Run from the checkout root, never in the game.
+import { basin, census, fieldChecks } from './ecology-field.mjs'
+import { compareTrips, effort, groupTrips } from './ecology-trips.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { initLake, siteDocks, offset, start, random } from '../src/lake.js'
@@ -14,6 +16,19 @@ const mean = xs => xs.reduce((a, b) => a + b, 0) / xs.length
 const round = x => +x.toFixed(2)
 const range = xs => [Math.min(...xs), Math.max(...xs)].map(round)
 const summer = { month: 7, day: 25, altitude: 1, cloud: 0.1, wind: 3 }
+
+const dock = { ...offset(start, 7), yaw: start.yaw }
+const weeds = { x: 490, z: -101, yaw: -Math.PI / 2, boat: { spec: fleetTypes.Bass } }
+const scenarios = [
+  ['winter', { month: 1, day: 12, altitude: 0.45 }, 0, 2, 0],
+  ['spring', { month: 5, day: 20, altitude: 0.5 }, 5, 2, 3],
+  ['summer', summer, 0, 10, 0],
+  ['fall', { month: 10, day: 24, altitude: 0.5 }, 5, 4, 3],
+  ['weeds', { ...summer, altitude: 0.07, azimuth: 4.98 }, 2, 0, 2, weeds],
+]
+const protocols = new Set(scenarios.flatMap(([key, , lure]) => [key + '-' + lure, key + '-4']))
+const fieldTrips = process.argv.includes('--trips')
+  ? groupTrips(readFileSync('_private/ecology-trips.json', 'utf8'), protocols) : new Map()
 
 // Source, date split and limitations in context/ecology/factual-audit.md.
 // Complete 1–13 m rows of the 2020 GZA oxygen table, transposed by date.
@@ -38,7 +53,7 @@ function compare(field, rows, metres) {
   const errors = []
   for (const [month, day, observed] of rows) {
     const lake = lakeState({ month, day })
-    const simulated = metres.map(m => water(lake, { exposure: lake.light, silt: 0, warming: 0 }, m / 0.3048)[field])
+    const simulated = metres.map(m => basin(lake, m)[field])
     const absolute = observed.map((v, i) => Math.abs(simulated[i] - v))
     errors.push(...absolute)
     console.log(field, month + '/' + day, JSON.stringify({ observed, simulated: simulated.map(round), mae: round(mean(absolute)) }))
@@ -57,6 +72,8 @@ for (const [month, day, brook, basin] of [[6, 14, 23, 21.2], [7, 5, 24.1, 23.7],
   const lake = lakeState({ month, day })
   console.log('Lily minus basin', month + '/' + day, round(brook - basin), round(lake.inletTemp - lake.top))
 }
+
+fieldChecks(oxygen, temperature)
 
 // Case L also checks encounter geometry for every species, including fish
 // absent from the angling sample. This is a response check, never a catch.
@@ -79,25 +96,22 @@ for (const [letter, variants] of Object.entries(cases)) {
     const w = { ...summer, ...variant }
     const pop = new Population()
     const bins = species.map(() => ({ n: 0, depth: 0, group: 0, nests: 0, shallow: 0 }))
-    for (let x = -684; x <= 684; x += 228) for (let z = -1140; z <= 1140; z += 228) {
-      pop.advance(w, { x, z }, 0)
-      for (const fish of pop.near) {
-        assert.ok(fish.feet > 0 && fish.feet < fish.bed && viable(fish.id, fish.env))
-        if (letter === 'C' && !index && !checked.has(fish.id)) {
-          const s = pop.specs[fish.id]
-          const lure = [0, 5, 0, 3, 5, 5][fish.id]
-          const rate = z => response(s, fish, lure, 0, fish, z, fish.bed)
-          assert.ok(rate(fish.feet) > 0)
-          assert.equal(rate(fish.feet + 6), 0)
-          checked.add(fish.id)
-        }
-        const b = bins[fish.id]
-        b.n++
-        b.depth += fish.feet
-        b.group += fish.group.fish.length
-        b.nests += Number(fish.group.home.nest)
-        b.shallow += Number(fish.bed <= 8)
+    for (const fish of census(pop, w)) {
+      assert.ok(fish.feet > 0 && fish.feet < fish.bed && viable(fish.id, fish.env))
+      if (letter === 'C' && !index && !checked.has(fish.id)) {
+        const s = pop.specs[fish.id]
+        const lure = [0, 5, 0, 3, 5, 5][fish.id]
+        const rate = z => response(s, fish, lure, 0, fish, z, fish.bed)
+        assert.ok(rate(fish.feet) > 0)
+        assert.equal(rate(fish.feet + 6), 0)
+        checked.add(fish.id)
       }
+      const b = bins[fish.id]
+      b.n++
+      b.depth += fish.feet
+      b.group += fish.group.fish.length
+      b.nests += Number(fish.group.home.nest)
+      b.shallow += Number(fish.bed <= 8)
     }
     const result = bins.map(({ n, depth, group, nests, shallow }, id) => {
       assert.ok(n > 0, letter + index + ' ' + species[id].name)
@@ -119,8 +133,6 @@ assert.equal(checked.size, species.length)
 
 // Same fan, seeds and weather within a pair. Land with a prompt hook set
 // and ease off during surges. Keep moving residents and cooldowns per outing.
-const dock = { ...offset(start, 7), yaw: start.yaw }
-const weeds = { x: 490, z: -101, yaw: -Math.PI / 2, boat: { spec: fleetTypes.Bass } }
 function trip(pos, w, lure, action, delay, seed) {
   const sim = new Fishing(w, () => {}, random(seed))
   const landed = species.map(() => 0)
@@ -154,18 +166,15 @@ function trip(pos, w, lure, action, delay, seed) {
   }
   return { landed, longest, seconds, depth: mean(depths) }
 }
-for (const [season, w, lure, delay, moveId, pos = dock] of [
-  ['winter', { month: 1, day: 12, altitude: 0.45 }, 0, 2, 0],
-  ['spring', { month: 5, day: 20, altitude: 0.5 }, 5, 2, 3],
-  ['summer', summer, 0, 10, 0],
-  ['fall', { month: 10, day: 24, altitude: 0.5 }, 5, 4, 3],
-  ['weeds', { ...summer, altitude: 0.07, azimuth: 4.98 }, 2, 0, 2, weeds],
-]) {
+const simulations = new Map()
+for (const [season, w, lure, delay, moveId, pos = dock] of scenarios) {
   for (const [id, move, pause] of [[lure, moveId, delay], [4, 1, 0]]) {
     const trips = [148, 526, 983].map(seed => trip(pos, w, id, move, pause, seed))
-    const landed = species.map((_, i) => trips.reduce((n, t) => n + t.landed[i], 0))
+    const stats = effort(trips)
+    simulations.set(season + '-' + id, stats)
+    const { landed } = stats
     const total = landed.reduce((a, b) => a + b)
-    const minutes = trips.reduce((n, t) => n + t.seconds, 0) / 60
+    const minutes = stats.hours * 60
     console.log('L', season, lures[id].name, actions[move], pause, JSON.stringify({
       landed, total, minutes: round(minutes), perHour: round(total * 60 / minutes),
       depth: round(mean(trips.map(t => t.depth))), blanks: trips.map(t => t.longest),
@@ -173,3 +182,6 @@ for (const [season, w, lure, delay, moveId, pos = dock] of [
     }))
   }
 }
+
+compareTrips(fieldTrips, simulations)
+if (!fieldTrips.size) console.log('field trips unavailable (use --trips for private trials)')

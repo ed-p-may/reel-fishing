@@ -1,6 +1,6 @@
 # Fish ecology at Stockbridge Bowl
 
-Research notes · December 13, 2026 · Six catchable species · [Implemented model and limits](simulation.md) · [Calibration results and open questions](factual-audit.md)
+Research notes · December 13, 2026 · Six catchable species · [Implemented model and limits](simulation.md) · [Calibration](factual-audit.md) · [Independent field checks and open questions](field-validation.md)
 
 On a slow day on the water, two questions come first: did your lure pass near a fish, and could that fish see and catch it? A school suspended over an oxygen-poor bottom, a pickerel tucked behind stems, and a bass following without committing each explain a quiet stretch differently.
 
