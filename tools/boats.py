@@ -10,6 +10,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowboat
 from blender_parts import box, disc, group, loft, mesh, path, rod
 
 root = Path.cwd()
@@ -19,7 +20,7 @@ scene = bpy.context.scene
 cream, black, rubber, alloy = "fff1ce", "16232c", "26333a", "bccacf"
 teak, pine, brass, cherry = "ad592c", "e3a363", "eebb65", "762e1d"
 navy, red, silver, foam = "123756", "c62c22", "e2e6db", "efe7d7"
-green, orange, deck = "096960", "ff810a", "53616a"
+orange, deck = "ff810a", "53616a"
 crafts = []
 
 
@@ -191,7 +192,6 @@ def shell(kind, half, beam, rim, c, accent, solid=False):
 def small(kind, c, half, beam, rim, trim):
     begin(kind)
     kayak = kind == "Kayak"
-    row = kind == "Row"
     canoe = kind == "Canoe"
     p = shell(kind, half, beam, rim, c, trim, kayak)
     if kayak:
@@ -234,33 +234,13 @@ def small(kind, c, half, beam, rim, trim):
         t = i * 0.134
         for s in [-1, 1]:
             path(
-                teak if row else rubber,
+                rubber,
                 [
                     p(t, s, k, h)
                     for k, h in [(0.004, 0.065), (0.7, 0.065), (0.92, rim * 0.78), (0.94, rim - 0.008)]
                 ],
                 0.017,
             )
-    if row:
-        for i in range(-4, 5):
-            box(
-                teak if i % 2 else pine,
-                i * 0.089,
-                0,
-                0.092,
-                0.084,
-                3.5 - 0.125 * abs(i),
-                0.037,
-                0.005,
-                "Floorboard",
-            )
-        for s in [-1, 1]:
-            for i in range(3):
-                path(
-                    "15564e",
-                    [p(t / 14, s, 0.85 + i * 0.034, rim * (0.29 + i * 0.15)) for t in range(-14, 15)],
-                    0.009,
-                )
     for t in [-0.51, 0, 0.51]:
         w = abs(p(t, 1, 0.97, 0)[0]) * 2
         if canoe and t:
@@ -290,11 +270,13 @@ def small(kind, c, half, beam, rim, trim):
         box(red, 0.24, -1.48, 0.168, 0.36, 0.46, 0.22, 0.04, "Fuel")
         disc(black, 0.24, -1.48, 0.278, 0.041, 0.03)
     for t in (-0.85, 0.85):
-        box(teak if row else black, 0, t * half, p(t, 1, 1, rim)[2], p(t, 1, 0.86, 0)[0] * 2, 0.12, 0.03)
+        box(black, 0, t * half, p(t, 1, 1, rim)[2], p(t, 1, 0.86, 0)[0] * 2, 0.12, 0.03)
         cleat(0, t * half, p(t, 1, 1, rim)[2] + 0.015)
 
 
-small("Row", green, 2.14, 0.75, 0.45, brass)
+begin("Row")
+rowboat.build(cleat)
+rowboat.prepare_wood(parent, root / "data/materials/ash.webp")
 small("Utility", "457396", 2.12, 0.754, 0.45, alloy)
 small("Canoe", red, 2.24, 0.464, 0.435, pine)
 small("Kayak", orange, 1.66, 0.422, 0.26, black)
@@ -449,6 +431,7 @@ bpy.ops.wm.save_as_mainfile(filepath=str(root / "assets/Boats.blend"), compress=
 # Each hull has at most four draw batches, independent of fitting count.
 finishes = {}
 for name, rough, metal in [
+    ("Varnish", 0.43, 0),
     ("Enamel", 0.405, 0.08),
     ("Hardware", 0.28, 0.45),
     ("Matte", 0.81, 0),
@@ -471,7 +454,9 @@ for craft in crafts:
         base = data.materials[0]
         c = base.name
         data.materials[0] = finishes[
-            "Hardware"
+            "Varnish"
+            if c.startswith("Ash ")
+            else "Hardware"
             if c in (silver, brass, alloy)
             else "Matte"
             if c in (rubber, foam, deck, black)
@@ -482,9 +467,12 @@ for craft in crafts:
         tint = data.color_attributes.new(name="Paint", type="BYTE_COLOR", domain="POINT")
         data.color_attributes.active_color = tint
         for v in data.vertices:
-            shade = min(1, max(0.32, 0.64 + v.co.z * 1.16)) * (0.9 + 0.1 * v.normal.z)
-            if c in (teak, pine):
-                shade *= 0.93 + 0.07 * sin(v.co.y * 318 + v.co.x * 8)
+            if craft.name == "Row":
+                shade = rowboat.shade(ob, v)
+            else:
+                shade = min(1, max(0.32, 0.64 + v.co.z * 1.16)) * (0.9 + 0.1 * v.normal.z)
+                if c in (teak, pine):
+                    shade *= 0.93 + 0.07 * sin(v.co.y * 318 + v.co.x * 8)
             tint.data[v.index].color = (*(shade * a for a in base.diffuse_color[:3]), 1)
 
     def combine(items, name):

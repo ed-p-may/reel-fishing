@@ -269,7 +269,13 @@ export function rowingRig(boat, shafts, canoe) {
         axes[1 - i].copy(dir)
         grips[1 - i].copy(pivot).addScaledVector(dir, -0.557)
         grips[1 - i].lerp(new Vector3(s * 0.17, 0.75, 0.32), 1 - clearance[i])
-        pivot.lerp(new Vector3(s * 0.56, 0.46, -0.54), 1 - deployed)
+        if (kind === 'Row') {
+          // Lift clear of the gunwale before swinging out from between the knees.
+          pivot.lerp(new Vector3(s * 0.42, 0.426, -0.54), 1 - deployed)
+          pivot.y += 0.29 * smoothstep(deployed, 0, 0.1) * (1 - smoothstep(deployed, 0.53, 1))
+        } else {
+          pivot.lerp(new Vector3(s * 0.56, 0.46, -0.54), 1 - deployed)
+        }
       }
       // Stow alongside the hull to clear the casting platform.
       dir.lerp(ahead, 1 - deployed).normalize()
@@ -280,10 +286,9 @@ export function rowingRig(boat, shafts, canoe) {
         const unrolled = lateral.clone().applyQuaternion(shaft.quaternion)
         broad.normalize()
         if (broad.dot(unrolled) < 0) broad.negate()
-        shaft.rotateY(
-          Math.atan2(unrolled.clone().cross(broad).dot(dir), unrolled.dot(broad)) +
-            (canoe ? 0 : 1.39 * smoothstep(-drive, -0.04, 0.64) * deployed),
-        )
+        const roll = Math.atan2(unrolled.clone().cross(broad).dot(dir), unrolled.dot(broad))
+        const feather = canoe ? 0 : 1.39 * smoothstep(-drive, -0.04, 0.64) * deployed
+        shaft.rotateY(roll * (kind === 'Row' ? smoothstep(deployed, 0, 0.32) : 1) + feather)
       }
       if (wash && deployed > 0.95) {
         if (kayak) {

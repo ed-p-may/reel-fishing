@@ -84,7 +84,7 @@ Sound follows Lincoln’s position and camera bearing. The closest visible goose
 
 [fleet.js](../src/fleet.js) defines the [seven hulls](BOATS.md), assigns the deeper berths first and checks navigation. Test draft in feet at the center and shoreline, pier and swim clearance at the sides. Test both boats’ axes for collisions so changing boats preserves a legal parking position.
 
-`boats` in models.js clones each named root with shared geometry and materials. Each instance owns its mooring, stance and `userData.rig`. In motion.js, `rowingRig` drives the blades, seat and hands. Stowing a paddle or oars leaves the fishing stance independent. In play.js, transfers use beam and deck height. The seat state affects cast range in fishing.js, the HUD in ui.js and the catch camera in landing.js. Sky rendering uses the hull dimensions and speed for the wake.
+`boats` in models.js clones each named root with shared geometry and materials. The [wooden rowboat](BOATS.md#wooden-rowboat) shares its varnish and ash map with the oars. Each instance owns its oar transforms, mooring, stance and `userData.rig`. In motion.js, `rowingRig` drives the blades, seat and hands. Stowing a paddle or oars leaves the fishing stance independent. In play.js, transfers use beam and deck height. The seat state affects cast range in fishing.js, the HUD in ui.js and the catch camera in landing.js. Sky rendering uses the hull dimensions and speed for the wake.
 
 A change to the gunwale, beam or seats can affect the camera, boarding reach, dock clearance, grip and landing point. Check `jumpTarget` in swimming.js and `gunwale` in landing.js. Visitor craft have their own `visitor` geometry and traffic logic.
 

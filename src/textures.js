@@ -1,4 +1,5 @@
 import * as T from 'three'
+import ash from '../data/materials/ash.webp'
 import bark from '../data/land/bark_brown_02.webp'
 import barkNormal from '../data/land/bark_brown_02-n.webp'
 import stone from '../data/land/old_stone_wall.webp'
@@ -18,6 +19,7 @@ import lichen from '../data/land/lichen_rock.webp'
 export async function landscapeMaps() {
   const loader = new T.TextureLoader()
   const files = {
+    ash,
     bark,
     barkNormal,
     turfNormal,
@@ -37,7 +39,7 @@ export async function landscapeMaps() {
   await Promise.all(
     Object.entries(files).map(async ([key, url]) => {
       const map = await loader.loadAsync(url)
-      map.wrapS = map.wrapT = T.RepeatWrapping
+      map.wrapS = map.wrapT = key === 'ash' ? T.MirroredRepeatWrapping : T.RepeatWrapping
       map.anisotropy = ['turf', 'duff', 'sand', 'wash'].includes(key) ? 12 : 4
       if (!key.endsWith('Normal')) map.colorSpace = T.SRGBColorSpace
       maps[key] = map

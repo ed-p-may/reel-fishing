@@ -43,7 +43,7 @@ async function run() {
   const discoveries = relics(scene, finds.scene, maps, sky)
   const vegetation = aquaticPlants(scene)
   const player = lincoln(scene, weather.month, character.scene),
-    fleet = boats(scene, craft.scene),
+    fleet = boats(scene, craft.scene, maps.ash),
     birds = geese(scene)
   const finishes = new Set()
   craft.scene.traverse(part => {

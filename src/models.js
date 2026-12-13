@@ -1088,11 +1088,11 @@ export function lincoln(scene, month, model) {
     },
   }
 }
-function blade(rack, canoe) {
-  const shaft = group(rack)
+function blade(canoe, varnish) {
+  const shaft = new T.Group()
   const grip = canoe ? 0 : -0.65
-  tube(shaft, 0xd9a568, [0, grip, 0], [0, 1.42, 0], 0.021, 0.015)
-  tube(shaft, 0x884325, [0, grip - 0.014, 0], [0, grip + 0.135, 0], 0.023)
+  tube(shaft, varnish ? 0xfff8ef : 0xd9a568, [0, grip, 0], [0, 1.42, 0], 0.021, 0.015)
+  tube(shaft, varnish ? 0xe9c8b3 : 0x884325, [0, grip - 0.014, 0], [0, grip + 0.135, 0], 0.023)
   if (canoe) ball(shaft, 0x683d25, 0, 0, 0, 0.067, 0.024, 0.027)
   else {
     tube(shaft, 0x4a362b, [0, -0.056, 0], [0, 0.106, 0], 0.027)
@@ -1102,7 +1102,7 @@ function blade(rack, canoe) {
     w = canoe ? 0.098 : 0.078
   loft(
     shaft,
-    0xad6231,
+    varnish ? 0xe4bca3 : 0xad6231,
     [
       [1.13, 0.016, 0.016],
       [1.25, 0.037, 0.016],
@@ -1115,7 +1115,7 @@ function blade(rack, canoe) {
   )
   loft(
     shaft,
-    0xe9be80,
+    varnish ? 0xfff3de : 0xe9be80,
     [
       [1.28, 0.012, 0.017],
       [1.46, 0.014, 0.013],
@@ -1134,11 +1134,21 @@ function blade(rack, canoe) {
     16,
   )
   batch(shaft)
+  if (varnish) {
+    // The two oars share a mesh, but their pivots move independently.
+    const oar = shaft.children[0]
+    const p = oar.geometry.attributes.position
+    const uv = new T.BufferAttribute(new Float32Array(p.count * 2), 2)
+    for (let i = 0; i < p.count; i++)
+      uv.setXY(i, p.getY(i) / 0.45, (p.getX(i) + p.getZ(i)) / 0.45)
+    oar.geometry.setAttribute('uv', uv)
+    oar.material = varnish
+  }
   return shaft
 }
 
-function doubleBlade(rack) {
-  const shaft = group(rack)
+function doubleBlade() {
+  const shaft = new T.Group()
   tube(shaft, 0x202b35, [0, -0.91, 0], [0, 0.91, 0], 0.017)
   for (const s of [-1, 1]) {
     const end = group(shaft)
@@ -1157,7 +1167,15 @@ function doubleBlade(rack) {
   return shaft
 }
 
-export function boats(scene, library) {
+export function boats(scene, library, ash) {
+  let varnish
+  library.getObjectByName('Row').traverse(part => {
+    if (part.material?.name === 'Varnish') {
+      varnish = part.material
+      varnish.map = ash ?? null
+    }
+  })
+  const oars = new Map()
   // Clone transforms only. All copies share the embedded hull meshes and finishes.
   return placements().map(({ kind, dock, side }) => {
     const spec = fleetTypes[kind]
@@ -1174,14 +1192,21 @@ export function boats(scene, library) {
     boat.rotation.y = -dock.yaw
     const details = group(boat)
     const edge = -side * spec.beam * 0.43
-    const mooring = piping(details, 0xc7a779, 0.013,
-      [edge, spec.deck, -0.29 * spec.length],
-      [(edge - side * 1.43) / 2, 0.35, -1.56],
-      [-side * 1.43, 0.57, -1.6])
-    const shafts = kind === 'Kayak' ? [doubleBlade(details)]
-      : kind === 'Canoe' ? [blade(details, true)]
-      : kind === 'Utility' || kind === 'Row' ? [blade(details, false), blade(details, false)]
-      : []
+    const tie = [-side * 1.43, 0.57, -1.6]
+    const mooring = kind === 'Row'
+      ? piping(details, 0xc7a779, 0.013, [0, 0.54, -1.87], [-side * 0.29, 0.54, -1.81],
+          [-side * 0.83, 0.46, -1.7], tie)
+      : piping(details, 0xc7a779, 0.013, [edge, spec.deck, -0.29 * spec.length],
+          [(edge - side * 1.43) / 2, 0.35, -1.56], tie)
+    const shafts = []
+    if (kind === 'Kayak') shafts.push(doubleBlade())
+    if (kind === 'Canoe') shafts.push(blade(true))
+    if (kind === 'Row' || kind === 'Utility') {
+      if (!oars.has(kind)) oars.set(kind, blade(false, kind === 'Row' ? varnish : null))
+      const oar = oars.get(kind)
+      shafts.push(oar.clone(), oar.clone())
+    }
+    if (shafts.length) details.add(...shafts)
     Object.assign(boat.userData, { spec, kind, details, mooring, seated: !!spec.seated })
     boat.userData.rig = rowingRig(boat, shafts, kind === 'Canoe' || kind === 'Kayak')
     return boat
