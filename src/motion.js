@@ -259,7 +259,7 @@ export function rowingRig(boat, shafts, canoe) {
         axes[1].copy(dir)
         grips[high].copy(pivot)
         grips[1 - high].copy(pivot).addScaledVector(dir, 0.65)
-        pivot.lerp(new Vector3(0.33 * paddleSide, 0.46, -0.87), 1 - deployed)
+        pivot.lerp(new Vector3(0.254 * paddleSide, 0.437, -0.87), 1 - deployed)
       } else {
         // Back-water on the inside oar when steering in place.
         const sweep = -0.42 * stroke * lerp(direction, -s * Math.sign(steer), Math.abs(steer))

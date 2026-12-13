@@ -53,21 +53,21 @@ test('the marine finishes use the installed standard shader and share the ash bu
   assert.deepEqual(finishes, new Set(['Varnish', 'Hardware', 'Enamel']))
 })
 
-test('the wood finish is shared by both types of rowboat and follows each board', () => {
+test('the wood finish is shared by the rowboats and canoes and follows each board', () => {
   const wood = []
   for (const boat of fleet) {
     boat.traverse(part => {
       if (part.material?.map !== ash) return
-      assert.ok(['Row', 'Utility'].includes(boat.name))
+      assert.ok(['Row', 'Utility', 'Canoe'].includes(boat.name))
       wood.push(part)
       const { uv, position } = part.geometry.attributes
       assert.equal(uv.count, position.count)
       assert.ok(uv.array.every(Number.isFinite))
     })
   }
-  assert.equal(wood.length, 12 * 3) // hull and two oars each
+  assert.equal(wood.length, 12 * 3 + 6 * 2) // hull and two oars each
   assert.equal(new Set(wood.map(part => part.material)).size, 1)
-  assert.equal(new Set(wood.map(part => part.geometry)).size, 3) // two hulls and one shared oar
+  assert.equal(new Set(wood.map(part => part.geometry)).size, 5) // three hulls, oars and paddle
   const boards = get('Row').getObjectByName('RowHull').children
     .find(part => part.material.map === ash).geometry.attributes
   // A point on either end of the same thwart should advance along U, not across the grain.
@@ -153,6 +153,26 @@ for (const kind of ['Row', 'Utility']) test(kind + ' oars clear the hull, deploy
   } finally {
     row.position.copy(start)
     rig.stow()
+  }
+})
+
+test('canoe frames stay inside the shell and the stowed paddle clears the rails', () => {
+  const hull = scene.getObjectByName('CanoeHull')
+  for (const side of [-1, 1]) {
+    for (let rib = -6; rib <= 6; rib++) {
+      for (const height of [0.19, 0.28, 0.36]) {
+        const ray = new Raycaster(new Vector3(side, height, rib * 0.28), new Vector3(-side, 0, 0))
+        assert.equal(ray.intersectObject(hull)[0]?.object.material.name, 'Lacquer')
+      }
+    }
+  }
+  const paddle = get('Canoe').userData.details.children.find(part => part.isGroup)
+  paddle.updateMatrix()
+  for (const offset of [-0.098, 0, 0.098]) {
+    const root = new Vector3(offset, 1.42, 0).applyMatrix4(paddle.matrix)
+    const end = new Vector3(offset, 1.72, 0).applyMatrix4(paddle.matrix)
+    const ray = new Raycaster(root, end.clone().sub(root).normalize(), 0, root.distanceTo(end))
+    assert.equal(ray.intersectObject(hull).length, 0)
   }
 })
 

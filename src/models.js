@@ -1093,7 +1093,7 @@ function blade(canoe, varnish) {
   const grip = canoe ? 0 : -0.65
   tube(shaft, varnish ? 0xfff8ef : 0xd9a568, [0, grip, 0], [0, 1.42, 0], 0.021, 0.015)
   tube(shaft, varnish ? 0xe9c8b3 : 0x884325, [0, grip - 0.014, 0], [0, grip + 0.135, 0], 0.023)
-  if (canoe) ball(shaft, 0x683d25, 0, 0, 0, 0.067, 0.024, 0.027)
+  if (canoe) ball(shaft, 0xfff1d2, 0, 0, 0, 0.067, 0.024, 0.027)
   else {
     tube(shaft, 0x4a362b, [0, -0.056, 0], [0, 0.106, 0], 0.027)
     tube(shaft, 0xb18e51, [0, -0.06, 0], [0, -0.037, 0], 0.033)
@@ -1124,7 +1124,7 @@ function blade(canoe, varnish) {
     ],
     12,
   )
-  loft(
+  if (!canoe) loft(
     shaft,
     0x283e42,
     [
@@ -1230,7 +1230,15 @@ function marineFinish(shader) {
 export function boats(scene, library, ash) {
   let varnish
   const finishes = new Map()
-  for (const kind of ['Row', 'Utility']) library.getObjectByName(kind).traverse(part => {
+  for (const kind of ['Row', 'Utility', 'Canoe']) library.getObjectByName(kind).traverse(part => {
+    if (part.material?.name === 'Fabric') {
+      // The woven seat and matte liner scatter light even when wet.
+      if (!finishes.has(part.material)) finishes.set(part.material, new T.MeshLambertMaterial({
+        name: 'Fabric', vertexColors: true, side: part.material.side,
+      }))
+      part.material = finishes.get(part.material)
+      return
+    }
     if (!['Varnish', 'Hardware', 'Enamel', 'Lacquer'].includes(part.material?.name)) return
     const source = part.material
     if (!finishes.has(source)) finishes.set(source, source.clone())
@@ -1249,6 +1257,7 @@ export function boats(scene, library, ash) {
     }
   })
   const oar = blade(false, varnish)
+  const paddle = blade(true, varnish)
   // Clone transforms only. All copies share the embedded hull meshes and finishes.
   return placements().map(({ kind, dock, side }) => {
     const spec = fleetTypes[kind]
@@ -1266,14 +1275,16 @@ export function boats(scene, library, ash) {
     const details = group(boat)
     const edge = -side * spec.beam * 0.43
     const tie = [-side * 1.43, 0.57, -1.6]
-    const mooring = kind === 'Row' || kind === 'Utility'
+    const mooring = kind === 'Canoe'
+      ? piping(details, 0xc7a779, 0.012, [0, 0.56, -1.91], [-side * 0.48, 0.49, -1.77], tie)
+      : kind === 'Row' || kind === 'Utility'
       ? piping(details, 0xc7a779, 0.013, [0, 0.54, kind === 'Row' ? -1.87 : -1.80], [-side * 0.29, 0.54, -1.81],
           [-side * 0.83, 0.46, -1.7], tie)
       : piping(details, 0xc7a779, 0.013, [edge, spec.deck, -0.29 * spec.length],
           [(edge - side * 1.43) / 2, 0.35, -1.56], tie)
     const shafts = []
     if (kind === 'Kayak') shafts.push(doubleBlade())
-    if (kind === 'Canoe') shafts.push(blade(true))
+    if (kind === 'Canoe') shafts.push(paddle.clone())
     if (kind === 'Row' || kind === 'Utility') {
       shafts.push(oar.clone(), oar.clone())
     }

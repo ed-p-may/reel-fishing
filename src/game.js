@@ -47,7 +47,7 @@ async function run() {
     birds = geese(scene)
   const finishes = new Set()
   craft.scene.traverse(part => {
-    if (!part.isMesh || part.material.transparent) return
+    if (!part.isMesh || part.material.transparent || part.material.name === 'Fabric') return
     part.material.userData.dryRoughness = part.material.roughness
     finishes.add(part.material)
   })

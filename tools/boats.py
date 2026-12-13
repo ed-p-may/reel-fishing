@@ -286,33 +286,74 @@ def small(kind, c, half, beam, rim, trim):
                 0.014,
             )
         return
-    for i in range(-6, 7):
-        t = i * 0.134
-        for s in [-1, 1]:
-            path(
-                rubber,
-                [
-                    p(t, s, k, h)
-                    for k, h in [(0.004, 0.065), (0.7, 0.065), (0.92, rim * 0.78), (0.94, rim - 0.008)]
-                ],
-                0.017,
-            )
-    for t in [-0.51, 0, 0.51]:
-        w = abs(p(t, 1, 0.97, 0)[0]) * 2
-        if canoe and t:
-            box(pine, 0, t * half, rim - 0.05, w, 0.088, 0.044, 0.018, "Thwart")
-        else:
-            for i in [-1, 0, 1]:
-                box(pine if i else teak, 0, t * half + 0.104 * i, 0.366, w, 0.101, 0.068, 0.01, "Bench")
-                for s in [-1, 1]:
-                    disc(brass, s * (w / 2 - 0.06), t * half + 0.104 * i, 0.4, 0.009, 0.004)
-    if canoe:
-        box(black, 0, 0, 0.41, 0.52, 0.336, 0.036, 0.014, "Webbing")
-        for i in range(-7, 8):
-            box(deck, 0.033 * i, 0, 0.431, 0.018, 0.327, 0.006)
-    for t in (-0.85, 0.85):
-        box(black, 0, t * half, p(t, 1, 1, rim)[2], p(t, 1, 0.86, 0)[0] * 2, 0.12, 0.03)
-        cleat(0, t * half, p(t, 1, 1, rim)[2] + 0.015)
+
+
+def canoe():
+    begin("Canoe")
+    half = 2.24
+    stations = [i / 40 for i in range(-40, 41)]
+
+    def point(t, scale, h):
+        width = 0.009 + 0.455 * (1 - abs(t) ** 1.85) ** 0.84
+        # Rocker and rake turn the ends under the decks.
+        rake = 0.23 * max(0, 1 - h / 0.421) ** 2
+        return (width * scale, t * half - t ** 5 * rake, h + 0.14 * abs(t) ** 3)
+
+    def strip(name, color, section, ts=stations):
+        return loft(name, color, [[point(t, scale, h) for scale, h in section] for t in ts])
+
+    strip("Keel", black, [(-0.37, -0.115), (0.37, -0.115), (0.58, -0.055),
+          (0.71, 0.035), (-0.71, 0.035), (-0.58, -0.055)])
+    strip("Liner", "928777", [(-0.71, 0.03), (0.71, 0.03), (0.7, 0.055), (-0.7, 0.055)])
+    sections = [(0.71, 0.035), (0.82, 0.106), (0.925, 0.201), (0.982, 0.31),
+                (0.992, 0.352), (0.994, 0.36), (1, 0.423)]
+    for s in (-1, 1):
+        for i, ((a, low), (b, high)) in enumerate(zip(sections, sections[1:])):
+            strip("Canoe skin", "c69751" if i == 4 else "972029",
+                  [(s * a, low), (s * b, high), (s * (b - 0.02), high), (s * (a - 0.02), low)])
+        liner = [(k - 0.02, h) for k, h in sections] + [(k - 0.037, h) for k, h in reversed(sections)]
+        loft("Liner", "a79a87", [[point(t, s * k, h) for k, h in liner] for t in stations], True)
+        strip("Gunwale", rowboat.ASH, [(s * k, h) for k, h in
+              [(0.914, 0.414), (1.023, 0.414), (1.023, 0.442), (1.011, 0.448), (0.925, 0.448), (0.914, 0.443)]])
+        for t in (-0.9, -0.83, -0.54, 0.5, 0.82, 0.91):
+            # Short tapered rub marks along the loaded edge.
+            mesh("Rub", "c78261", [point(t + d, s * k, h) for d, k, h in
+                 [(-0.018, 1.003, 0.407), (0, 1.003, 0.401), (0.03, 1.003, 0.407),
+                  (0.005, 1.003, 0.409)]], [(0, 1, 2, 3)])
+        for i in range(-6, 7):
+            t = i / 8
+            loft("Frame", rowboat.HONEY, [
+                [point(t + dy, s * (k - dk), h + dz) for dy, dk, dz in
+                 [(-0.006, 0.036, 0), (0.006, 0.036, 0), (0.006, 0.079, 0.006), (-0.006, 0.079, 0.006)]]
+                for k, h in [(0.036, 0.054), (0.703, 0.054), *sections[1:]]
+            ])
+            disc(alloy, *point(t, s * 0.974, 0.447), 0.005, 0.002)
+        ts = [s * t for t in stations if t >= 0.8]
+        strip("End deck", rowboat.HONEY, [(-0.94, 0.418), (0.94, 0.418), (0.94, 0.444), (-0.94, 0.444)], ts)
+        loft("Stem", "86212a", [[point(s * t, k, h) for k, t in
+             [(-0.87, 0.992), (-1, 1), (0, 1), (1, 1), (0.87, 0.992)]] for _, h in sections])
+        cleat(*point(s * 0.854, 0, 0.444))
+        y = s * half * 0.51
+        box(rowboat.ASH, 0, y, 0.407, point(0.51, 0.94, 0)[0] * 2, 0.069, 0.039, 0.012, "Thwart")
+        box(rowboat.HONEY, 0, s * 0.158, 0.393, 0.883, 0.046, 0.045, 0.007, "Thwart")
+        box(rowboat.ASH, s * 0.254, 0, 0.394, 0.038, 0.31, 0.041, 0.006, "Seat stile")
+        for y in (-0.158, 0.158):
+            disc(brass, s * 0.407, y, 0.415, 0.007, 0.003)
+
+    # Each strap alternates over and under its neighbour.
+    for across, count, length in [(True, 4, 0.271), (False, 6, 0.18)]:
+        for i in range(-count, count + 1):
+            rings = []
+            for j in range(-8, 9):
+                h = 0.419 + (0.0023 if across else -0.0023) * (-1) ** (i + j)
+                along = max(-length, min(length, j * 0.036)) if abs(j) < 8 else length * j / 8
+                if rings and abs(along) == length and abs(j) < 8:
+                    continue
+                rings.append([((along, i * 0.036 + d, h + z) if across else
+                               (i * 0.036 + d, along, h + z)) for d, z in
+                              [(-0.016, -0.001), (0.016, -0.001), (0.016, 0.001), (-0.016, 0.001)]])
+            loft("Webbing", rubber if across else black, rings)
+    rowboat.prepare_wood(parent, root / "data/materials/ash.webp")
 
 
 def utility():
@@ -385,7 +426,7 @@ begin("Row")
 rowboat.build(cleat)
 rowboat.prepare_wood(parent, root / "data/materials/ash.webp")
 utility()
-small("Canoe", red, 2.24, 0.464, 0.435, pine)
+canoe()
 small("Kayak", orange, 1.66, 0.422, 0.26, black)
 
 begin("Bass")
@@ -543,6 +584,7 @@ for name, rough, metal in [
     ("Lacquer", 0.23, 0.14),
     ("Hardware", 0.28, 0.45),
     ("Matte", 0.81, 0),
+    ("Fabric", 1, 0),
     ("Glass", 0.18, 0.07),
 ]:
     m = bpy.data.materials.new(name)
@@ -566,11 +608,12 @@ for craft in crafts:
             if c.startswith("Ash ")
             else "Hardware"
             if c in (silver, brass, alloy)
+            else "Fabric" if craft.name == "Canoe" and (c in (rubber, black) or ob.name.startswith("Liner"))
             else "Matte"
             if c in (rubber, foam, deck, black) and not ob.name.startswith("Sole")
             else "Glass"
             if c == "497787"
-            else "Lacquer" if craft.name == "Utility" else "Enamel"
+            else "Lacquer" if craft.name in ("Utility", "Canoe") else "Enamel"
         ]
         tint = data.color_attributes.new(name="Paint", type="BYTE_COLOR", domain="POINT")
         data.color_attributes.active_color = tint
@@ -579,6 +622,22 @@ for craft in crafts:
                 shade = rowboat.shade(ob, v)
             else:
                 shade = min(1, max(0.32, 0.64 + v.co.z * 1.16)) * (0.9 + 0.1 * v.normal.z)
+                if craft.name == "Canoe":
+                    x, y, z = v.co
+                    if ob.name.startswith(("Liner", "Frame")):
+                        seat = min(abs(y), abs(abs(y) - 1.142))
+                        shade *= (0.42 + 0.61 * min(1, seat / 0.38)) * (0.67 + z)
+                        if ob.name.startswith("Liner") and round(y / 2.24 * 40) % 5 == 0:
+                            shade *= 0.58
+                        shade *= 0.94 + 0.12 * sin(82 * y + 57 * z) * cos(37 * x + 39 * z)
+                    if ob.name.startswith("Canoe skin"):
+                        shade *= 0.83 + 0.19 * sin(y * 12 + z * 23) * cos(7 * y - z * 61) + 0.24 * z
+                        if z < 0.095:
+                            shade *= 0.58
+                        if abs(y) > 1.8:
+                            shade *= 1.0 + 0.17 * cos(y * 38)
+                    if ob.name.startswith("Gunwale"):
+                        shade *= 1.16 + 0.21 * sin(37 * y)
                 if craft.name == "Utility" and ob.name.startswith("Thwart"):
                     x = abs(v.co.x)
                     shade *= 0.49 if x > 0.52 else 1.13 - 0.66 * max(0, 1 - abs(x - 0.42) / 0.043)
