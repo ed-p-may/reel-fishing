@@ -1,6 +1,8 @@
 import { landscapeMaps } from './textures.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { traffic } from './traffic.js'
+import { benthos } from './benthos.js'
+import { relics } from './relics.js'
 import { aquaticPlants } from './aquatic.js'
 import * as T from 'three'
 import { initLake, siteDocks } from './lake.js'
@@ -18,11 +20,12 @@ async function embedded(id) {
   return new Response(stream).arrayBuffer()
 }
 async function run() {
-  const [terrain, craft, character, maps] = await Promise.all([
+  const [terrain, craft, character, maps, finds] = await Promise.all([
     embedded('data'),
     embedded('boats').then((bytes) => new GLTFLoader().parseAsync(bytes, '')),
     embedded('angler').then((bytes) => new GLTFLoader().parseAsync(bytes, '')),
     landscapeMaps(),
+    embedded('relics').then((bytes) => new GLTFLoader().parseAsync(bytes, '')),
   ])
   initLake(terrain)
   siteDocks()
@@ -36,6 +39,8 @@ async function run() {
   const sky = lighting(scene, renderer, camera)
   const updateGround = landscape(scene, weather.month, sky.survey, maps)
   const visitors = traffic(scene)
+  const bottom = benthos(scene, maps, sky.survey.time)
+  const discoveries = relics(scene, finds.scene, maps, sky)
   const vegetation = aquaticPlants(scene)
   const player = lincoln(scene, weather.month, character.scene),
     fleet = boats(scene, craft.scene),
@@ -47,7 +52,7 @@ async function run() {
     finishes.add(part.material)
   })
   let raining
-  controls = play(scene, camera, renderer, player, fleet, sky, weather)
+  controls = play(scene, camera, renderer, player, fleet, sky, weather, discoveries)
   function resize() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, 2100 / innerWidth))
     renderer.setSize(innerWidth, innerHeight)
@@ -75,6 +80,7 @@ async function run() {
     const close = controls.update(dt, t)
     updateGround(camera.position)
     vegetation(camera.position, weather.month)
+    bottom(camera.position, weather.month)
     const visitor = visitors(weather, dt, t, camera.position)
     let flock
     for (const bird of birds) {

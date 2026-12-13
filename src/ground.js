@@ -85,6 +85,9 @@ export function groundMarks(entries, grade) {
 // World-scale materials keep their grain across both terrain resolutions.
 // Use a second, rotated sample at a different scale to break tile landmarks.
 const layers = `
+uniform vec3 grotto;
+uniform vec4 shadeAt;
+uniform vec2 shadeSize;
 uniform sampler2D turf, duff, wash, sand, pavement, lichen, marks;
 uniform sampler2D turfNormal, duffNormal, washNormal, sandNormal;
 uniform float dormant, rain;
@@ -180,8 +183,13 @@ const shading = `
   normal=normalize(normal+grit*2.75*close*smoothstep(-.1,.12,site.y));
   groundColor*=1.-.35*length(slopes)*close;
   if(cameraPosition.y<0. && site.y<0.){
-    vec3 silt=mix(grains,gravel,.32+.46*patchiness)*vec3(.45,.61,.51);
-    diffuseColor.rgb=silt*(.75+.38*broad+.14*ripples);
+    vec3 silt=mix(grains,gravel,.19+.29*patchiness)*vec3(.45,.61,.51);
+    // Soft bed contact under the nearest find, including over sloping silt.
+    vec2 p=site.xz-shadeAt.xy;
+    vec2 box=vec2(dot(p,vec2(shadeAt.z,-shadeAt.w)),dot(p,shadeAt.wz))/shadeSize;
+    float shade=1.-smoothstep(.54,1.38,length(box));
+    shade+=1.-smoothstep(3.5,6.1,length(site.xz-grotto.xz));
+    diffuseColor.rgb=silt*(.75+.38*broad+.14*ripples)*(1.-.71*shade);
   }
   diffuseColor.rgb=mix(diffuseColor.rgb,groundColor,(1.-farBank)*smoothstep(-.18,.01,site.y));
 `

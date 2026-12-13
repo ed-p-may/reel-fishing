@@ -14,13 +14,14 @@ When you land a fish, the camera follows it into Lincoln's hand. On a dock he st
 |---|---|
 | WASD | Walk, swim, or steer |
 | W + ↓ / ↑ while swimming | Dive / surface in deep water. You can also drag the view down or up. |
+| X underwater | Switch between Lincoln’s view and the chase camera |
 | Shift + WASD | Jog or boost boat speed. Double-tap W and hold to jog forward. |
 | Option + W (Alt + W) | Sprint on land. Release Option to slow down, or hold Shift to drop to a jog. |
 | Drag, right-drag, wheel | Aim, look around Lincoln, zoom |
 | Arrows | Turn or tilt camera (hold ↑ or drag up to look skyward) |
 | Space or cast prompt | Charge and cast, reel, set hook |
 | T, R, F | Open tackle box, cycle retrieves, lift rod |
-| E | Release a fish, board a boat, climb back in, or step ashore |
+| E | Release a fish, board a boat, climb back in, step ashore or open a chest underwater |
 | C | Switch between sitting and standing on the dual-console boat (with line in) |
 | J | Jump overboard from a boat (with line in) |
 | B or contour icon | Toggle 5 ft lakebed contours, fishing notes, and cast profile |
@@ -74,7 +75,11 @@ Lincoln can jog indefinitely. Sprinting uses a separate **20-second** stamina ba
 
 Hold **W** or push the stick forward to swim breaststroke. Stop at the surface to tread water. To dive, swim into water deeper than about 7 ft and tilt the camera down with **↓** or a downward drag. Level the view to swim across the lakebed. Look up with **↑** or drag up while swimming forward to surface. The speaker turns on splashes, the pull of each stroke and the muffled wash underwater.
 
-The blue **Breath** bar gives you **20 seconds** underwater, even if you stop moving. It turns amber below five seconds. At zero, Lincoln rises automatically and treads water to catch his breath. A full refill takes four seconds at the surface. The separate **90-second swim stamina** bar keeps running throughout the dive and recovery.
+Scroll in for a closer look over Lincoln’s shoulder. Try **X** or tap **Look closer** to watch a school swim by. The fish you see are the same ones you can catch. Look for broken rock ledges in clear water and gaps between the weeds in the murkier southern shallows. The camera moves in automatically if a rock wall blocks your view.
+
+A trail of bubbles can lead to a surprise. Start near the fishing dock. For a harder dive, look for the smallest loop inside the deepest contours on **M**. Approach the lock and press **E** or tap **Open chest**. It stays open until you reload the game. The underwater finds, light effects and passages are fictional.
+
+The blue **Breath** bar gives you **20 seconds** underwater, even if you stop moving. It turns amber below five seconds. At zero, Lincoln clears any overhead rock, rises automatically and treads water to catch his breath. A full refill takes four seconds at the surface. The separate **90-second swim stamina** bar keeps running throughout the dive and recovery.
 
 Lincoln stands about 6 ft 2 in tall, wearing a knit hat and gray sweats from November through March and a navy cap with a green-sleeved hoodie the rest of the year. You can wade and cast up to 1.33 m deep (0.87 to 1.68 m/s depending on depth); deeper water stows the rod and starts a 90-second swim timer. Reach water shallower than 1.21 m, a dock, or a boat (press **E** within 4.35 m) to recover. Soaked clothes slow walking speed by 38% at first and dry in 75 seconds out of water. Running out of swim stamina ends the run and restarts you at the boat ramp with your catch log saved.
 

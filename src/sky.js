@@ -1,4 +1,4 @@
-import { underwater } from './underwater.js'
+import { underwater, turbidity } from './underwater.js'
 import { mouths } from './water.js'
 import { plants } from './habitat.js'
 import * as T from 'three'
@@ -314,6 +314,9 @@ export function lighting(scene, renderer, camera) {
     age: 99,
     impact: 1,
     runoff: 0,
+    silt: 0,
+    grotto: new T.Vector3(0, 0, 1e4),
+    treasure: new T.Vector4(),
     mouthA: new T.Vector3(...mouths[0]),
     mouthB: new T.Vector3(...mouths[1]),
     beam: 0.62,
@@ -432,7 +435,11 @@ export function lighting(scene, renderer, camera) {
     }),
   )
   lens.frustumCulled = false
-  const { pass: submerged, bubbles } = underwater(camera, frame, u, noise)
+  // Reconstructing a ray from a single depth requires its matching colour.
+  // Multisample resolves would mix bright sky into backlit rock edges.
+  const diveFrame = new T.WebGLRenderTarget(1, 1, { depthTexture: new T.DepthTexture(1, 1) })
+  diveFrame.texture.colorSpace = T.SRGBColorSpace
+  const { pass: submerged, bubbles } = underwater(camera, diveFrame, u, noise)
   // A feathered shoe shadow keeps the stance leg anchored under diffuse skies.
   const footShade = new T.Mesh(
     new T.PlaneGeometry(0.79, 0.445),
@@ -554,6 +561,7 @@ export function lighting(scene, renderer, camera) {
     const day = clamp((h + 0.145) / 0.24),
       dusk = clamp(1 - Math.abs(h) * 2.65)
     const cloud = w.cloud
+    if (camera.position.y < 0) u.silt.value = turbidity(camera.position.x, camera.position.z, w.month)
     u.time.value = t
     u.day.value = day
     u.cloud.value = cloud
@@ -597,7 +605,13 @@ export function lighting(scene, renderer, camera) {
   }
   return {
     update,
-    survey: { time: u.time, wind: u.wind, topo: u.topo, bathy: u.bathy, day: u.day, rain: u.rain },
+    grotto: u.grotto.value,
+    treasure: u.treasure.value,
+    survey: {
+      time: u.time, wind: u.wind, topo: u.topo, bathy: u.bathy, day: u.day, rain: u.rain,
+      grotto: u.grotto, shadeAt: { value: new T.Vector4(0, 1e4, 1, 0) },
+      shadeSize: { value: new T.Vector2(1, 1) },
+    },
     feet(shoes, y, dry, yaw, floorAt) {
       shadows.forEach((shade, i) => {
         shade.visible = dry
@@ -677,8 +691,8 @@ export function lighting(scene, renderer, camera) {
       if (camera.position.y < 0) {
         const wet = shower.visible
         shower.visible = water.visible = false
-        frame.setSize(size.x, size.y)
-        renderer.setRenderTarget(frame)
+        diveFrame.setSize(size.x, size.y)
+        renderer.setRenderTarget(diveFrame)
         renderer.render(scene, camera)
         renderer.setRenderTarget(null)
         renderer.render(submerged, camera)

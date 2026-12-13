@@ -85,12 +85,13 @@ export function aquaticPlants(scene) {
     new T.CatmullRomCurve3(
       [
         [0, 0, 0],
-        [0.056, 0.47, 0.017],
+        [0.112, 0.34, 0.045],
+        [0.033, 0.72, -0.059],
         [0, 1, 0],
       ].map((p) => new T.Vector3(...p)),
     ),
     6,
-    0.011,
+    0.016,
     4,
   )
   const leaf = lily()

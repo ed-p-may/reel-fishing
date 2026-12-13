@@ -4,7 +4,7 @@ All module paths below are relative to [src/](../src/). The game runs in one bro
 
 ## From launch to frame
 
-1. [game.js](../src/game.js) inflates the terrain, loads embedded [surface maps](../src/textures.js) and parses the character and boat GLBs in parallel. [lake.js](../src/lake.js) needs `initLake` before sampling heights. `siteDocks` then moves dock seeds onto the mapped shoreline.
+1. [game.js](../src/game.js) inflates the terrain, loads embedded [surface maps](../src/textures.js) and parses the character, boat and underwater GLBs in parallel. [lake.js](../src/lake.js) needs `initLake` before sampling heights. `siteDocks` then moves dock seeds onto the mapped shoreline.
 2. [weather.js](../src/weather.js) supplies a shared clock and weather object. `observe` updates it in place and refreshes the UI. Startup continues while weather loads.
 3. `run` creates the renderer, camera, lighting, terrain, visitors, vegetation, player and fleet. [play.js](../src/play.js) connects input, simulation, camera and presentation.
 4. Each animation frame clamps elapsed time to 0–80 ms, updates boat motion, runs `controls.update`, updates plants, visitors, birds and sky, then renders through `sky.render`. The real lake clock runs independently of this animation time.
@@ -62,7 +62,15 @@ On hook set, play.js creates the specimen. On catch, it clears movement and pass
 
 [Swimmer](../src/swimming.js) tracks water depth at the player and dive depth separately, both positive metres. The player root follows negative dive depth. The rig rotates around the submerged hips. Forward motion uses the camera bearing and pitch, with a small neutral range and a steeper entry threshold so the usual chase view stays at the surface. The boom shortens vertically near the bed and waterline. Air exhaustion overrides dive input through ascent and refill. Only swim stamina can end the outing.
 
-One phase drives the bilateral arm targets, kick, speed pulses and sound cues. [sky.js](../src/sky.js) samples the animated hands and ankles after the pose update and leaves wave sources in world space. Only swimming uses a fine surface mesh near the player. With the camera below water, [underwater.js](../src/underwater.js) reuses the catch camera’s color and depth target in place of the reflection pass. It reconstructs the ray to the bed, swimmer, fish or surface and applies attenuation, moving caustics and light shafts. Bubbles and suspended particles test against that depth. These lighting effects are illustrative and leave the ecology calculations unchanged.
+One phase drives the bilateral arm targets, kick, speed pulses and sound cues. [sky.js](../src/sky.js) samples the animated hands and ankles after the pose update and leaves wave sources in world space. Only swimming uses a fine surface mesh near the player. With the camera below water, [underwater.js](../src/underwater.js) uses a dedicated single-sample color and depth target in place of the reflection pass. This keeps sky colors out of the foreground depth samples along backlit edges. It reconstructs the ray to the bed, swimmer, fish or surface and applies attenuation, moving caustics and light shafts. Bubbles and suspended particles test against that depth. These lighting effects are illustrative and leave the ecology calculations unchanged.
+
+### Underwater discoveries
+
+[Relics](../src/relics.js) places the Blender models in metres and animates the chest lid about its hinge. Only the bubble trails appear above water. The open state lasts for the page session. E and the existing action button share the proximity check. X and the touch control select the eye-level camera for this dive. A blocked camera boom uses the same view temporarily. The final part of wheel zoom magnifies the over-the-shoulder view without bringing the camera through Lincoln.
+
+Solid volumes constrain the swimmer around decks, vehicles and rock. The passages run north to south. At zero breath under a roof, Lincoln moves to the nearer opening before rising. The collision volumes are approximate. Leaves, small stones and rigging are scenery. Casts, resident paths, depth readings and contours still use the surveyed bed.
+
+[Benthos](../src/benthos.js) builds seeded 8 m patches around the submerged camera. [Shoals](../src/shoals.js) uses the catch model’s markings at lower resolution with animated fin and body meshes. The submerged view uses optical attenuation along the ray in place of the fishing camera’s fish depth cutoff. Southern shallows and plant cover increase suspended sediment in the render only. Hidden finds have local light sources in the underwater pass.
 
 ## Sound timing
 
