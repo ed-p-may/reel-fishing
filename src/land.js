@@ -1,10 +1,11 @@
+import { shoreStones } from './stone.js'
 import { forestMeshes } from './forest.js'
 import { cottages } from './cottages.js'
 import { understory } from './understory.js'
 import { groundMarks, paintGround } from './ground.js'
 import { sand, patches, surface, clearing, bathhouse } from './access.js'
 import { buildSites } from './sites.js'
-import { sections, shrubs } from './woodland.js'
+import { shrubs } from './woodland.js'
 import { beach } from './habitat.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -370,12 +371,11 @@ export function trailSteps(scene, { steps, paths }, maps) {
   scene.add(sleepers)
 }
 
-function shoreline(scene, dormant, maps, marks) {
+function shoreline(scene, dormant, maps, marks, rain) {
   const pts = [],
     colors = [],
     idx = [],
-    rocks = [],
-    obj = new T.Object3D()
+    rocks = []
   // Sample each section in proportion to its length. Refine candidate
   // locations against the same triangulated slope the renderer walks.
   const hedges = []
@@ -691,53 +691,7 @@ function shoreline(scene, dormant, maps, marks) {
     }
   }
   mesh(scene, pts, idx, colors).receiveShadow = true
-  const stone = new T.IcosahedronGeometry(1, 1)
-  const pos = stone.attributes.position,
-    mineral = []
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i),
-      y = pos.getY(i),
-      z = pos.getZ(i)
-    const r = 1 + 0.177 * Math.sin(x * 7 + y * 2) * Math.cos(z * 6)
-    pos.setXYZ(
-      i,
-      Math.min(x * r, 0.84 - 0.26 * z),
-      Math.min(y * r, 0.69 + 0.23 * x - 0.21 * z),
-      Math.max(z * r, -0.75 - 0.24 * y),
-    )
-    mineral.push(...tint(y > 0.5 ? 0xddd7ba : 0xb5b1aa, 0.79 + 0.32 * y + 0.19 * r))
-  }
-  stone.computeVertexNormals()
-  stone.setAttribute('color', new T.Float32BufferAttribute(mineral, 3))
-  const material = new T.MeshLambertMaterial({ vertexColors: true, map: maps.lichen })
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      'varying float altitude;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\naltitude=(instanceMatrix*vec4(position,1.)).y;',
-      )
-    shader.fragmentShader =
-      'varying float altitude;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-      vec3 grain=texture2D(map,vMapUv*vec2(2.,1.)).rgb;
-      diffuseColor.rgb*=(.56+grain*6.5)*mix(.38,1.,smoothstep(.02,.21,altitude+grain.g*.35));`,
-      )
-  }
-  sections(scene, rocks, stone, material, (m, i, [x, , z, scale]) => {
-    const small = scale === 0
-    m.castShadow = true
-    obj.rotation.set(rng() * 0.38, rng() * 6.28, rng() * 0.3)
-    obj.scale.set(0.29 + rng() * 0.68, 0.16 + rng() * 0.48, 0.21 + rng() * 0.68)
-    obj.scale.multiplyScalar(small ? 0.075 + rng() ** 3 * 0.21 : scale)
-    obj.position.set(x, grade(x, z) - obj.scale.y * 0.31, z)
-    if (!small && scale > 0.29) marks.stamp(x, z, 0.53 + Math.max(obj.scale.x, obj.scale.z), -109)
-    obj.updateMatrix()
-    m.setMatrixAt(i, obj.matrix)
-    m.setColorAt(i, tint(pick([0xaca79e, 0x8a8177, 0x777a74]), 0.66 + rng() * 0.82))
-  })
+  shoreStones(scene, rocks, rng, grade, marks, maps.lichen, rain)
 }
 // Sixteen different boards share one atlas, including the recessed fixings.
 function deckTexture() {
@@ -876,7 +830,7 @@ export function landscape(scene, month, survey, maps) {
     cover.setX(i, Math.max(cover.getX(i) * 0.87, (1 - k) * 1.52 * (1 - cover.getZ(i))))
     if (k < 1) color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
   }
-  shoreline(scene, month >= 10 || month < 5, maps, marks)
+  shoreline(scene, month >= 10 || month < 5, maps, marks, survey.rain)
   buildSites(scene, month, terrain, maps, survey.rain)
   const map = deckTexture()
   piers(scene, map, survey.rain)

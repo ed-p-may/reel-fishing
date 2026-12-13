@@ -1,0 +1,197 @@
+import * as T from 'three'
+import { random } from './lake.js'
+import { sectionGroups, shoreSection } from './woodland.js'
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
+
+// Cross-sections through a cleaved block. A thin recessed joint separates
+// the two shoulders and runs out at the foot of the stone.
+export function fieldstone() {
+  const points = [], indices = [], recess = []
+  const profiles = [
+    // depth, left edge, top, split, right edge, lower shoulder
+    [-0.88, -0.36, 0.18, -0.04, 0.21, -0.22],
+    [-0.58, -0.78, 0.63, -0.27, 0.61, -0.51],
+    [-0.23, -0.9, 0.79, -0.24, 0.89, -0.69],
+    [0.18, -0.81, 0.77, -0.18, 0.98, -0.72],
+    [0.46, -0.72, 0.74, -0.08, 0.86, -0.68],
+    [0.76, -0.59, 0.71, 0.01, 0.72, -0.54],
+    [0.96, -0.31, 0.3, 0.11, 0.56, -0.39],
+  ]
+  const sides = 12
+  for (const [z, left, y, split, right, bottom] of profiles) {
+    const start = points.length / 3
+    const width = right - left
+    const step = Math.min(width * 0.106, y * 0.31)
+    const ring = [
+      [left, bottom * 0.28], [left + width * 0.08, y * 0.71], [left + width * 0.19, y * 0.94],
+      [split - 0.056, y - step * 0.48], [split, y - step * 1.67], [split + 0.036, y - step],
+      [right - width * 0.13, y * (0.54 - z * 0.29 + 0.094 * Math.sin(z * 12))], [right, y * 0.056], [right * 0.63, bottom],
+      [right * 0.29, bottom * 1.73], [left * 0.27, bottom * 1.54], [left * 0.68, bottom],
+    ]
+    ring.forEach(([x, h], i) => {
+      // Carry the split across the nose. Let the two faces weather back
+      // by different amounts instead of closing with one continuous plane.
+      const cut = i === 4 ? 0.077 : i === 5 || i === 6 ? 0.047 : 0
+      const v = z - cut * T.MathUtils.smoothstep(z, 0.18, 0.98) + Math.min(h, 0) * z * 0.44
+      points.push(x * 0.8 + v * 0.6, h, v * 0.8 - x * 0.6)
+      recess.push(i === 4 ? 1 : 0)
+    })
+    if (start) for (let i = 0; i < sides; i++) {
+      const a = start + i, b = start + (i + 1) % sides
+      indices.push(a - sides, a, b, a - sides, b, b - sides)
+    }
+  }
+  const end = points.length / 3 - sides
+  // Close the two shoulders independently. Keep the dark joint narrow
+  // where it meets the end rather than spreading it over the whole face.
+  const cap = [
+    [0, 1, 2], [0, 2, 3], [0, 3, 10], [0, 10, 11],
+    [3, 4, 10], [4, 9, 10], [4, 5, 9],
+    [5, 6, 8], [6, 7, 8], [5, 8, 9],
+  ]
+  for (const [a, b, c] of cap) indices.push(a, b, c, end + a, end + c, end + b)
+  const mesh = new T.BufferGeometry()
+  mesh.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  mesh.setAttribute('recess', new T.Float32BufferAttribute(recess, 1))
+  mesh.setIndex(indices)
+  return toCreasedNormals(mesh, 0.375)
+}
+
+// One slope per instance. The sections share all mesh vertices and normals.
+export function bankSlope(mesh, i, x, z, grade) {
+  if (!i) {
+    const geometry = new T.BufferGeometry()
+    for (const [key, value] of Object.entries(mesh.geometry.attributes)) geometry.setAttribute(key, value)
+    geometry.setAttribute('bank', new T.InstancedBufferAttribute(new Float32Array(mesh.count * 2), 2))
+    mesh.geometry = geometry
+  }
+  mesh.geometry.attributes.bank.setXY(i,
+    grade(x + 0.5, z) - grade(x - 0.5, z),
+    grade(x, z + 0.5) - grade(x, z - 0.5),
+  )
+}
+
+// Project in metres so a patch of lichen stays the same size on a pebble
+// and a ledge. Use the existing local rock texture for relief and colour.
+export function stoneMaterial(lichen, rain) {
+  const material = new T.MeshPhongMaterial({ map: lichen, shininess: 21, specular: 0x33312b })
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.rain = rain
+    shader.vertexShader = 'attribute vec2 bank; attribute float recess; varying float clearance; varying vec3 rock; varying float crack; varying float fleck;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        rock=(instanceMatrix*vec4(position,1.)).xyz;
+        crack=recess;
+        fleck=fract(dot(instanceMatrix[3].xz,vec2(.613,.522)));
+        vec3 offset=rock-instanceMatrix[3].xyz;
+        clearance=offset.y-dot(offset.xz,bank)-.31*length(instanceMatrix[1].xyz);`,
+      )
+    shader.fragmentShader = 'uniform float rain; varying float clearance; varying vec3 rock; varying float crack; varying float fleck;\n' +
+      shader.fragmentShader.replace('#include <map_fragment>', '').replace(
+        '#include <normal_fragment_maps>',
+        `
+        vec3 n=inverseTransformDirection(normal,viewMatrix);
+        vec3 w=pow(abs(n),vec3(4.));
+        w/=w.x+w.y+w.z;
+        vec3 p=rock*.79;
+        vec3 grain=texture2D(map,p.zy).rgb*w.x
+                  +texture2D(map,p.xz).rgb*w.y
+                  +texture2D(map,p.xy).rgb*w.z;
+        float chips=texture2D(map,p.zy*4.72).g*w.x
+                   +texture2D(map,p.xz*4.72).g*w.y
+                   +texture2D(map,p.xy*4.72).g*w.z;
+        float grit=texture2D(map,rock.yz*10.7).r*w.x
+                  +texture2D(map,rock.zx*10.7).r*w.y
+                  +texture2D(map,rock.yx*10.7).r*w.z;
+        float joint=smoothstep(.35,.88,crack+grain.g*.89);
+        float colony=texture2D(map,p.xz*.43).g*w.y
+                    +texture2D(map,p.zy*.43).g*w.x
+                    +texture2D(map,p.xy*.43).g*w.z;
+        float crust=smoothstep(.049,.109,colony+.12*grain.g+.059*chips)*smoothstep(.27,.81,n.y+.093)
+          *smoothstep(.19,.51,rock.y)*(1.-.29*fleck);
+        float mineral=mix(clamp(.21+grain.r*6.5+chips*3.85+grit*3.11,.32,1.86),.77,.28*rain);
+        float band=1.-smoothstep(.078,.132,rock.y+.089*chips+.14*grain.r);
+        float wet=max(rain*.82,band);
+        specularStrength=(.12+.88*wet)*smoothstep(.018,.11,grain.g+grit*.56);
+        float contact=smoothstep(.0,.079,clearance+.098*chips+.22*grain.g);
+        vec3 base=mix(vec3(.165,.119,.084),diffuseColor.rgb,.26)*mineral;
+        base=mix(base,vec3(.63,.646,.47)*(.68+grain.g+chips),crust*(.93-.64*rain));
+        diffuseColor.rgb=mix(base*vec3(.49,.42,.35),base,contact)*mix(1.,.22,wet)*(1.-joint*.54);
+        // Perturb the smooth parts without rounding over the fracture lines.
+        vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition);
+        vec3 a=cross(dy,normal), b=cross(normal,dx);
+        float relief=.031*(grain.r+.81*chips+.38*grit)-.003*joint;
+        float det=dot(dx,a);
+        normal=normalize(normal-sign(det)*(a*dFdx(relief)+b*dFdy(relief))/max(abs(det),1e-8));
+        `,
+      ).replace(
+        '#include <opaque_fragment>',
+        `
+        vec3 view=normalize(vViewPosition);
+        float rim=1.-clamp(dot(nonPerturbedNormal,view),0.,1.);
+        outgoingLight+=irradiance*wet*vec3(.019,.023,.03)*pow(rim,2.4)*(.16+rain)
+          +rain*irradiance*vec3(.051,.06,.069)*smoothstep(.1,.75,n.y+rim*.44)*(.04+smoothstep(.068,.154,grit+.46*chips));
+        #include <opaque_fragment>`,
+      )
+  }
+  return material
+}
+
+// Draw placements in the original cell order before splitting by size.
+// Keep the secondary debris on its own seed so it cannot move a shoreline.
+export function shoreStones(scene, rocks, rng, grade, marks, lichen, rain) {
+  const obj = new T.Object3D()
+  const split = random(920)
+  const stone = fieldstone(), pebble = new T.IcosahedronGeometry(0.89, 0)
+  pebble.setAttribute('recess', new T.Float32BufferAttribute(new Float32Array(pebble.attributes.position.count), 1))
+  const material = stoneMaterial(lichen, rain)
+  const palette = [0xaca79e, 0x8a8177, 0x777a74]
+  function place(m, i, [matrix, color]) {
+    const { elements } = matrix
+    bankSlope(m, i, elements[12], elements[14], grade)
+    m.castShadow = true
+    m.setMatrixAt(i, matrix)
+    m.setColorAt(i, color)
+  }
+  for (const group of sectionGroups(rocks)) {
+    const large = [], small = [], flakes = []
+    for (const [x, , z, scale] of group) {
+      obj.rotation.set(rng() * 0.38, rng() * 6.28, rng() * 0.3)
+      obj.scale.set(0.29 + rng() * 0.68, 0.16 + rng() * 0.48, 0.21 + rng() * 0.68)
+      obj.scale.multiplyScalar(!scale ? 0.075 + rng() ** 3 * 0.21 : scale)
+      obj.position.set(x, grade(x, z) - obj.scale.y * 0.31, z)
+      if (scale > 0.29) marks.stamp(x, z, 0.69 + 1.18 * Math.max(obj.scale.x, obj.scale.z), -126)
+      obj.updateMatrix()
+      // Small angular fragments where an exposed ledge meets the bank.
+      // Sample the sloping ground independently at each fragment.
+      if (scale > 1.15 && obj.position.y > -0.22) {
+        const downhill = new T.Vector3(
+          grade(x - 0.5, z) - grade(x + 0.5, z), 0, grade(x, z - 0.5) - grade(x, z + 0.5),
+        )
+          .applyQuaternion(obj.quaternion.clone().invert())
+        const phase = Math.atan2(downhill.x, downhill.z)
+        for (let j = 0; j < 16; j++) {
+          const a = phase + (split() - 0.5) * 1.94
+          const d = 0.84 + split() * 0.23
+          const p = new T.Vector3(d * Math.sin(a), 0.21, d * Math.cos(a)).applyMatrix4(obj.matrix)
+          const y = grade(p.x, p.z)
+          if (y > 0.02 && y < p.y + 0.12 && !marks.worn(p.x, p.z))
+            flakes.push([p.x, y, p.z, 0.059 + split() ** 1.3 * 0.143])
+        }
+      }
+      const color = new T.Color(palette[Math.floor(rng() * palette.length)]).multiplyScalar(0.66 + rng() * 0.82)
+      const batch = Math.max(obj.scale.x, obj.scale.y, obj.scale.z) > 0.43 ? large : small
+      batch.push([obj.matrix.clone(), color])
+    }
+    for (const [x, y, z, r] of flakes) {
+      obj.position.set(x, y - 0.32 * r, z)
+      obj.scale.set(r, 0.61 * r, 0.83 * r)
+      obj.rotation.set(0.35 * split(), 6.28 * split(), split())
+      obj.updateMatrix()
+      small.push([obj.matrix.clone(), new T.Color(0x524536).multiplyScalar(0.61 + split() * 0.27)])
+    }
+    shoreSection(scene, large, stone, material, place)
+    shoreSection(scene, small, pebble, material, place)
+  }
+}

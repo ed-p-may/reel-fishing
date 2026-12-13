@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Matrix4, Scene, Texture, Vector3 } from 'three'
+import { shoreStones } from '../src/stone.js'
 import { forestMeshes } from '../src/forest.js'
 import { initLake, siteDocks, docks, height, pier, random } from '../src/lake.js'
 import { trailSteps } from '../src/land.js'
@@ -14,6 +15,32 @@ initLake(
   ).buffer,
 )
 siteDocks()
+
+test('shore stones keep seeded transforms and follow the bank across mesh sizes and cells', () => {
+  const scene = new Scene()
+  const seed = random(709)
+  const grade = (x, z) => x / 8 - z / 4
+  const points = [[1, 0, 3, 1.1], [100, 0, 2, 1.1], [3, 0, 1, 0]]
+  shoreStones(scene, points, seed, grade, { stamp() {} }, new Texture(), { value: 0 })
+  const [first, gravel, next] = scene.children
+  assert.ok(gravel.geometry.attributes.position.count < first.geometry.attributes.position.count)
+  assert.equal(first.geometry.attributes.position, next.geometry.attributes.position)
+  assert.notEqual(first.geometry.attributes.bank, next.geometry.attributes.bank)
+  for (const m of scene.children) {
+    const matrix = new Matrix4()
+    m.getMatrixAt(0, matrix)
+    const { x, y, z } = new Vector3().setFromMatrixPosition(matrix)
+    const scale = new Vector3().setFromMatrixScale(matrix)
+    assert.ok(Math.abs(grade(x, z) - y - scale.y * 0.31) < 1e-6)
+    assert.deepEqual([...m.geometry.attributes.bank.array], [0.125, -0.25])
+  }
+  // The pebble in the first cell consumes its own draw before the second cell.
+  assert.deepEqual([...next.instanceMatrix.array].map((n) => +n.toFixed(6)), [
+    0.606711, 0.08891, -0.331652, 0, -0.047439, 0.481938, 0.042416, 0,
+    0.326487, -0.019958, 0.591912, 0, 100, 11.849302, 2, 1,
+  ])
+  assert.equal(seed(), 0.509495904436335)
+})
 
 test('shore paths stay open through shadow stamps and steps stay above water', () => {
   const { stamp, worn, steps } = groundMarks([], height)

@@ -433,21 +433,28 @@ export function crown(i, winter, fall) {
 
 // Small shoreline objects disappear into the bank long before the
 // trees do. Cull whole sections in both the main view and its reflection.
-export function sections(scene, locations, shape, material, place) {
+export function sectionGroups(locations) {
   const groups = new Map()
   for (const point of locations) {
     const cell = Math.floor(point[0] / 96) + Math.floor(point[2] / 96) * 64
     if (!groups.has(cell)) groups.set(cell, [])
     groups.get(cell).push(point)
   }
-  for (const group of groups.values()) {
-    const mesh = new T.InstancedMesh(shape, material, group.length)
-    group.forEach((point, i) => place(mesh, i, point))
-    mesh.receiveShadow = true
-    mesh.computeBoundingSphere()
-    mesh.userData.shoreSection = true
-    scene.add(mesh)
-  }
+  return groups.values()
+}
+
+export function shoreSection(scene, group, shape, material, place) {
+  if (!group.length) return
+  const mesh = new T.InstancedMesh(shape, material, group.length)
+  group.forEach((point, i) => place(mesh, i, point))
+  mesh.receiveShadow = true
+  mesh.computeBoundingSphere()
+  mesh.userData.shoreSection = true
+  scene.add(mesh)
+}
+
+export function sections(scene, locations, shape, material, place) {
+  for (const group of sectionGroups(locations)) shoreSection(scene, group, shape, material, place)
 }
 
 // A compact rosette of bent stems reads in the round at walking height.
