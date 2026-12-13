@@ -8,7 +8,7 @@ The runtime uses JavaScript ES modules bundled for ES2022, Three.js and WebGL 2,
 
 ## Build and data layout
 
-[build.mjs](../tools/build.mjs) bundles game.js with esbuild, inserts CSS, JavaScript and three gzip/base64 payloads into game.html, and includes the Three.js and Astronomy Engine licenses. The output `Stockbridge Bowl.html` is ignored. The inputs below are tracked so a clone can build offline after dependency installation.
+[build.mjs](../tools/build.mjs) bundles game.js with esbuild and [WebP materials](../data/land/README.md) as data URLs, inserts CSS, JavaScript and three gzip/base64 payloads into game.html, and includes the Three.js and Astronomy Engine licenses. The output `Stockbridge Bowl.html` is ignored. The inputs below are tracked so a clone can build offline after dependency installation.
 
 The terrain payload concatenates four raw files **in this order**, without a header. Keep the producer, build order and `initLake` offsets in sync.
 
@@ -42,6 +42,7 @@ Run a focused file with e.g. `node --test test/motion.test.js`. The full `pnpm t
 | [Lake Ecology](../test/ecology-book.test.js) | Species links, portraits, article targets, historical section and seasonal basin chart, four maps and depth ranges per species | Compare map orientation and bar alignment in wide and narrow layouts. Open with I and from G. Search, follow a species link, compare the chart with the guide and return to a cast. Check narrow touch layout, offline reading and the log and tackle previews afterward. |
 | [ecology](../test/ecology.test.js) | Water profiles, runoff, daily and seasonal distribution, real encounters and blank casts | Check simulated basin readings in G, moving fish, estimated conditions and arches in B. See [acceptance cases](ecology/simulation.md). |
 | [game](../test/game.test.js) | Basin, weather decoding, fishing, landing, survey, swim and visitors | Load the standalone file offline. Cast with contours enabled. Land, release and reopen the catch. Check Space after closing a menu. |
+| [scenery](../test/scenery.test.js) | Trail clearance, dry steps, seasonal planting, repeat visits and open water | Compare the boat view, walk up a bank and travel between access points. Inspect shadows, reflections, waterline and near-to-far tree transitions. |
 | [sites](../test/sites.test.js) | Shore grades, patch joins and paths to the water | Visit both map starts. Walk to the water and check shore continuity and obstructions. |
 | [motion](../test/motion.test.js) | Stride, stamina, foot contact and strokes | Watch side and rear views through jog, sprint, recovery and wading. Check rowing near the pier. |
 | [lincoln](../test/lincoln.test.js) | GLB, joints, expressions, clothing and grip | Check both hats, casting, reeling, handoff and seated fishing poses. |

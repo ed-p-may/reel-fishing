@@ -1,3 +1,4 @@
+import { landscapeMaps } from './textures.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { traffic } from './traffic.js'
 import { aquaticPlants } from './aquatic.js'
@@ -17,10 +18,11 @@ async function embedded(id) {
   return new Response(stream).arrayBuffer()
 }
 async function run() {
-  const [terrain, craft, character] = await Promise.all([
+  const [terrain, craft, character, maps] = await Promise.all([
     embedded('data'),
     embedded('boats').then((bytes) => new GLTFLoader().parseAsync(bytes, '')),
     embedded('angler').then((bytes) => new GLTFLoader().parseAsync(bytes, '')),
+    landscapeMaps(),
   ])
   initLake(terrain)
   siteDocks()
@@ -32,7 +34,7 @@ async function run() {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(54, 1, 0.075, 16500)
   const sky = lighting(scene, renderer, camera)
-  landscape(scene, weather.month, sky.survey)
+  const updateGround = landscape(scene, weather.month, sky.survey, maps)
   const visitors = traffic(scene)
   const vegetation = aquaticPlants(scene)
   const player = lincoln(scene, weather.month, character.scene),
@@ -71,6 +73,7 @@ async function run() {
       m.userData.heel = 0
     })
     const close = controls.update(dt, t)
+    updateGround(camera.position)
     vegetation(camera.position, weather.month)
     visitors(weather, dt, t, camera.position)
     birds.forEach((f) => f(t, weather))

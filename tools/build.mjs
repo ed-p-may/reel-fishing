@@ -12,6 +12,7 @@ siteDocks()
 const js = await build({
   define: { __SEASON_MAPS__: JSON.stringify(seasonMaps()) },
   bundle: true,
+  loader: { '.webp': 'dataurl' },
   entryPoints: ['src/game.js'],
   format: 'iife',
   target: 'es2022',

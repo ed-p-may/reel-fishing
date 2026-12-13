@@ -1,0 +1,280 @@
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { sand, clearing } from './access.js'
+import { height, gis, forest, offset, woodedDocks, clamp } from './lake.js'
+import { landmarkTrees } from './sites.js'
+import { crown } from './woodland.js'
+
+// A coarse exclusion mask avoids testing every candidate against all
+// buildings and road segments. Leave room for branches over the eaves.
+function clearings() {
+  const grid = new Uint8Array(1600 * 1600)
+  function key(x, z) {
+    return Math.round(x / 2) + 800 + 1600 * (Math.round(z / 2) + 800)
+  }
+  for (const [x, z, w, l, a] of gis.houses) {
+    const c = Math.cos(a),
+      s = Math.sin(a)
+    for (let u = -w / 2 - 5; u <= w / 2 + 5; u++)
+      for (let v = -l / 2 - 5; v <= l / 2 + 5; v++)
+        grid[key(x + c * u - s * v, z + s * u + c * v)] = 1
+  }
+  for (const path of gis.roads)
+    for (let i = 1; i < path.length; i++) {
+      const [x, z] = path[i - 1],
+        [X, Z] = path[i]
+      const count = Math.ceil(Math.hypot(X - x, Z - z) / 2)
+      for (let j = 0; j < count; j++) {
+        const k = key(x + ((X - x) * j) / count, z + ((Z - z) * j) / count)
+        for (let b = -2; b <= 2; b++)
+          grid.fill(1, Math.max(0, k + b * 1600 - 2), Math.max(0, k + b * 1600 + 3))
+      }
+    }
+  return (x, z) => grid[key(x, z)]
+}
+
+// Overlap the tree and its silhouette briefly, using multisample coverage
+// for the transition. Horizontal distance stays the same in the reflection.
+function vegetation(options, far = false) {
+  const foliage = !options.normalMap
+  const mat = new T.MeshLambertMaterial({
+    ...options,
+    alphaToCoverage: true,
+    ...(foliage ? { alphaTest: far ? 0.28 : 0.29, side: T.DoubleSide } : {}),
+  })
+  mat.customProgramCacheKey = () => (far ? 'treeline' : foliage ? 'sprays' : 'bark')
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying float treeFade;\n' +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+      vec2 eye = cameraPosition.xz - instanceMatrix[3].xz;
+      treeFade = smoothstep(56., 62., length(eye));
+      ${far ? 'treeFade *= smoothstep(.12, .48, abs(dot(eye, instanceMatrix[2].xz)) / max(length(eye), .01));' : ''}
+      if (treeFade == ${far ? '0.' : '1.'}) gl_Position = vec4(2., 2., 2., 1.);`,
+      )
+    shader.fragmentShader =
+      'varying float treeFade;\n' +
+      shader.fragmentShader.replace(
+        '#include <alphatest_fragment>',
+        `float coverage = ${far ? 'treeFade' : '(1. - treeFade)'};
+      if (coverage < .015) discard;
+      diffuseColor.a *= smoothstep(3.16, 3.4, length(vViewPosition));
+      ${
+        foliage
+          ? `float cutoff = mix(1., alphaTest, smoothstep(0., .72, coverage));
+      float feather = min(.19, fwidth(diffuseColor.a)*.38);
+      diffuseColor.a = smoothstep(cutoff-feather-.001,cutoff+feather+.001,diffuseColor.a);
+      if (diffuseColor.a < .08) discard;`
+          : 'if (coverage < .16) discard;'
+      }`,
+      )
+    if (foliage)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        far
+          ? 'vec3 normal = mat3(viewMatrix) * vec3(0., 1., 0.);'
+          : `#include <normal_fragment_begin>
+           normal = normalize(normal * .31 + normalize(vNormal) * .76 + mat3(viewMatrix) * vec3(0., .5, 0.));`,
+      )
+  }
+  return mat
+}
+
+function trunkGeometry() {
+  const g = new T.CylinderGeometry(0.84, 1, 1, 20, 10, true).translate(0, 0.5, 0)
+  const { position, uv } = g.attributes
+  for (let i = 0; i < position.count; i++) {
+    const h = position.getY(i),
+      a = uv.getX(i) * 2 * Math.PI
+    const flute = Math.sin(a * 2.5) ** 4
+    const f = 1 + 0.07 * flute + (0.51 + 3.1 * flute) * (1 - h) ** 9
+    position.setXYZ(i, position.getX(i) * f, h, position.getZ(i) * f)
+    uv.setY(i, h * 3.2)
+  }
+  g.computeVertexNormals()
+  const parts = [g]
+  // Buttress roots share the stem draw and taper back into the soil.
+  for (let i = 0; i < 7; i++) {
+    const root = new T.CylinderGeometry(0.13, 0.64, 1, 7, 4, true)
+    const attr = root.attributes.position
+    const angle = i * 2.4,
+      reach = 4.1 + 1.9 * Math.cos(2 * i) ** 2
+    for (let n = 0; n < attr.count; n++) {
+      const t = attr.getY(n) + 0.5,
+        span = 0.58 + reach * t
+      const side = attr.getX(n) + Math.sin(t * 6 + i) * 0.28
+      attr.setXYZ(
+        n,
+        span * Math.cos(angle) + side * Math.sin(angle),
+        0.058 + 0.17 * (1 - t) ** 3 - 0.079 * t * t + attr.getZ(n) * 0.086,
+        span * Math.sin(angle) - side * Math.cos(angle),
+      )
+    }
+    root.computeVertexNormals()
+    parts.push(root)
+  }
+  return mergeGeometries(parts)
+}
+
+function localTrees(scene, sets, shapes, maps, grade) {
+  const cells = new Map()
+  const key = (x, z) => Math.floor(x / 36) + 128 * Math.floor(z / 36)
+  const bark = {
+    map: maps.bark,
+    normalMap: maps.barkNormal,
+    normalScale: new T.Vector2(0.85, 0.85),
+  }
+  function instances(geometry, material, count) {
+    const mesh = new T.InstancedMesh(geometry, material, count)
+    mesh.frustumCulled = false
+    mesh.castShadow = mesh.receiveShadow = true
+    mesh.count = 0
+    scene.add(mesh)
+    return mesh
+  }
+  const stems = instances(trunkGeometry(), vegetation(bark), 384)
+  const wood = vegetation({ ...bark, vertexColors: true })
+  const branches = shapes.map(({ bark, tips, map }, i) => {
+    for (const tree of sets[i]) {
+      const id = key(tree[0], tree[2])
+      if (!cells.has(id)) cells.set(id, [])
+      cells.get(id).push([tree, i])
+    }
+    return [
+      instances(bark, wood, 128),
+      instances(tips, vegetation({ map, vertexColors: true }), 128),
+    ]
+  })
+  const all = [stems, ...branches.flat()]
+  const o = new T.Object3D(),
+    tint = new T.Color()
+  function place(mesh, color) {
+    mesh.setMatrixAt(mesh.count, o.matrix)
+    mesh.setColorAt(mesh.count++, color)
+  }
+  let lastX = Infinity,
+    lastZ = Infinity
+  // Select before Three uploads instance buffers, including on the first
+  // frame after a teleport or a change of launch site.
+  const previous = scene.onBeforeRender
+  scene.onBeforeRender = function (renderer, scene, camera, target) {
+    previous.call(this, renderer, scene, camera, target)
+    const { x, z } = camera.position
+    if (Math.hypot(x - lastX, z - lastZ) < 6) return
+    lastX = x
+    lastZ = z
+    const id = key(x, z)
+    for (const mesh of all) mesh.count = 0
+    for (let a = -2; a <= 2; a++)
+      for (let b = -2; b <= 2; b++) {
+        const list = cells.get(id + a + b * 128)
+        if (!list) continue
+        for (const [[X, y, Z, h, rot, scale, color], i] of list) {
+          if (Math.hypot(X - x, Z - z) > 69) continue
+          const [limbs, sprays] = branches[i]
+          if (
+            stems.count >= stems.instanceMatrix.count ||
+            limbs.count >= limbs.instanceMatrix.count
+          )
+            continue
+          const { trunk, radius } = shapes[i]
+          const foot = grade(X, Z) - 0.29
+          const size = h * scale
+          tint
+            .set(i === 4 ? 0xfff9ec : 0xeedacb)
+            .multiplyScalar((i === 4 ? 1.55 : 0.77) + rot * 0.11)
+          o.rotation.y = rot
+          o.position.set(X, foot, Z)
+          o.scale.set(size * radius, y + h * trunk - foot + 0.04, size * radius)
+          o.updateMatrix()
+          place(stems, tint)
+          o.position.set(X, y, Z)
+          o.scale.set(size, h, size)
+          o.updateMatrix()
+          place(limbs, tint)
+          place(sprays, color)
+        }
+      }
+    for (const mesh of all) {
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    }
+  }
+}
+
+export function forestMeshes(scene, month, shade, maps, grade, rng) {
+  const winter = month >= 11 || month < 4
+  // Soft contact under the trees is baked into the native four-metre ground grid.
+  const sets = Array.from({ length: 6 }, () => [])
+  const occupied = clearings()
+  const position = new T.Object3D()
+  for (let i = 0; i < 67200; i++) {
+    const x = rng() * 2900 - 1450,
+      z = rng() * 2900 - 1450,
+      h = height(x, z)
+    if (
+      sand(x, z) ||
+      clearing(x, z) ||
+      h < 0.25 ||
+      rng() > 0.11 + forest(x, z) * 1.45 ||
+      woodedDocks.some((d) => (x - d.x) ** 2 + (z - d.z) ** 2 < 12 ** 2)
+    )
+      continue
+    // Grove-scale variation breaks up the even horizon across open water.
+    const grove = Math.sin(x / 61 + z / 112) * Math.cos(z / 87)
+    const id = Math.min(
+        5,
+        Math.floor(rng() * 6 + 0.88 * (1 + Math.sin(x * 0.048 + z * 0.065)) * (grove < 0 ? 1 : 0)),
+      ),
+      size = (8 + rng() * 17) * (1 + 0.32 * grove)
+    const angle = rng() * 3.14
+    if (!occupied(x, z)) sets[id].push([x, h - 1.2, z, size, angle])
+  }
+  for (const d of woodedDocks) {
+    for (let i = 0; i < 32; i++) {
+      const p = offset(d, -4 - rng() * 15, (i % 2 ? 1 : -1) * (7 + rng() * 23))
+      if (!clearing(p.x, p.z) && !occupied(p.x, p.z) && height(p.x, p.z) > 0.2)
+        sets[i % 6].push([p.x, height(p.x, p.z) - 0.7, p.z, 10 + 14 * rng(), rng() * 3])
+    }
+  }
+  landmarkTrees(sets)
+  const shapes = sets.map((_, i) => crown(i, winter, month === 10))
+  const base = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0)
+  sets.forEach((trees, i) => {
+    const mat = vegetation({ map: shapes[i].atlas }, true)
+    const m = new T.InstancedMesh(base, mat, trees.length * 2)
+    trees.forEach(([x, y, z, size, rot], j) => {
+      const u = (x + 1500) / 4,
+        v = (z + 1500) / 4,
+        radius = 0.72 + size * 0.062
+      for (let a = Math.ceil(u - radius); a <= u + radius; a++)
+        for (let b = Math.ceil(v - radius); b <= v + radius; b++) {
+          const weight = clamp(1 - ((a - u) ** 2 + (b - v) ** 2) / (radius * radius))
+          shade[a + b * 751] += weight * (winter && i >= 3 ? 0.42 : 0.94)
+        }
+      const scale = i < 3 ? 0.9 + rng() * 0.56 : 0.86 + rng() * 0.38
+      const width = size * shapes[i].width * scale
+      const color = new T.Color(0xfaf6eb).multiplyScalar(0.53 + rng() * 0.58)
+      trees[j].push(scale, color)
+      // The far crown receives full sky light without the shadows between its limbs.
+      const distant = color.clone().multiplyScalar(i < 3 ? 0.7 : 0.85)
+      for (let n = 0; n < 2; n++) {
+        position.position.set(x, y, z)
+        position.scale.set(width, size, 1)
+        position.rotation.y = rot + (n * Math.PI) / 2
+        position.updateMatrix()
+        m.setMatrixAt(2 * j + n, position.matrix)
+        m.setColorAt(2 * j + n, distant)
+      }
+    })
+    scene.add(m)
+  })
+  localTrees(scene, sets, shapes, maps, grade)
+  for (let i = 0; i < shade.length; i++) {
+    const k = 0.32 + 0.68 / (1 + shade[i])
+    shade[i] = k
+  }
+  return { occupied, sets }
+}

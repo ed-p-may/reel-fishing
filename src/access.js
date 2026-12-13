@@ -18,7 +18,14 @@ export const west = (x, z) => x > -664 && x < -464 && z > -792 && z < -696
 export const east = (x, z) => x > 32 && x < 184 && z > 904 && z < 1028
 const beachBack = (x, z) => 0.51 * (x - 60) + 0.86 * (z - 942)
 const beachSide = (x, z) => 0.86 * (x - 60) - 0.51 * (z - 942)
-export const sand = (x, z) => east(x, z) && Math.abs(beachSide(x, z)) < 14 && beachBack(x, z) < 10
+export function sand(x, z) {
+  if (!east(x, z)) return false
+  const side = beachSide(x, z),
+    back = beachBack(x, z)
+  const irregular =
+    0.71 * Math.sin(side * 1.28) + 0.32 * Math.cos(side * 3.5) + 0.27 * Math.sin(side * 6.8)
+  return Math.abs(side) < 14 + 0.48 * Math.sin(back * 1.48) && back < 10 + irregular
+}
 export function clearing(x, z) {
   if (west(x, z)) {
     const u = uphill(x, z),

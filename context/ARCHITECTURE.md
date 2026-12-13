@@ -4,7 +4,7 @@ All module paths below are relative to [src/](../src/). The game runs in one bro
 
 ## From launch to frame
 
-1. [game.js](../src/game.js) inflates the terrain and parses the character and boat GLBs in parallel. [lake.js](../src/lake.js) needs `initLake` before sampling heights. `siteDocks` then moves dock seeds onto the mapped shoreline.
+1. [game.js](../src/game.js) inflates the terrain, loads embedded [surface maps](../src/textures.js) and parses the character and boat GLBs in parallel. [lake.js](../src/lake.js) needs `initLake` before sampling heights. `siteDocks` then moves dock seeds onto the mapped shoreline.
 2. [weather.js](../src/weather.js) supplies a shared clock and weather object. `observe` updates it in place and refreshes the UI. Startup continues while weather loads.
 3. `run` creates the renderer, camera, lighting, terrain, visitors, vegetation, player and fleet. [play.js](../src/play.js) connects input, simulation, camera and presentation.
 4. Each animation frame clamps elapsed time to 0–80 ms, updates boat motion, runs `controls.update`, updates plants, visitors, birds and sky, then renders through `sky.render`. The real lake clock runs independently of this animation time.
@@ -31,7 +31,7 @@ Compute the moon's illumination from the observer, moon and sun positions before
 | Concern | Where to work |
 | --- | --- |
 | Lake and access | [lake.js](../src/lake.js) samples terrain, locates piers and packs depth pixels. [access.js](../src/access.js) defines local site geometry and grades. [sites.js](../src/sites.js) builds the ramp and beach and tests obstructions. |
-| Scenery | [land.js](../src/land.js) builds terrain, town, forest, shoreline, decks and survey materials. [woodland.js](../src/woodland.js) supplies spruce and shrub geometry. |
+| Scenery | [land.js](../src/land.js) assembles terrain, shoreline, docks, sites and [nearby detail](#shore-detail). |
 | Atmosphere and survey | [sky.js](../src/sky.js) handles light, sky, reflection, water, weather effects and splashes. Its survey uniforms feed land.js. [profile.js](../src/profile.js) samples the cast section and positions depth labels. |
 | Ecology | [water.js](../src/water.js) estimates local water conditions. [habitat.js](../src/habitat.js) estimates plant cover, cover preferences and the swim zone. [ecology.js](../src/ecology.js) defines species responses. [population.js](../src/population.js) owns resident groups, movements and strike eligibility. [shoals.js](../src/shoals.js) draws those residents. [aquatic.js](../src/aquatic.js) draws vegetation. [traffic.js](../src/traffic.js) schedules visitors and moves them along routes. |
 | Player | [models.js](../src/models.js) binds the rig, animates hands and clothing and builds the rod, boats, geese and visitors. [motion.js](../src/motion.js) supplies gait, sprint recovery and rowing. [swimming.js](../src/swimming.js) handles immersion, wetness, swim stamina and jump targets. |
@@ -65,3 +65,10 @@ On hook set, play.js creates the specimen. On catch, it clears movement and pass
 `boats` in models.js clones each named root with shared geometry and materials. Each instance owns its mooring, stance and `userData.rig`. In motion.js, `rowingRig` drives the blades, seat and hands. Stowing a paddle or oars leaves the fishing stance independent. In play.js, transfers use beam and deck height. The seat state affects cast range in fishing.js, the HUD in ui.js and the catch camera in landing.js. Sky rendering uses the hull dimensions and speed for the wake.
 
 A change to the gunwale, beam or seats can affect the camera, boarding reach, dock clearance, grip and landing point. Check `jumpTarget` in swimming.js and `gunwale` in landing.js. Visitor craft have their own `visitor` geometry and traffic logic.
+
+## Shore detail
+
+- [Ground](../src/ground.js) blends surface colour and normal maps in local metres. Land tiles share mesh attributes and use separate index buffers for culling. Preserve the four-metre grid order for baked shade and the half-metre access patches. The lakebed overlay samples the depth survey independently.
+- [Cottages](../src/cottages.js) fits shells and terrace skirts to grade and supplies porch destinations for the path mask. That mask reserves paths through vegetation and shades the ground around fixed objects. Porch stairs, risers and stones are visual details. Keep movement and bathymetry on lake.js heights.
+- [Forest](../src/forest.js) selects near tree instances and distant silhouettes built by [woodland](../src/woodland.js). [Sites](../src/sites.js) owns the landmark hardwoods, buildings and furniture at the ramp and beach.
+- [Understory](../src/understory.js) seeds plants by world cell, caches only nearby cells and reads wind and time from sky.js. Update after the camera moves, including after map travel. Ground plants use layer 1 to skip the water reflection. Check tree transitions in both views.

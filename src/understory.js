@@ -1,0 +1,274 @@
+import * as T from 'three'
+import { random, clamp, forest, pier } from './lake.js'
+import { clearing, sand, surface, west, across, uphill } from './access.js'
+
+// Each plant is one reusable clump. Lay blades on arcs and fold leaves down
+// the midrib so that backlit plants have a fine, broken silhouette.
+function clump(kind, winter) {
+  const r = random(345 + kind)
+  const pts = [],
+    colors = [],
+    indices = []
+  function leaf(a, b, c, shade, d) {
+    const i = pts.length / 3
+    for (const p of d ? [a, b, c, d] : [a, b, c]) {
+      pts.push(...p)
+      const k = (0.22 + clamp(p[1] * 1.7) * 0.94) * shade
+      colors.push(k, k, k * 0.91)
+    }
+    indices.push(i, i + 1, i + 2)
+    if (d) indices.push(i, i + 2, i + 3)
+  }
+  // Thin folded leaves in small windrows between the taller plants.
+  if (kind === 3) {
+    for (let j = 0; j < 11; j++) {
+      const x = r() * 2 - 1,
+        z = r() * 0.88 - 0.44
+      const a = r() * 6.28,
+        dx = Math.cos(a),
+        dz = Math.sin(a)
+      const p = (t, w, h) => [x + t * dx - w * dz, h, z + t * dz + w * dx]
+      const shade = 1.15 + r()
+      for (const side of [-1, 1]) {
+        leaf(
+          p(-0.2, 0, 0.015),
+          p(-0.03, side * 0.086, 0.13),
+          p(0.23, 0, 0.052),
+          shade,
+          p(0, 0, 0.069),
+        )
+      }
+    }
+  } else
+    for (let j = 0; j < (kind === 1 ? 7 : kind === 2 ? 5 : 14); j++) {
+      const a = 2.4 * j + r() * 0.6,
+        dx = Math.sin(a),
+        dz = Math.cos(a)
+      const reach = 0.16 + 0.55 * r()
+      const tall = 1.06 - 0.77 * reach + 0.21 * r()
+      const point = (s, y, w) => [dx * s + dz * w, y, dz * s - dx * w]
+      if (kind === 1) {
+        // Fern pinnae alternate around a drooping stem.
+        const stem = (u, w) => point((reach + 0.45) * u, tall * u * (2.24 - 1.5 * u), w)
+        for (let k = 0; k < 4; k++) {
+          const u = k / 4,
+            v = u + 0.25
+          leaf(stem(u, -0.012), stem(u, 0.012), stem(v, 0.012), 0.82, stem(v, -0.012))
+        }
+        for (let k = 0; k < 13; k++) {
+          const u = 0.24 + k * 0.055
+          const s = (k % 2 ? 1 : -1) * (0.045 + 0.142 * Math.sin(3.3 * u))
+          leaf(stem(u, 0), stem(u + 0.12, s), stem(u + 0.089, 0), 0.72 + r() * 0.45)
+        }
+      } else if (kind === 2) {
+        const end = reach * 0.47
+        leaf(
+          point(0, -0.04, -0.009),
+          point(0, -0.04, 0.009),
+          point(end, tall, 0.003),
+          0.62,
+          point(end, tall, -0.003),
+        )
+        const tip = point(end, tall, 0)
+        for (let i = 0; i < 5; i++) {
+          const phi = i * 1.257
+          const petal = (t) => [
+            tip[0] + 0.055 * Math.cos(t),
+            tall + 0.023 + r() * 0.02,
+            tip[2] + 0.055 * Math.sin(t),
+          ]
+          leaf(tip, petal(phi - 0.53), petal(phi + 0.53), 1.33)
+        }
+      } else {
+        const w = (0.008 + 0.015 * r()) * (winter ? 0.84 : 1)
+        const x = r() * 0.99
+        const base = point(x, -0.09, -w)
+        const mid = point(x + reach * 0.39, tall * 0.67, -w * 0.62),
+          pair = point(x + reach * 0.39, tall * 0.67, w * 0.62)
+        leaf(base, point(x, -0.09, w), pair, 0.86, mid)
+        leaf(mid, pair, point(x + reach, tall, 0), 0.93 + r() * 0.4)
+      }
+    }
+  // Short, fine blades help the clumps taper into the surrounding sod.
+  if (kind === 0)
+    for (let j = 0; j < 19; j++) {
+      const x = (r() - 0.5) * 2.5,
+        z = (r() - 0.5) * 2.5
+      const h = 0.13 + 0.32 * r()
+      leaf(
+        [x - 0.014, -0.15, z],
+        [x + 0.014, -0.15, z + 0.019],
+        [x + 0.21 * r(), h, z - 0.19 * r()],
+        0.85 + r() * 0.27,
+      )
+    }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pts, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  return g
+}
+
+// Populate a small moving patch, seeded by world cell so a return trip
+// sees the same drifts. No allocation of blades along the entire shoreline.
+export function understory(scene, month, grade, occupied, survey, worn) {
+  const winter = month >= 11 || month < 4
+  const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.breeze = survey.time
+    shader.uniforms.gust = survey.wind
+    shader.vertexShader =
+      'uniform float breeze, gust;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      vec3 root = instanceMatrix[3].xyz;
+      float fade=1.-smoothstep(19.,30.,distance(root.xz,cameraPosition.xz));
+      vec3 transformed=position*fade;
+      float phase=dot(root.xz,vec2(.71,1.08))+breeze*1.85;
+      transformed.xz += position.yy*position.yy*vec2(.14,.07)*fade*gust*(sin(phase)+.32*sin(phase*2.34));`,
+      )
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_maps>',
+      'normal=normalize(normal*.36+mat3(viewMatrix)*vec3(0.,1.,0.));',
+    )
+  }
+  const plants = [13200, 760, 460, 1600].map((limit, i) => {
+    const m = new T.InstancedMesh(clump(i, winter), mat, limit)
+    m.receiveShadow = true
+    m.frustumCulled = false
+    m.layers.set(1)
+    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    scene.add(m)
+    return m
+  })
+  const o = new T.Object3D(),
+    paint = new T.Color()
+  // Cache just the active cells. On a step across a cell boundary
+  // only the entering strip needs terrain, road and pier tests.
+  const cache = new Map()
+  function populate(u, v) {
+    const group = []
+    const r = random(Math.imul(73856093, u) ^ Math.imul(19349663, v))
+    for (let i = 0; i < 75; i++) {
+      const cx = (u + r()) * 8,
+        cz = (v + r()) * 8
+      const habitat =
+        0.48 +
+        0.26 * Math.sin(cx * 1.19 + cz * 0.43) +
+        0.21 * Math.cos(cz * 0.95 - cx * 0.8) +
+        0.22 * Math.sin(cz * 0.61 + cx * 0.36)
+      const extent = 0.4 + r() * 1.32
+      for (let j = 0; j < 2 + habitat * 9; j++) {
+        const X = cx + extent * (r() - 0.5),
+          Z = cz + extent * (r() - 0.5)
+        const chance = r(),
+          scale = r(),
+          angle = r() * 6.28,
+          shade = r()
+        if (chance > habitat * 0.84 + 0.15) continue
+        const h = grade(X, Z)
+        if (h < 0.035 || worn(X, Z) || pier(X, Z)) continue
+        const fringe = sand(X, Z) && h > 0.34 && !sand(X + 0.46, Z + 0.89)
+        if (sand(X, Z) && !fringe) continue
+        const lawn = clearing(X, Z)
+        if (lawn && !fringe) {
+          const col = surface(X, Z, h, winter)
+          if (![0x98935d, 0x7a9144, 0x8b8b4e, 0x7c9544].includes(col)) continue
+          if (west(X, Z) && across(X, Z) < -5 && uphill(X, Z) < 20) continue
+        } else if (occupied(X, Z) && h > 1.8 && chance > 0.13) continue
+        const thick = clamp(habitat + 0.17 * Math.sin(X * 3.9 + Z * 3.5))
+        const cover = forest(X, Z)
+        if (!fringe && chance > thick * (lawn ? 0.37 : 0.84)) continue
+        const fern = !lawn && cover > 0.18 && scale > 0.893 && !winter
+        const bloom = !winter && thick > 0.69 && shade > 0.952 && month > 4 && month < 10
+        const kind = fern ? 1 : bloom ? 2 : 0
+
+        const size = fringe
+          ? 0.07 + scale * 0.21
+          : fern
+            ? 0.18 + 0.31 * shade
+            : lawn
+              ? 0.042 + 0.074 * scale
+              : (0.052 + 0.26 * scale) * (0.3 + 1.28 * thick)
+        const tint = winter
+          ? scale > 0.64
+            ? 0xc5a66c
+            : 0x96815f
+          : fern
+            ? 0x547838
+            : bloom
+              ? angle > 3
+                ? 0xf8df8a
+                : 0xfff8dc
+              : scale > 0.75
+                ? 0xa6ad57
+                : thick > 0.6
+                  ? 0x7f923e
+                  : 0x657636
+        group.push({
+          X,
+          Z,
+          h,
+          kind,
+          size,
+          angle,
+          tint,
+          brightness: (0.62 + shade * 0.55) * (lawn ? 1 : 1 - cover * 0.37),
+        })
+      }
+    }
+    const drifts = random((u * 72857) ^ (v * 253939))
+    for (let i = 0; i < 31; i++) {
+      const X = 8 * (u + drifts()),
+        Z = 8 * (v + drifts())
+      const h = grade(X, Z)
+      if (h < 0.28 || clearing(X, Z) || occupied(X, Z) || pier(X, Z) || worn(X, Z)) continue
+      if (drifts() > 0.28 + forest(X, Z) * 0.71) continue
+      group.push({
+        X,
+        Z,
+        h: h + 0.008,
+        kind: 3,
+        size: 0.116 + 0.17 * drifts(),
+        angle: drifts() * 2.6,
+        tint: drifts() > 0.51 ? 0xb79351 : 0x9a7544,
+        brightness: 0.65 + drifts() * 0.75,
+      })
+    }
+    return group
+  }
+  let last
+  return ({ x, z }) => {
+    const ix = Math.floor(x / 8),
+      iz = Math.floor(z / 8)
+    if (ix + iz * 1024 === last) return
+    last = ix + iz * 1024
+    for (const m of plants) m.count = 0
+    const current = new Set()
+    for (let u = ix - 4; u <= ix + 4; u++)
+      for (let v = iz - 4; v <= iz + 4; v++) {
+        const key = u + v * 1024
+        if ((u - ix) ** 2 + (v - iz) ** 2 > 28) continue
+        current.add(key)
+        if (!cache.has(key)) cache.set(key, populate(u, v))
+        for (const { X, Z, h, kind, size, angle, tint, brightness } of cache.get(key)) {
+          if ((X - ix * 8 - 4) ** 2 + (Z - iz * 8 - 4) ** 2 > 36 ** 2) continue
+          const m = plants[kind]
+          if (m.count === m.instanceMatrix.count) continue
+          o.position.set(X, h - 0.012, Z)
+          o.rotation.y = angle
+          o.scale.set(size * 1.84, size, size * 1.84)
+          o.updateMatrix()
+          m.setMatrixAt(m.count, o.matrix)
+          m.setColorAt(m.count++, paint.set(tint).multiplyScalar(brightness))
+        }
+      }
+    for (const cell of cache.keys()) if (!current.has(cell)) cache.delete(cell)
+    for (const m of plants) {
+      m.instanceMatrix.needsUpdate = true
+      if (m.instanceColor) m.instanceColor.needsUpdate = true
+    }
+  }
+}
