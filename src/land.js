@@ -5,7 +5,7 @@ import { understory } from './understory.js'
 import { groundMarks, paintGround } from './ground.js'
 import { sand, patches, surface, clearing, bathhouse } from './access.js'
 import { buildSites } from './sites.js'
-import { shrubs } from './woodland.js'
+import { sectionGroups, shrubs } from './woodland.js'
 import { beach } from './habitat.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -253,21 +253,169 @@ function streets(scene, map) {
   for (let i = 0; i < pts.length; i += 3) uv.push(pts[i] / 3.5, pts[i + 2] / 3.5)
   roads.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
 }
+// One chamfered section for risers, stakes, cheeks, posts and handrails.
+// X is always along the fibre. Sample in metres after each instance scale.
+function trailTimber(maps, rain) {
+  const section = new T.Shape()
+  section.moveTo(-0.5, -0.46)
+  for (const [x, y] of [
+    [-0.46, -0.5], [0.46, -0.5], [0.5, -0.46], [0.5, 0.46],
+    [0.46, 0.5], [-0.46, 0.5], [-0.5, 0.46],
+  ]) section.lineTo(x, y)
+  const stock = (steps) => new T.ExtrudeGeometry(section, { depth: 1, steps, bevelEnabled: false })
+    .translate(0, 0, -0.5).rotateY(Math.PI / 2)
+  const sleepers = stock(6), railing = stock(1)
+  const wood = new T.MeshLambertMaterial()
+  wood.onBeforeCompile = (shader) => {
+    shader.uniforms.grainMap = { value: maps.ash }
+    shader.uniforms.patina = { value: maps.bark }
+    shader.uniforms.rain = rain
+    const vary = 'varying vec3 board; varying vec2 faceST; varying float endCut, offsetSeed, edge;\n'
+    shader.vertexShader = vary + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+      #include <begin_vertex>
+      vec3 size=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+      board=position*size;
+      endCut=abs(normal.x);
+      float key=fract(float(gl_InstanceID)*.1031);
+      key*=key+33.33;
+      offsetSeed=fract(key*(key+key));
+      // A few millimetres of loss on the uphill face and top bevel.
+      // Leave both bearing ends, the centre and every stake in place.
+      if(size.z>.15 && position.y>.4 && abs(position.x)>.04 && abs(position.x)<.49) {
+        float loss=smoothstep(.31,.98,fract(offsetSeed*19.3+position.x*8.8));
+        transformed.y-=.011*loss/size.y;
+        transformed.z-=.076*position.z*loss;
+      }
+      // Project across the chamfer as well as the flat sides.
+      faceST=vec2(board.x,board.y+(normal.y*normal.z>0.?-board.z:board.z));
+      edge=instanceMatrix[0].y>.85*size.x?position.x:position.y;
+      `,
+    )
+    shader.fragmentShader = 'uniform sampler2D grainMap, patina; uniform float rain;\n' + vary +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+        #include <color_fragment>
+        vec2 uv=faceST*vec2(1.7,2.15)+vec2(offsetSeed,offsetSeed*8.);
+        vec2 knot=fract(uv*vec2(.69,1.45))-.5;
+        float radius=length(knot*vec2(5.7,4.3))*(.94+.82*fract(offsetSeed*23.));
+        uv.y+=.044*exp(-radius*radius)+.008*sin(uv.x*9.);
+        float fibre=texture2D(grainMap,uv).g;
+        float stain=texture2D(patina,uv.yx*vec2(.86,.43)).r;
+        float tone=clamp(.81+4.3*(fibre-.38)+1.65*(stain-.11),.31,1.48);
+        tone*=mix(1.,.37+.63*smoothstep(.046,.52,radius),smoothstep(.42,.86,offsetSeed));
+        if(endCut>.5){
+          float r=length(board.yz+vec2(.016,offsetSeed*.072));
+          float fade=1.-smoothstep(.001,.008,fwidth(r));
+          tone=.69+fade*.19*sin(530.*r+stain*6.)+.6*(stain-.12);
+        }
+        float cut=abs(knot.y+.036*sin(uv.x*8.+offsetSeed*21.)+.29*offsetSeed+(.26-offsetSeed*.45)*knot.x);
+        tone*=1.-smoothstep(.53,.81,fract(offsetSeed*17.))*.77*(1.-smoothstep(.005,.021,cut))*(1.-smoothstep(.02,.13,fwidth(cut)))*smoothstep(.22,.47,knot.x);
+        float wear=smoothstep(.39+clamp(stain-.11,-.075,.061),.495,edge);
+        // Packed soil and the two stake bearings shade the riser ends.
+        float bearing=abs(abs(board.x)-.685);
+        tone*=1.-.58*(1.-smoothstep(.032,.105,bearing))*(1.-wear);
+        float bleach=smoothstep(.082,.2,stain+.057*sin(uv.x*4.+uv.y*6.)+.08*(offsetSeed-.5));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.339,.29),bleach*.53);
+        float foot=smoothstep(.18,.53,edge+stain*.31);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.39,.34,.27),.29*wear);
+        diffuseColor.rgb*=tone*(.35+.65*foot)*(1.-.48*rain);
+        `,
+      ).replace(
+        '#include <opaque_fragment>',
+        `
+        float slope=dot(normal,viewMatrix[1].xyz);
+        float sheen=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+        float film=smoothstep(.08,.174,stain+.91*(fibre-.37));
+        vec3 sky=vec3(.094,.117,.139)*(.47+length(reflectedLight.indirectDiffuse));
+        outgoingLight+=rain*sky*(.11+.94*sheen+.44*smoothstep(.55,.94,slope))*(.23+.68*film*film);
+        #include <opaque_fragment>
+        `,
+      )
+  }
+  return (count, cap = false) => {
+    const mesh = new T.InstancedMesh(cap ? railing : sleepers, wood, count)
+    mesh.castShadow = mesh.receiveShadow = true
+    return mesh
+  }
+}
+
+// Trap small pieces of gravel against the next riser and along the
+// cheeks. The path mask and level surface underneath remain continuous.
+function trailGravel(scene, steps, rain) {
+  const scatter = random(6319)
+  const shape = new T.IcosahedronGeometry(1)
+  // Retain small facets while softening the hard triangular silhouette
+  // of the highlights. Darken the buried half against the fill.
+  const { normal, position } = shape.attributes
+  const direction = new T.Vector3(), point = new T.Vector3()
+  const shade = []
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i)
+    direction.fromBufferAttribute(normal, i).lerp(point, 0.6).normalize()
+    normal.setXYZ(i, direction.x, direction.y, direction.z)
+    const k = 0.49 + 0.51 * T.MathUtils.smoothstep(point.y, -0.14, 0.72)
+    shade.push(k, k, k)
+  }
+  shape.setAttribute('color', new T.Float32BufferAttribute(shade, 3))
+  const material = new T.MeshLambertMaterial({ vertexColors: true })
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.rain = rain
+    shader.fragmentShader = 'uniform float rain;\n' + shader.fragmentShader.replace(
+      '#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=1.-.37*rain;',
+    )
+  }
+  const o = new T.Object3D()
+  for (const group of sectionGroups(steps)) {
+    const chips = new T.InstancedMesh(shape, material, group.length * 54)
+    let i = 0
+    for (const [x, lower, z, a, , top] of group) {
+      for (let j = 0; j < 54; j++) {
+        const spill = j < 16
+        const shoulder = j >= 38
+        const side = j % 2 ? 1 : -1
+        const t = shoulder ? side * (0.603 + scatter() * 0.233)
+          : j < 21 ? side * (0.49 + scatter() * 0.174) : scatter() * 1.23 - 0.615
+        const d = spill ? -0.085 - scatter() * 0.068 : shoulder ? -0.196 + scatter() * 0.32 : 0.097 + scatter() * 0.29
+        const size = 0.014 + scatter() ** 2 * (shoulder ? 0.052 : 0.038)
+        const X = x + Math.cos(a) * t + Math.sin(a) * d
+        const Z = z - Math.sin(a) * t + Math.cos(a) * d
+        const bed = shoulder ? grade(X, Z) : spill ? lower + 0.038 + (d + 0.17) * 0.44 : top - 0.013
+        o.position.set(X, bed - size * (0.08 + 0.23 * scatter()), Z)
+        o.rotation.set(scatter() * 0.5, scatter() * 6, scatter() * 0.5)
+        o.scale.set(size, size * (0.34 + scatter() * 0.39), size * (0.41 + scatter() * 0.76))
+        o.updateMatrix()
+        chips.setMatrixAt(i, o.matrix)
+        chips.setColorAt(i++, tint(j % 3 ? 0x948574 : 0x766e63, 0.53 + scatter() * 0.83))
+      }
+    }
+    chips.receiveShadow = true
+    chips.computeBoundingSphere()
+    chips.userData.shoreSection = true
+    scene.add(chips)
+  }
+}
+
 // Embed timber risers in the bank. Walking still follows surveyed grade.
-export function trailSteps(scene, { steps, paths }, maps) {
+export function trailSteps(scene, { steps, paths }, maps, rain = { value: 0 }) {
   const gravel = [],
     indices = [],
     colors = [],
-    uv = []
+    uv = [],
+    tread = []
   for (const path of paths) {
     let last
-    for (const { a, b, c, u, y, v, angle, step } of path) {
+    for (const [j, { a, b, c, u, y, v, angle, step }] of path.entries()) {
+      const landing = step && !path[j + 1]?.step
       const start = gravel.length / 3
       for (const [x, z, elevation, yaw] of [
         [a, c, b, last ?? angle],
         [u, v, y, angle],
       ]) {
-        for (const t of [-1, -0.76, 0, 0.76, 1]) {
+        const lip = step ? 0.877 : 0.76
+        for (const t of [-1, -lip, 0, lip, 1]) {
           const side = t * 0.78,
             X = x + side * Math.cos(yaw),
             Z = z - side * Math.sin(yaw)
@@ -275,43 +423,110 @@ export function trailSteps(scene, { steps, paths }, maps) {
           const level = step ? y + 0.038 : grade(X, Z) + 0.019
           const base = edge ? Math.min(grade(X, Z) - 0.09, level - 0.14) : level
           gravel.push(X, base, Z)
-          uv.push(X * 0.61, Z * 0.61)
+          uv.push(X * 0.79, Z * 0.79)
+          // Positive stations run across a tread. Offset the last one
+          // by two for a softened junction with the descending path.
+          const station = elevation === y ? 1 : 0
+          tread.push(t, step ? station + (landing ? 2 : 0) : -1)
           const k =
-            (edge ? 0.32 : Math.abs(t) > 0.7 ? 0.79 : 1.12) * (step && elevation === y ? 0.77 : 1)
-          colors.push(1.28 * k, 1.19 * k, 1.06 * k)
+            (edge ? 0.26 : Math.abs(t) > 0.7 ? 0.83 : 1.37) * (step && elevation === y ? 0.77 : 1)
+          colors.push(0.96 * k, 1.09 * k, 1.31 * k)
         }
       }
       for (let i = start; i < start + 4; i++) indices.push(i, i + 5, i + 1, i + 1, i + 5, i + 6)
       last = angle
     }
   }
+  // Continue the shoulder along the grade between risers. Bury the
+  // outer edge beyond the stake, including where the bank rises across it.
+  for (const path of paths) {
+    for (const [j, { a, c, u, v, angle, step }] of path.entries()) {
+      if (!step) continue
+      const toe = path[j - 1]?.step ? 0.06 : 0.46
+      for (const side of [-1, 1]) {
+        const start = gravel.length / 3
+        for (const [x, z] of [[a - toe * Math.sin(angle), c - toe * Math.cos(angle)], [u, v]]) {
+          const width = 1.02 + 0.22 * Math.sin(x * 13 + z * 21)
+          for (const t of [0.005, 0.16, 0.635, width]) {
+            const X = x + side * t * Math.cos(angle)
+            const Z = z - side * t * Math.sin(angle)
+            const end = x === u && z === v && !path[j + 1]?.step
+            const elevation = grade(X, Z) + (t < 0.05 || t === width || end ? -0.008 : 0.021)
+            gravel.push(X, elevation, Z)
+            uv.push(X * 0.79, Z * 0.79)
+            tread.push(t, -0.5)
+            colors.push(1.08, 1.11, 1.17)
+          }
+        }
+        for (let i = start; i < start + 3; i++) indices.push(i, i + 4, i + 1, i + 1, i + 4, i + 5)
+      }
+    }
+  }
+  // Gravel collects against the downhill face and spills around both
+  // stakes. Fade the outside and the toe of each fan into the bank.
+  const fan = [-0.76, -0.65, -0.51, -0.25, 0, 0.25, 0.51, 0.65, 0.76]
+  for (const [x, lower, z, a, , top] of steps) {
+    const start = gravel.length / 3
+    for (const d of [-0.31, -0.17, -0.065]) {
+      for (const across of fan) {
+        const X = x + across * Math.cos(a) + d * Math.sin(a)
+        const Z = z - across * Math.sin(a) + d * Math.cos(a)
+        const soil = grade(X, Z)
+        const t = Math.abs(across)
+        const mound = (0.036 + 0.048 * t) * (0.88 + 0.13 * Math.cos(X * 33 + Z * 7))
+        const lip = d < -0.25 || t > 0.7 ? -0.06 : d < -0.1 ? 0.005 : mound
+        // Let rising soil cover the spill. Lifting it to grade leaves
+        // pointed ridges on the high side of a cross-slope.
+        const base = Math.min(lower + 0.038, top - 0.12)
+        gravel.push(X, t > 0.7 ? Math.min(base, soil) + lip : base + lip, Z)
+        uv.push(X * 0.79, Z * 0.79)
+        tread.push(across * 0.81, d < -0.1 ? 0.5 : 1)
+        const shade = t > 0.59 && d > -0.25 ? 0.82 : 1.21
+        colors.push(shade, shade * 1.03, shade * 1.07)
+      }
+    }
+    const n = fan.length
+    for (let j = 0; j < 2; j++) {
+      for (let i = start + j * n; i < start + (j + 1) * n - 1; i++)
+        indices.push(i, i + n, i + 1, i + 1, i + n, i + n + 1)
+    }
+  }
   if (indices.length) {
-    const bed = mesh(scene, gravel, indices, colors, { map: maps.wash })
+    const bed = mesh(scene, gravel, indices, colors, { map: maps.wash, normalMap: maps.washNormal ?? null })
     bed.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    bed.geometry.setAttribute('tread', new T.Float32BufferAttribute(tread, 2))
+    bed.material.normalScale.setScalar(1.43)
+    bed.material.onBeforeCompile = (shader) => {
+      shader.uniforms.rain = rain
+      shader.vertexShader = 'attribute vec2 tread; varying vec2 fill;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nfill=tread;',
+      )
+      shader.fragmentShader = 'uniform float rain; varying vec2 fill;\n' + shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+        #include <map_fragment>
+        vec3 grit=texture2D(map,vMapUv*1.93).rgb;
+        // The worn-soil mask continues underneath the loose path.
+        float margin=texture2D(map,vMapUv*.39).r;
+        bool bank=fill.y<0. && fill.y>-.75;
+        float edge=bank?.62+.22*(margin-.09):.16+.61*smoothstep(.069,.195,margin);
+        if(fill.y<0. && abs(fill.x)>edge+.43*grit.g) discard;
+        bool landing=fill.y>1.5;
+        float station=landing?fill.y-2.:fill.y;
+        if(landing && station>.58+1.53*grit.g+margin-.13*abs(fill.x)) discard;
+        float joint=fill.y<0.?0.:smoothstep(.22,.38,abs(station-.5));
+        if(landing) joint*=1.-smoothstep(.22,.55,station);
+        float side=fill.y<0.?0.:smoothstep(.61,.9,abs(fill.x));
+        float track=1.-smoothstep(.1,.59,abs(fill.x));
+        float damp=bank?mix(.63,.24,smoothstep(.27,.71,fill.x)):.72;
+        diffuseColor.rgb*=(.38+4.63*grit)*(1.-damp*rain)*(.99-.43*max(joint,side)-.12*track);
+        `,
+      )
+    }
   }
   if (!steps.length) return
-  const wood = new T.MeshLambertMaterial()
-  wood.onBeforeCompile = (shader) => {
-    shader.uniforms.timber = { value: maps.bark }
-    shader.vertexShader =
-      'varying vec3 crossTie;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\ncrossTie=position;',
-      )
-    shader.fragmentShader =
-      'uniform sampler2D timber; varying vec3 crossTie;\n' +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
-      #include <color_fragment>
-      vec2 grain=vec2(crossTie.y*.13+crossTie.z*.1,crossTie.x*.48);
-      diffuseColor.rgb*=(.32+texture2D(timber,grain).rgb*4.5)*mix(.36,1.,smoothstep(-.35,.65,crossTie.y));
-    `,
-      )
-  }
-  // Carry a single handrail along longer flights. Break at a landing
-  // and on the last riser, so short runs remain open on both sides.
+  // Carry one cap between posts, with a splice at each bearing. Break
+  // at a landing, retaining the short open flights on steep banks.
   const rails = []
   for (const path of paths) {
     let run = []
@@ -322,53 +537,93 @@ export function trailSteps(scene, { steps, paths }, maps) {
         continue
       }
       if (run.length >= 5) {
-        for (let j = 0; j < run.length; j++) {
-          const start = run[j]
-          if (j % 3 === 0 || j === run.length - 1)
-            rails.push([start, start.clone().add(new T.Vector3(0, -1.34, 0)), 0.094])
-          if (j) rails.push([run[j - 1], start, 0.087])
+        const spans = Math.round((run.length - 1) / 3)
+        let previous
+        for (let j = 0; j <= spans; j++) {
+          const p = run[Math.round(j * (run.length - 1) / spans)]
+          const next = j === spans ? p : run[Math.round((j + 1) * (run.length - 1) / spans)]
+          const tangent = next.clone().sub(previous ?? p)
+          rails.push([p, null, Math.atan2(-tangent.z, tangent.x)])
+          if (previous) rails.push([previous, p])
+          previous = p
         }
       }
       run = []
     }
   }
-  const sleepers = new T.InstancedMesh(new T.BoxGeometry(), wood, steps.length * 5 + rails.length)
+  const timber = trailTimber(maps, rain)
   const o = new T.Object3D()
-  let i = 0
-  for (const [x, , z, a, h, top] of steps) {
-    o.rotation.y = a
-    // Two short stringer sections carry the edges of each timber
-    // between adjacent treads and disappear into the bank on the high side.
-    for (const side of [0, -1, 1, -2, 2]) {
-      const rail = Math.abs(side) === 2
-      const across = rail ? Math.sign(side) * 0.79 : side * 0.67
-      const back = rail ? -0.26 : 0
-      o.position.set(
-        x + across * Math.cos(a) - back * Math.sin(a),
-        top - h * 0.5 + (rail ? 0.018 : 0),
-        z - across * Math.sin(a) - back * Math.cos(a),
-      )
-      o.scale.set(
-        side ? 0.085 : 1.51,
-        h + (rail ? 0 : side ? 0.14 : 0),
-        rail ? 0.58 : side ? 0.094 : 0.22,
-      )
-      o.updateMatrix()
-      sleepers.setMatrixAt(i, o.matrix)
-      sleepers.setColorAt(i++, tint(side ? 0x594330 : 0x967753, 0.91 + 0.15 * Math.sin(top * 5)))
-    }
-  }
-  const up = new T.Vector3(0, 1, 0)
-  for (const [a, b, r] of rails) {
-    o.position.lerpVectors(a, b, 0.5)
-    o.scale.set(r, a.distanceTo(b) + 0.038, r)
-    o.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize())
+  function put(mesh, i, color) {
     o.updateMatrix()
-    sleepers.setMatrixAt(i, o.matrix)
-    sleepers.setColorAt(i++, tint(0xb4976a))
+    mesh.setMatrixAt(i, o.matrix)
+    mesh.setColorAt(i, tint(color, 0.92 + 0.245 * Math.sin(i * 7.81)))
   }
-  sleepers.castShadow = sleepers.receiveShadow = true
-  scene.add(sleepers)
+  // Keep the continuous rail silhouette in the distance, and cull
+  // sleepers with the local gravel instead of drawing the whole lake.
+  for (const group of sectionGroups(steps)) {
+    const ties = timber(group.length * 5)
+    let i = 0
+    for (const [x, , z, a, h, top] of group) {
+      for (const side of [0, -1, 1, -2, 2]) {
+        const cheek = Math.abs(side) === 2
+        const across = cheek ? Math.sign(side) * 0.698 : side * 0.685
+        const back = cheek ? -0.249 : side ? 0.117 : 0
+        o.position.set(
+          x + across * Math.cos(a) - back * Math.sin(a),
+          top - h * 0.5 - (cheek ? 0.193 : side ? 0 : 0.13),
+          z - across * Math.sin(a) - back * Math.cos(a),
+        )
+        if (cheek) {
+          o.rotation.set(0, a + Math.PI / 2, 0)
+          o.scale.set(0.31, h + 0.19, 0.113)
+        } else if (side) {
+          o.rotation.set(0, a, Math.PI / 2)
+          o.scale.set(h + 0.034 + 0.017 * Math.sin(i * 2.3), 0.084, 0.079)
+        } else {
+          o.rotation.set(0, a, 0)
+          o.scale.set(1.51, h + 0.26, 0.159)
+        }
+        put(ties, i++, cheek ? 0x88715a : side ? 0xa79074 : 0xa38c71)
+      }
+    }
+    ties.computeBoundingSphere()
+    ties.userData.shoreSection = true
+    scene.add(ties)
+  }
+  trailGravel(scene, steps, rain)
+  if (!rails.length) return
+  const railing = timber(rails.length, true)
+  // Paired galvanized straps and two through-bolts at each bearing.
+  const count = rails.filter(([, b]) => !b).length
+  const straps = new T.InstancedMesh(
+    mergeGeometries([
+      ...[-1, 1].map((s) => new T.BoxGeometry(0.053, 0.15, 0.007).translate(0, -0.068, s * 0.048)),
+      ...[0, -0.116].map((y) => new T.CylinderGeometry(0.012, 0.012, 0.117, 6)
+        .rotateX(Math.PI / 2).translate(0, y, 0)),
+    ]),
+    new T.MeshLambertMaterial({ color: 0x393a36 }),
+    count,
+  )
+  let bearing = 0, member = 0
+  for (const [a, b, yaw] of rails) {
+    if (b) {
+      const delta = b.clone().sub(a)
+      o.position.lerpVectors(a, b, 0.5)
+      o.rotation.set(0, Math.atan2(-delta.z, delta.x), Math.asin(delta.y / delta.length()))
+      o.scale.set(delta.length() + 0.026, 0.09, 0.104)
+    } else {
+      o.position.copy(a)
+      o.rotation.set(0, yaw, 0)
+      o.scale.setScalar(1)
+      o.updateMatrix()
+      straps.setMatrixAt(bearing++, o.matrix)
+      o.position.y -= 0.686
+      o.rotation.set(0, yaw, Math.PI / 2)
+      o.scale.set(1.326, 0.091, 0.091)
+    }
+    put(railing, member++, b ? 0xb6a48b : 0x958069)
+  }
+  scene.add(railing, straps)
 }
 
 function shoreline(scene, dormant, maps, marks, rain) {
@@ -813,7 +1068,7 @@ export function landscape(scene, month, survey, maps) {
       marks.stamp(x, z, size * 0.19, -69)
       marks.stamp(x, z, 0.78 + size * 0.043, -114)
     }
-  trailSteps(scene, marks, maps)
+  trailSteps(scene, marks, maps, survey.rain)
   // Interpolate the same baked woodland and building shadows over the
   // additional vertices, even where the ground colour is overridden.
   const { position, color, cover } = terrain.attributes

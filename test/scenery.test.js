@@ -94,10 +94,27 @@ test('trail construction gives steep sections level fill and finite timber trans
   const scene = new Scene()
   const marks = groundMarks([], height)
   trailSteps(scene, marks, { wash: null, bark: null })
-  const timber = scene.children.find((m) => m.isInstancedMesh)
   const bed = scene.children.find((m) => !m.isInstancedMesh).geometry
-  assert.ok(timber.count && timber.instanceMatrix.array.every(Number.isFinite))
-  assert.ok(timber.instanceColor.array.every(Number.isFinite))
+  const transform = new Matrix4()
+  const remaining = new Set(marks.steps)
+  for (const group of scene.children.filter((m) => m.userData.shoreSection)) {
+    assert.ok(Number.isFinite(group.boundingSphere.radius))
+    assert.ok(group.instanceMatrix.array.every(Number.isFinite))
+    assert.ok(group.instanceColor.array.every(Number.isFinite))
+    if (!group.castShadow) continue
+    for (let i = 0; i < group.count; i += 5) {
+      group.getMatrixAt(i, transform)
+      const nose = new Vector3(0, 0.5, 0).applyMatrix4(transform)
+      const step = marks.steps.find(([x, , z, , , top]) => Math.hypot(nose.x - x, nose.y - top, nose.z - z) < 0.0001)
+      assert.ok(remaining.delete(step))
+      for (const side of [1, 2]) {
+        group.getMatrixAt(i + side, transform)
+        const stake = new Vector3(0.5, 0, 0).applyMatrix4(transform)
+        assert.ok(stake.y > nose.y && stake.y < nose.y + 0.06)
+      }
+    }
+  }
+  assert.equal(remaining.size, 0)
   const positions = bed.attributes.position
   assert.ok(positions.array.every(Number.isFinite))
   assert.ok(bed.index.array.every((i) => i < positions.count))
@@ -111,6 +128,36 @@ test('trail construction gives steep sections level fill and finite timber trans
     i += 10
   }
   assert.ok(level > 0)
+})
+
+test('a turning handrail bears on strapped posts at every splice', () => {
+  const scene = new Scene()
+  const path = Array.from({ length: 7 }, (_, i) => {
+    const angle = 0.05 * i
+    const a = 10 * (1 - Math.cos(angle)), c = 10 * Math.sin(angle)
+    return { a, b: i * 0.2, c, angle, step: true, y: (i + 1) * 0.2,
+      u: a + Math.sin(angle) * 0.5, v: c + Math.cos(angle) * 0.5 }
+  })
+  const steps = path.map(({ a, b, c, y, angle }) => [a, b, c, angle, 0.42, y + 0.053])
+  trailSteps(scene, { paths: [path], steps }, { wash: null })
+  const [timber, straps] = scene.children.filter((m) => m.isInstancedMesh && !m.userData.shoreSection)
+  assert.equal(straps.count, 3)
+  const contacts = [], ends = []
+  const transform = new Matrix4()
+  for (let i = 0; i < timber.count; i++) {
+    timber.getMatrixAt(i, transform)
+    const axis = new Vector3().setFromMatrixColumn(transform, 0).normalize()
+    if (axis.y > 0.9) contacts.push(new Vector3(0.5, 0, 0).applyMatrix4(transform))
+    else for (const x of [-0.5, 0.5]) ends.push(new Vector3(x, 0, 0).applyMatrix4(transform))
+  }
+  assert.equal(contacts.length, 3)
+  assert.equal(ends.length, 4)
+  for (let i = 0; i < straps.count; i++) {
+    straps.getMatrixAt(i, transform)
+    const seat = new Vector3().setFromMatrixPosition(transform)
+    assert.ok(contacts[i].distanceTo(seat) < 0.03)
+    assert.equal(ends.filter((end) => end.distanceTo(seat) < 0.015).length, i === 1 ? 2 : 1)
+  }
 })
 
 function mockCanvas(t) {
