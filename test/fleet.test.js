@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { landFish } from '../src/landing.js'
 import { Box3, Group, PerspectiveCamera, Raycaster, Scene, ShaderLib, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { boatWeather } from '../src/boat-finishes.js'
 import { boats } from '../src/models.js'
 import { fleetTypes, placements, canSail } from '../src/fleet.js'
 import { offset, initLake, siteDocks, random, start, depth } from '../src/lake.js'
@@ -66,6 +67,32 @@ test('the installed shader accepts each fleet finish and wet settings stay share
       assert.equal(clone.children[i].material, mesh.material)
       assert.equal(clone.children[i].geometry, mesh.geometry)
     })
+  }
+})
+
+test('rain changes shared boat finishes and clearing skies restore dry values', () => {
+  const rain = boatWeather(scene)
+  const dry = new Map()
+  for (const boat of fleet) {
+    boat.getObjectByName(boat.name + 'Hull').traverse(({ material }) => {
+      if (material) dry.set(material, [material.roughness, material.color.clone()])
+    })
+  }
+  rain(true)
+  for (const [material, [roughness, color]] of dry) {
+    if (material.name === 'Fabric' || material.transparent) {
+      assert.equal(material.roughness, roughness)
+      assert.ok(material.color.equals(color))
+    } else {
+      assert.ok(material.roughness < roughness)
+      if (material.name === 'Varnish' || material.name === 'Decking')
+        assert.ok(material.color.r < color.r)
+    }
+  }
+  rain(false)
+  for (const [material, [roughness, color]] of dry) {
+    assert.equal(material.roughness, roughness)
+    assert.ok(material.color.equals(color))
   }
 })
 

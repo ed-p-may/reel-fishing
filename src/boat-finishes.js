@@ -183,3 +183,23 @@ export function prepareFinishes(library, ash) {
   })
   return varnish
 }
+
+// Copies share a material. Cache its dry state once, then change it only on transitions.
+export function boatWeather(library) {
+  const finishes = new Set()
+  library.traverse(part => {
+    if (!part.isMesh || part.material.transparent || part.material.name === 'Fabric') return
+    part.material.userData.dryRoughness = part.material.roughness
+    finishes.add(part.material)
+  })
+  let raining
+  return wet => {
+    if (wet === raining) return
+    raining = wet
+    for (const material of finishes) {
+      const { wetRoughness = 0.22, dryRoughness, wetTint } = material.userData
+      material.roughness = raining ? wetRoughness : dryRoughness
+      if (wetTint) material.color.setScalar(raining ? wetTint : 1)
+    }
+  }
+}

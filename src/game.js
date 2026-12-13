@@ -1,3 +1,4 @@
+import { boatWeather } from './boat-finishes.js'
 import { landscapeMaps } from './textures.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { traffic } from './traffic.js'
@@ -45,13 +46,7 @@ async function run() {
   const player = lincoln(scene, weather.month, character.scene),
     fleet = boats(scene, craft.scene, maps.ash),
     birds = geese(scene)
-  const finishes = new Set()
-  craft.scene.traverse(part => {
-    if (!part.isMesh || part.material.transparent || part.material.name === 'Fabric') return
-    part.material.userData.dryRoughness = part.material.roughness
-    finishes.add(part.material)
-  })
-  let raining
+  const setBoatRain = boatWeather(craft.scene)
   controls = play(scene, camera, renderer, player, fleet, sky, weather, discoveries)
   function resize() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, 2100 / innerWidth))
@@ -90,15 +85,7 @@ async function run() {
         flock = point
     }
     controls.environment(dt, weather, flock, visitor)
-    if (raining !== !!weather.rain) {
-      // Copies share materials, so update each finish once when conditions change.
-      raining = !!weather.rain
-      for (const material of finishes) {
-        const { wetRoughness = 0.22, dryRoughness, wetTint } = material.userData
-        material.roughness = raining ? wetRoughness : dryRoughness
-        if (wetTint) material.color.setScalar(raining ? wetTint : 1)
-      }
-    }
+    setBoatRain(!!weather.rain)
     sky.update(weather, t, dt)
     sky.render(close)
     requestAnimationFrame(frame)

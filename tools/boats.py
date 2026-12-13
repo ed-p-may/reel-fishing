@@ -1156,7 +1156,7 @@ def finish(kind, name, color):
     if kind == "Kayak":
         if name.startswith(("Polyethylene", "Molded", "Channel")):
             return "Polymer"
-        if color in (rubber, deck, black):
+        if color in (rubber, deck, black) or name.startswith("Binding"):
             return "Fabric"
     if kind == "Canoe" and (color in (rubber, black) or name.startswith("Liner")):
         return "Fabric"
