@@ -94,9 +94,9 @@ async function run() {
       // Copies share materials, so update each finish once when conditions change.
       raining = !!weather.rain
       for (const material of finishes) {
-        material.roughness = weather.rain ? (material.userData.wetTint ? 0.16 : 0.22) : material.userData.dryRoughness
+        material.roughness = weather.rain ? (material.name === 'Polymer' ? 0.27 : material.userData.wetTint ? 0.16 : 0.22) : material.userData.dryRoughness
         if (material.userData.wetTint)
-          material.color.setScalar(weather.rain ? (material.name === 'Varnish' ? 0.19 : 0.36) : 1)
+          material.color.setScalar(weather.rain ? material.userData.wetTint : 1)
       }
     }
     sky.update(weather, t, dt)

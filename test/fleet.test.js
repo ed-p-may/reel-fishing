@@ -44,7 +44,7 @@ test('the marine finishes use the installed standard shader and share the ash bu
     finishes.add(material.name)
     const shader = { ...ShaderLib.standard }
     material.onBeforeCompile(shader)
-    assert.match(shader.vertexShader, /boatHeight = position.y/)
+    assert.match(shader.vertexShader, /boatPoint = position/)
     assert.match(shader.fragmentShader, /outgoingLight \+= reflection/)
     assert.match(shader.fragmentShader, /sampledDiffuseColor\.g/)
     assert.equal(!!material.userData.wetTint, material.name !== 'Hardware')
@@ -220,18 +220,41 @@ test('ships clear the dock, can be reboarded after jumping and respect their dra
 })
 
 test('both blades dip and Lincoln stays seated when the paddle is put away', () => {
-  const rig = get('Kayak').userData.rig
+  const { rig, details } = get('Kayak').userData
+  const hull = scene.getObjectByName('KayakHull')
+  const shaft = details.children.find(part => part.isGroup)
+  const checkClearance = () => {
+    shaft.updateMatrix()
+    for (const end of [-1, 1]) {
+      for (const edge of [-0.075, 0, 0.075]) {
+        const root = new Vector3(edge, edge ? 0.98 * end : 0, 0).applyMatrix4(shaft.matrix)
+        const tip = new Vector3(edge, 1.24 * end, 0).applyMatrix4(shaft.matrix)
+        const ray = new Raycaster(root, tip.clone().sub(root).normalize(), 0, root.distanceTo(tip))
+        assert.equal(ray.intersectObject(hull).length, 0, 'double paddle crossed the kayak')
+      }
+    }
+  }
+  checkClearance()
   const dips = new Set()
   for (let i = 0; i < 180; i++) {
     const pose = rig.update(1 / 60, true, 1, 0, false, j => dips.add(j))
+    checkClearance()
     if (i < 50) continue
     assert.equal(pose.seat, 1)
     assert.ok(Math.abs(pose.grips[0].distanceTo(pose.grips[1]) - 0.69) < 0.0001)
   }
   assert.equal(dips.size, 2)
-  for (let i = 0; i < 35; i++) rig.update(1 / 60, false)
+  for (let i = 0; i < 35; i++) {
+    rig.update(1 / 60, false)
+    checkClearance()
+  }
   assert.equal(rig.pose.seat, 1)
   assert.equal(rig.pose.driving, 0)
+  for (let i = 0; i < 100; i++) {
+    rig.update(1 / 60, i < 80, -1, 0, true)
+    checkClearance()
+  }
+  rig.stow()
 })
 
 test('same charge gives shorter seated casts, stays outside each bow and agrees with HUD', () => {

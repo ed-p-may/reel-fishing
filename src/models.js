@@ -1170,9 +1170,9 @@ function doubleBlade() {
 // The lake has no environment map. Approximate the sky and dark shoreline
 // reflected by the clear coat using the same lights as the rest of the lake.
 function marineFinish(shader) {
-  shader.vertexShader = 'varying float boatHeight;\n' + shader.vertexShader.replace(
-    '#include <begin_vertex>', '#include <begin_vertex>\nboatHeight = position.y;')
-  shader.fragmentShader = 'varying float boatHeight;\n' + shader.fragmentShader
+  shader.vertexShader = 'varying vec3 boatPoint;\n' + shader.vertexShader.replace(
+    '#include <begin_vertex>', '#include <begin_vertex>\nboatPoint = position;')
+  shader.fragmentShader = 'varying vec3 boatPoint;\n' + shader.fragmentShader
     .replace('#include <map_fragment>', `#include <map_fragment>
       #ifdef USE_MAP
         // Preserve ash grain after mip filtering.
@@ -1210,7 +1210,7 @@ function marineFinish(shader) {
       #else
         float sheen = smoothstep(0.1, 0.62, rim) * (1.0 - metalnessFactor);
         reflection += hemisphereLights[0].skyColor * sheen * (0.10 + 0.41 * glaze);
-        float aboveWater = smoothstep(0.1, 0.33, boatHeight);
+        float aboveWater = smoothstep(0.1, 0.33, boatPoint.y);
         // Keep saturated paint visible at grazing angles.
         vec3 tint = mix(clamp(6.0 * vColor.rgb, 0.06, 1.0), diffuseColor.rgb, 2.0 * metalnessFactor);
         #ifdef LACQUER
@@ -1218,6 +1218,17 @@ function marineFinish(shader) {
           tint = 0.46 * tint + vec3(0.085, 0.092, 0.112);
           reflection += hemisphereLights[0].skyColor * (0.45 + 0.57 * glaze)
             * (1.0 - smoothstep(0.0, 0.085, abs(elevation - 0.29)));
+        #endif
+        #ifdef POLYMER
+          // Speckled molded plastic and short scrapes along the rub strip.
+          vec3 p = boatPoint;
+          outgoingLight -= 0.84 * reflectedLight.directSpecular;
+          float mottling = sin(47.0*p.y + 13.0*p.z) * cos(28.0*p.z + 67.0*p.x);
+          float scuff = sin(p.y * 151.0 + 0.8 * sin(p.z * 8.2)) * cos(p.z * 32.0 + p.y * 14.0);
+          float edge = max(smoothstep(1.32, 1.64, abs(p.z)), 1.0 - smoothstep(0.06, 0.14, p.y));
+          float wear = smoothstep(0.71, 0.98, scuff) * edge;
+          outgoingLight *= 1.0 + 0.045 * mottling;
+          outgoingLight += hemisphereLights[0].skyColor * (vec3(0.039, 0.013, 0.004) * wear + 0.005 * rim);
         #endif
         reflection *= aboveWater * tint;
         outgoingLight = mix(reflectedLight.indirectDiffuse, outgoingLight, 0.65 + 0.35 * aboveWater);
@@ -1230,7 +1241,7 @@ function marineFinish(shader) {
 export function boats(scene, library, ash) {
   let varnish
   const finishes = new Map()
-  for (const kind of ['Row', 'Utility', 'Canoe']) library.getObjectByName(kind).traverse(part => {
+  for (const kind of ['Row', 'Utility', 'Canoe', 'Kayak']) library.getObjectByName(kind).traverse(part => {
     if (part.material?.name === 'Fabric') {
       // The woven seat and matte liner scatter light even when wet.
       if (!finishes.has(part.material)) finishes.set(part.material, new T.MeshLambertMaterial({
@@ -1239,12 +1250,15 @@ export function boats(scene, library, ash) {
       part.material = finishes.get(part.material)
       return
     }
-    if (!['Varnish', 'Hardware', 'Enamel', 'Lacquer'].includes(part.material?.name)) return
+    if (!['Varnish', 'Hardware', 'Enamel', 'Lacquer', 'Polymer'].includes(part.material?.name)) return
     const source = part.material
     if (!finishes.has(source)) finishes.set(source, source.clone())
     const material = part.material = finishes.get(source)
-    if (material.name !== 'Hardware') {
-      material.userData.wetTint = true
+    if (material.name === 'Polymer') {
+      material.defines.POLYMER = 1
+      material.userData.wetTint = 0.89
+    } else if (material.name !== 'Hardware') {
+      material.userData.wetTint = material.name === 'Varnish' ? 0.19 : 0.36
       if (material.name === 'Lacquer') material.defines.LACQUER = 1
       else material.roughness = material.name === 'Varnish' ? 0.265 : 0.31
     }
@@ -1258,6 +1272,7 @@ export function boats(scene, library, ash) {
   })
   const oar = blade(false, varnish)
   const paddle = blade(true, varnish)
+  const double = doubleBlade()
   // Clone transforms only. All copies share the embedded hull meshes and finishes.
   return placements().map(({ kind, dock, side }) => {
     const spec = fleetTypes[kind]
@@ -1275,7 +1290,9 @@ export function boats(scene, library, ash) {
     const details = group(boat)
     const edge = -side * spec.beam * 0.43
     const tie = [-side * 1.43, 0.57, -1.6]
-    const mooring = kind === 'Canoe'
+    const mooring = kind === 'Kayak'
+      ? piping(details, 0xc7a779, 0.012, [0, 0.35, -1.49], [-side * 0.48, 0.39, -1.57], tie)
+      : kind === 'Canoe'
       ? piping(details, 0xc7a779, 0.012, [0, 0.56, -1.91], [-side * 0.48, 0.49, -1.77], tie)
       : kind === 'Row' || kind === 'Utility'
       ? piping(details, 0xc7a779, 0.013, [0, 0.54, kind === 'Row' ? -1.87 : -1.80], [-side * 0.29, 0.54, -1.81],
@@ -1283,7 +1300,7 @@ export function boats(scene, library, ash) {
       : piping(details, 0xc7a779, 0.013, [edge, spec.deck, -0.29 * spec.length],
           [(edge - side * 1.43) / 2, 0.35, -1.56], tie)
     const shafts = []
-    if (kind === 'Kayak') shafts.push(doubleBlade())
+    if (kind === 'Kayak') shafts.push(double.clone())
     if (kind === 'Canoe') shafts.push(paddle.clone())
     if (kind === 'Row' || kind === 'Utility') {
       shafts.push(oar.clone(), oar.clone())
