@@ -1,3 +1,4 @@
+import { prepareFinishes } from './boat-finishes.js'
 import { gait, rowingRig, restSeconds } from './motion.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -1093,7 +1094,7 @@ function blade(canoe, varnish) {
   const grip = canoe ? 0 : -0.65
   tube(shaft, varnish ? 0xfff8ef : 0xd9a568, [0, grip, 0], [0, 1.42, 0], 0.021, 0.015)
   tube(shaft, varnish ? 0xe9c8b3 : 0x884325, [0, grip - 0.014, 0], [0, grip + 0.135, 0], 0.023)
-  if (canoe) ball(shaft, 0x683d25, 0, 0, 0, 0.067, 0.024, 0.027)
+  if (canoe) ball(shaft, 0xfff1d2, 0, 0, 0, 0.067, 0.024, 0.027)
   else {
     tube(shaft, 0x4a362b, [0, -0.056, 0], [0, 0.106, 0], 0.027)
     tube(shaft, 0xb18e51, [0, -0.06, 0], [0, -0.037, 0], 0.033)
@@ -1124,7 +1125,7 @@ function blade(canoe, varnish) {
     ],
     12,
   )
-  loft(
+  if (!canoe) loft(
     shaft,
     0x283e42,
     [
@@ -1167,15 +1168,28 @@ function doubleBlade() {
   return shaft
 }
 
+// Local fairlead and cleat positions match the fittings in tools/boats.py.
+function dockLine(details, kind, side) {
+  const tie = [-side * 1.43, 0.57, -1.6]
+  const line = (...points) => piping(details, 0xc7a779,
+    kind === 'Kayak' || kind === 'Canoe' ? 0.012 : 0.013, ...points, tie)
+  switch (kind) {
+    case 'Pontoon': return line([-side * 1.089, 0.6, -2.945], [-side * 1.19, 0.617, -3.06],
+      [-side * 1.323, 0.548, -2.945])
+    case 'Dual': return line([-side * 0.97, 0.637, -1.55], [-side * 1.12, 0.617, -1.56])
+    case 'Bass': return line([-side * 0.835, 0.52, -1.55], [-side * 1, 0.525, -1.56])
+    case 'Kayak': return line([0, 0.35, -1.49], [-side * 0.48, 0.39, -1.57])
+    case 'Canoe': return line([0, 0.56, -1.91], [-side * 0.48, 0.49, -1.77])
+    default: return line([0, 0.54, kind === 'Row' ? -1.87 : -1.8], [-side * 0.29, 0.54, -1.81],
+      [-side * 0.83, 0.46, -1.7])
+  }
+}
+
 export function boats(scene, library, ash) {
-  let varnish
-  library.getObjectByName('Row').traverse(part => {
-    if (part.material?.name === 'Varnish') {
-      varnish = part.material
-      varnish.map = ash ?? null
-    }
-  })
-  const oars = new Map()
+  const varnish = prepareFinishes(library, ash)
+  const oar = blade(false, varnish)
+  const paddle = blade(true, varnish)
+  const double = doubleBlade()
   // Clone transforms only. All copies share the embedded hull meshes and finishes.
   return placements().map(({ kind, dock, side }) => {
     const spec = fleetTypes[kind]
@@ -1191,19 +1205,11 @@ export function boats(scene, library, ash) {
     boat.position.set(point.x, 0, point.z)
     boat.rotation.y = -dock.yaw
     const details = group(boat)
-    const edge = -side * spec.beam * 0.43
-    const tie = [-side * 1.43, 0.57, -1.6]
-    const mooring = kind === 'Row'
-      ? piping(details, 0xc7a779, 0.013, [0, 0.54, -1.87], [-side * 0.29, 0.54, -1.81],
-          [-side * 0.83, 0.46, -1.7], tie)
-      : piping(details, 0xc7a779, 0.013, [edge, spec.deck, -0.29 * spec.length],
-          [(edge - side * 1.43) / 2, 0.35, -1.56], tie)
+    const mooring = dockLine(details, kind, side)
     const shafts = []
-    if (kind === 'Kayak') shafts.push(doubleBlade())
-    if (kind === 'Canoe') shafts.push(blade(true))
+    if (kind === 'Kayak') shafts.push(double.clone())
+    if (kind === 'Canoe') shafts.push(paddle.clone())
     if (kind === 'Row' || kind === 'Utility') {
-      if (!oars.has(kind)) oars.set(kind, blade(false, kind === 'Row' ? varnish : null))
-      const oar = oars.get(kind)
       shafts.push(oar.clone(), oar.clone())
     }
     if (shafts.length) details.add(...shafts)

@@ -28,12 +28,19 @@ pnpm build
 
 Compare the types in the [browser checks](TECH-STACK.md#verification-by-area). For a placement change test departures from both sides of a dock, approaching a parked boat, and switching to the other boat. Collision checks must agree on clearance whichever hull is active.
 
+### Hulls and moving parts
+
+- [powerboats.py](../tools/powerboats.py) supplies the level casting decks, fitted lockers, rounded upholstery and trolling motor. On the fish/ski boat, keep both instruments and consoles in the fixed hull. Only the seat and pedestal move along the 620 mm track. Leave the pontoon’s center boarding paths open on both sides.
+- [The rig](../src/motion.js) lifts the oars over the gunwales and the double paddle above the kayak backrest before turning it. Test pickup and stow as well as full strokes. Match each mooring in [models.js](../src/models.js) to the handles and cleats in the exported model.
+- [boat-finishes.js](../src/boat-finishes.js) binds the shared materials before cloning the fleet. The exporter groups fittings by finish and bakes color and soft contact shading into vertices. It keeps the screen transparent. The game adds view-dependent highlights from the lake lights. The `boatWeather` updater changes roughness and tint once per shared material when rain starts or stops. Check the pale decks for shadow bands and the fence ribs for shimmer at a distance.
+- Both rowboats, the canoe, their moving blades and the pontoon deck share [one ash image](#wooden-rowboat) for color and bump. The pontoon uses a paler, rougher finish. The [texture loader](../src/textures.js) embeds the map once with mirrored wrapping. The exported GLB alone shows the tint without the grain.
+
 ## Wooden rowboat
 
 [Rowboat construction](../tools/rowboat.py) runs inside the fleet generator above. It builds only the six `Row` hulls’ common model. The motor rowboat is `Utility`. Stations run from −1 at the stern to +1 at the bow. Keep floorboards inside the frames, fit bench ends to the changing beam and check the blade sweep against the knees. The bow cleat carries the mooring. The oarlock centers match [the rig pivots](../src/motion.js) after converting Blender +Y to game −Z.
 
 - **Editable model.** Open the packed ash material in Blender’s material preview. Each member has its own grain direction and offset. One repeat spans 450 mm. The three wood tints share the same image.
-- **Game.** The exporter keeps the UVs and bakes tint, edge wear and soft contact shadows into vertex colors. The four hull finishes are Varnish, Enamel, Hardware and Matte. [The texture loader](../src/textures.js) embeds [ash.webp](../data/materials/ash.webp) once with mirrored wrapping. [The fleet](../src/models.js) assigns it to Varnish, including the moving oars. The exported GLB alone shows the tint without the grain. Check both rain and dry weather when changing roughness.
+- **Game.** The four rowboat hull finishes are Varnish, Enamel, Hardware and Matte. Compare the moving oars with the stationary thwarts in dry weather and rain. The shared [ash.webp](../data/materials/ash.webp) supplies both wood grain and relief.
 - **Source.** Original text-only Nano Banana generation, 13 December 2026, via the signed-in Antigravity image generator. The tool did not identify the image model version. The brief called for 450 mm of continuous honey-toned white ash with horizontal grain, diffuse color only. The original JPEG stays private. The tracked 1024² WebP is the rebuild input. To repeat the conversion from that original use `cwebp -q 87 -m 6 -metadata none "$source" -o data/materials/ash.webp`. No generation account is required to build or play.
 
 Run `node --test test/fleet.test.js test/motion.test.js` for UV direction, hull clearance, oar deployment and stowing. Check the full stroke in the browser. Compare an unmodified hull and its finishes before accepting a new shared export.

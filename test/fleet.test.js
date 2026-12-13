@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { landFish } from '../src/landing.js'
-import { Box3, Group, PerspectiveCamera, Raycaster, Scene, Texture, Vector3 } from 'three'
+import { Box3, Group, PerspectiveCamera, Raycaster, Scene, ShaderLib, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { boatWeather } from '../src/boat-finishes.js'
 import { boats } from '../src/models.js'
 import { fleetTypes, placements, canSail } from '../src/fleet.js'
 import { offset, initLake, siteDocks, random, start, depth } from '../src/lake.js'
@@ -37,21 +38,94 @@ test('each editable hull exports at game scale, with paint and a waterline', () 
   }
 })
 
-test('the wood finish is shared by the six rowboats and follows each board', () => {
+test('the installed shader accepts each fleet finish and wet settings stay shared', () => {
+  const finishes = new Set()
+  scene.traverse(({ material }) => {
+    if (!material || ['Matte', 'Glass', 'Fabric'].includes(material.name)) return
+    finishes.add(material.name)
+    const shader = { ...ShaderLib.standard }
+    material.onBeforeCompile(shader)
+    if (material.name === 'Carpet') {
+      assert.match(shader.fragmentShader, /float pile =/)
+      assert.match(shader.vertexShader, /floorPoint = position.xz/)
+    } else {
+      assert.match(shader.vertexShader, /boatPoint = position/)
+      assert.match(shader.fragmentShader, /outgoingLight \+= reflection/)
+      if (material.map) assert.match(shader.fragmentShader, /sampledDiffuseColor\.g/)
+    }
+    assert.ok(material.userData.wetRoughness < material.roughness)
+  })
+  assert.deepEqual(finishes, new Set([
+    'Varnish', 'Hardware', 'Enamel', 'Lacquer', 'Gelcoat', 'Polymer', 'Carpet',
+    'Fiberglass', 'Vinyl', 'Upholstery', 'Decking', 'Aluminum',
+  ]))
+  for (const boat of fleet) {
+    const name = boat.name + 'Hull'
+    const source = scene.getObjectByName(name)
+    const clone = boat.getObjectByName(name)
+    source.children.forEach((mesh, i) => {
+      assert.equal(clone.children[i].material, mesh.material)
+      assert.equal(clone.children[i].geometry, mesh.geometry)
+    })
+  }
+})
+
+test('rain changes shared boat finishes and clearing skies restore dry values', () => {
+  const rain = boatWeather(scene)
+  const dry = new Map()
+  for (const boat of fleet) {
+    boat.getObjectByName(boat.name + 'Hull').traverse(({ material }) => {
+      if (material) dry.set(material, [material.roughness, material.color.clone()])
+    })
+  }
+  rain(true)
+  for (const [material, [roughness, color]] of dry) {
+    if (material.name === 'Fabric' || material.transparent) {
+      assert.equal(material.roughness, roughness)
+      assert.ok(material.color.equals(color))
+    } else {
+      assert.ok(material.roughness < roughness)
+      if (material.name === 'Varnish' || material.name === 'Decking')
+        assert.ok(material.color.r < color.r)
+    }
+  }
+  rain(false)
+  for (const [material, [roughness, color]] of dry) {
+    assert.equal(material.roughness, roughness)
+    assert.ok(material.color.equals(color))
+  }
+})
+
+test('the pontoon has continuous deck support on both boarding paths', () => {
+  const hull = scene.getObjectByName('PontoonHull')
+  for (const side of [-1, 1]) {
+    const ray = new Raycaster(new Vector3(side * 2, 0.89, 0), new Vector3(-side, 0, 0))
+    assert.equal(ray.intersectObject(hull).length, 0)
+    for (let i = 0; i < 11; i++) {
+      ray.set(new Vector3(side * (i + 0.5) * 0.108, 2, 0), new Vector3(0, -1, 0))
+      const [hit] = ray.intersectObject(hull)
+      assert.equal(hit.object.material.name, 'Decking')
+      assert.ok(Math.abs(hit.point.y - fleetTypes.Pontoon.deck) < 0.001)
+    }
+  }
+})
+
+test('the wood finish is shared across wooden parts and follows each board', () => {
   const wood = []
   for (const boat of fleet) {
     boat.traverse(part => {
       if (part.material?.map !== ash) return
-      assert.equal(boat.name, 'Row')
+      assert.ok(['Row', 'Utility', 'Canoe', 'Pontoon'].includes(boat.name))
       wood.push(part)
       const { uv, position } = part.geometry.attributes
       assert.equal(uv.count, position.count)
       assert.ok(uv.array.every(Number.isFinite))
     })
   }
-  assert.equal(wood.length, 6 * 3) // hull and two oars each
-  assert.equal(new Set(wood.map(part => part.material)).size, 1)
-  assert.equal(new Set(wood.map(part => part.geometry)).size, 2) // one hull and one shared oar
+  assert.equal(wood.length, 12 * 3 + 6 * 2 + 3) // rowboats, canoes and pontoon decks
+  assert.equal(new Set(wood.map(part => part.material)).size, 2) // worn deck and varnished members
+  assert.ok(wood.every(part => part.material.bumpMap === ash))
+  assert.equal(new Set(wood.map(part => part.geometry)).size, 6) // four hulls, oars and paddle
   const boards = get('Row').getObjectByName('RowHull').children
     .find(part => part.material.map === ash).geometry.attributes
   // A point on either end of the same thwart should advance along U, not across the grain.
@@ -76,12 +150,12 @@ test('painted hull encloses floorboards and bench ends on both sides', () => {
   }
 })
 
-test('wooden oars clear the knees, deploy at the sockets and return for casting', () => {
-  const row = get('Row')
+for (const kind of ['Row', 'Utility']) test(kind + ' oars clear the hull, deploy and stow', () => {
+  const row = get(kind)
   const { details, rig } = row.userData
   const oars = details.children.filter(part => part.isGroup)
   assert.equal(oars.length, 2)
-  const hull = scene.getObjectByName('RowHull')
+  const hull = scene.getObjectByName(kind + 'Hull')
   const sweep = new Raycaster()
   const checkSweep = () => {
     for (const oar of oars) {
@@ -118,6 +192,16 @@ test('wooden oars clear the knees, deploy at the sockets and return for casting'
       }
     }
     assert.equal(wet.size, 2)
+    if (kind === 'Utility') {
+      for (const boost of [true, false]) {
+        for (let frame = 0; frame < 30; frame++) {
+          rig.update(1 / 60, true, 1, 0, boost)
+          checkSweep()
+        }
+        if (boost) checkStow()
+        assert.equal(rig.pose.seat, 1)
+      }
+    }
     for (let i = 0; i < 20; i++) {
       rig.update(1 / 60, false)
       checkSweep()
@@ -128,6 +212,39 @@ test('wooden oars clear the knees, deploy at the sockets and return for casting'
     row.position.copy(start)
     rig.stow()
   }
+})
+
+test('canoe frames stay inside the shell and the stowed paddle clears the rails', () => {
+  const hull = scene.getObjectByName('CanoeHull')
+  for (const side of [-1, 1]) {
+    for (let rib = -6; rib <= 6; rib++) {
+      for (const height of [0.19, 0.28, 0.36]) {
+        const ray = new Raycaster(new Vector3(side, height, rib * 0.28), new Vector3(-side, 0, 0))
+        assert.equal(ray.intersectObject(hull)[0]?.object.material.name, 'Lacquer')
+      }
+    }
+  }
+  const paddle = get('Canoe').userData.details.children.find(part => part.isGroup)
+  paddle.updateMatrix()
+  for (const offset of [-0.098, 0, 0.098]) {
+    const root = new Vector3(offset, 1.42, 0).applyMatrix4(paddle.matrix)
+    const end = new Vector3(offset, 1.72, 0).applyMatrix4(paddle.matrix)
+    const ray = new Raycaster(root, end.clone().sub(root).normalize(), 0, root.distanceTo(end))
+    assert.equal(ray.intersectObject(hull).length, 0)
+  }
+})
+
+test('bass boat locker lids stay above the carpet and clear the casting stance', () => {
+  const hull = scene.getObjectByName('BassHull')
+  const deck = fleetTypes.Bass.deck
+  const top = (x, z) => new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0)).intersectObject(hull)[0]
+  for (const [x, z] of [[0.39, 1.99], [-0.39, 1.99], [0.39, -0.37], [-0.39, -0.37],
+    [0, -1.239], [0.155, -1.682], [0.164, -2.164]]) {
+    const lid = top(x, z)
+    assert.equal(lid.object.material.name, 'Carpet')
+    assert.ok(lid.point.y > deck && lid.point.y < deck + 0.01)
+  }
+  assert.ok(Math.abs(top(0, 0).point.y - deck) < 0.001)
 })
 
 test('each deal starts with oars, a single distant fish/ski boat and free piers', () => {
@@ -174,18 +291,41 @@ test('ships clear the dock, can be reboarded after jumping and respect their dra
 })
 
 test('both blades dip and Lincoln stays seated when the paddle is put away', () => {
-  const rig = get('Kayak').userData.rig
+  const { rig, details } = get('Kayak').userData
+  const hull = scene.getObjectByName('KayakHull')
+  const shaft = details.children.find(part => part.isGroup)
+  const checkClearance = () => {
+    shaft.updateMatrix()
+    for (const end of [-1, 1]) {
+      for (const edge of [-0.075, 0, 0.075]) {
+        const root = new Vector3(edge, edge ? 0.98 * end : 0, 0).applyMatrix4(shaft.matrix)
+        const tip = new Vector3(edge, 1.24 * end, 0).applyMatrix4(shaft.matrix)
+        const ray = new Raycaster(root, tip.clone().sub(root).normalize(), 0, root.distanceTo(tip))
+        assert.equal(ray.intersectObject(hull).length, 0, 'double paddle crossed the kayak')
+      }
+    }
+  }
+  checkClearance()
   const dips = new Set()
   for (let i = 0; i < 180; i++) {
     const pose = rig.update(1 / 60, true, 1, 0, false, j => dips.add(j))
+    checkClearance()
     if (i < 50) continue
     assert.equal(pose.seat, 1)
     assert.ok(Math.abs(pose.grips[0].distanceTo(pose.grips[1]) - 0.69) < 0.0001)
   }
   assert.equal(dips.size, 2)
-  for (let i = 0; i < 35; i++) rig.update(1 / 60, false)
+  for (let i = 0; i < 35; i++) {
+    rig.update(1 / 60, false)
+    checkClearance()
+  }
   assert.equal(rig.pose.seat, 1)
   assert.equal(rig.pose.driving, 0)
+  for (let i = 0; i < 100; i++) {
+    rig.update(1 / 60, i < 80, -1, 0, true)
+    checkClearance()
+  }
+  rig.stow()
 })
 
 test('same charge gives shorter seated casts, stays outside each bow and agrees with HUD', () => {
@@ -205,9 +345,23 @@ test('same charge gives shorter seated casts, stays outside each bow and agrees 
 })
 
 
+test('fish/ski carpet meets the standing height and the side treads stay matte', () => {
+  const hull = scene.getObjectByName('DualHull')
+  for (const side of [-1, 1]) {
+    const down = new Vector3(0, -1, 0)
+    const [mat] = new Raycaster(new Vector3(side * 0.17, 2, 0), down).intersectObject(hull)
+    assert.equal(mat.object.material.name, 'Carpet')
+    assert.ok(Math.abs(mat.point.y - fleetTypes.Dual.deck) < 0.01)
+    const [tread] = new Raycaster(new Vector3(side * 0.803, 2, 1.237), down).intersectObject(hull)
+    assert.equal(tread.object.material.name, 'Fabric')
+  }
+})
+
 test('fish/ski swivel seat and catch camera track both fishing heights', () => {
   const boat = get('Dual')
   const rig = boat.userData.rig
+  const seat = new Box3().setFromObject(boat.getObjectByName('HelmSeat').clone())
+  assert.ok(seat.min.z > -0.25 && seat.max.x < 0.27, 'the display must stay on the dash')
   const camera = new PerspectiveCamera(54, 1.6, 0.075, 100)
   const root = new Group()
   root.position.set(open.x, boat.userData.spec.deck, open.z)
