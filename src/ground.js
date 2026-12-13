@@ -113,8 +113,10 @@ const shading = `
   float grade=1.-max(0.,dot(normal,viewMatrix[1].xyz));
   float crag=smoothstep(.033,.185,grade+.08*(patchiness-.5)+.045*fringe);
   float woods=smoothstep(.16,.88,habitat.x-min(0.,tracks)*2.4+.4*(broad-.5)+.44*(patchiness-.5)+fringe*.44);
-  float border=habitat.y+.92*fringe+.76*(patchiness-.5);
-  float beach=smoothstep(.21,.65,mix(habitat.y,border,4.*habitat.y*(1.-habitat.y)));
+  // Positive cover is beach sand, negative cover is worn soil.
+  float sandCover=max(0.,habitat.y);
+  float border=sandCover+.92*fringe+.76*(patchiness-.5);
+  float beach=smoothstep(.21,.65,mix(sandCover,border,4.*sandCover*(1.-sandCover)));
   float road=smoothstep(.22,.78,habitat.z+fringe*.29);
   vec3 dry=mix(vec3(.87,1.5,.71),vec3(1.17,1.07,.88),dormant);
   float mown=(1.-woods)*(1.-crag)*smoothstep(.35,.96,site.y);
@@ -153,6 +155,20 @@ const shading = `
   groundColor*=1.+groundNear*(.41*path+.11*mown)*(clamp(fine*5.,.4,2.)-1.);
   vec3 tar=texture2D(pavement,st/5.).rgb;
   groundColor=mix(groundColor,tar*.93+gravel*.22,road);
+  if(habitat.y<0.) {
+    float wear=-habitat.y;
+    float tear=clamp(.06+1.8*fringe+1.6*(fine-.19),-.27,.32);
+    float bare=smoothstep(.09,.77,wear+min(1.,wear*5.)*tear);
+    vec3 earth=mix(grains*vec3(1.23,.73,.38),floorColor*vec3(1.8,1.24,.95),.48);
+    earth=mix(earth,vec3(dot(earth,vec3(.21,.72,.07))),.37);
+    float rut=smoothstep(.36,.78,wear);
+    float clods=clamp(texture2D(wash,st*3.6).g*5.,.26,1.86);
+    earth*=mix(.74,.44,rut)*(.75+.73*clods)*(1.-.52*rain);
+    earth*=vec3(1.,.93,.84);
+    float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
+    earth+=vec3(.087,.074,.049)*rain*rut*smoothstep(.68,1.18,clods)*(.27+grazing*grazing);
+    groundColor=mix(groundColor,earth,bare);
+  }
   float wet=1.-smoothstep(.06,.34,site.y+.086*fringe+.09*(patchiness-.5));
   groundColor*=habitat.w*mix(.72,1.21,patchiness)*(1.+min(0.,tracks)*1.36)*(1.-.28*wet-.19*rain);
   // Perturb the lighting from the blended fine grain, without displacing

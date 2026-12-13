@@ -257,6 +257,12 @@ function kit(scene, material, maps, winter, rain) {
       if (col === 0x695f56) {
         const uv = geo.attributes.uv
         barkUV.push(uv.getX(j) * Math.max(1, Math.round(scale.x * 4)), uv.getY(j) * scale.y * 0.75)
+      } else if (geo.userData.zinc) {
+        // A-frame tubes carry height above grade for the weathered foot.
+        const foot = geo.userData.leg ? (attr.getY(j) + 0.5) * scale.y - 0.108 : 1
+        barkUV.push(foot, -2)
+      } else if (geo.userData.rubber) {
+        barkUV.push(attr.getZ(j), -3)
       } else barkUV.push(0, -1)
       colors.push(...c)
     }
@@ -308,6 +314,7 @@ function kit(scene, material, maps, winter, rain) {
     )
     mesh.castShadow = mesh.receiveShadow = true
     mesh.material.onBeforeCompile = (shader) => {
+      shader.uniforms.rain = rain
       shader.uniforms.trunk = { value: maps.bark }
       shader.vertexShader =
         'attribute vec2 barkUV; varying vec2 trunkUV; varying vec3 pSite;\n' +
@@ -316,18 +323,48 @@ function kit(scene, material, maps, winter, rain) {
           '#include <begin_vertex>\npSite=position; trunkUV=barkUV;',
         )
       shader.fragmentShader =
-        'uniform sampler2D trunk; varying vec2 trunkUV; varying vec3 pSite;\n' +
+        'uniform float rain; uniform sampler2D trunk; varying vec2 trunkUV; varying vec3 pSite;\n' +
         shader.fragmentShader.replace(
-          '#include <color_fragment>',
+          '#include <normal_fragment_maps>',
           `
- #include <color_fragment>
+ #include <normal_fragment_maps>
+ if(trunkUV.y < -2.5) {
+   float rim=1.-abs(dot(normal,normalize(vViewPosition)));
+   float scuff=smoothstep(.069,.078,abs(trunkUV.x));
+   float rub=.54+.26*sin(pSite.x*44.+pSite.z*15.)+.15*sin(119.*pSite.x);
+   diffuseColor.rgb+=vec3(.027,.024,.019)*scuff*rub;
+   diffuseColor.rgb*=1.-rain*.56;
+   diffuseColor.rgb+=vec3(.12,.15,.21)*rain*(.039+1.67*pow(rim,6.));
+ } else if(trunkUV.y < -1.5) {
+   vec3 view=normalize(vViewPosition);
+   vec3 reflected=reflect(-view,normal);
+   float sky=dot(reflected,viewMatrix[1].xyz);
+   float edge=1.-abs(dot(normal,view));
+   vec3 fleck=fract(floor(pSite*46.)*.1031);
+   fleck+=dot(fleck,fleck.yzx+33.33);
+   float zinc=(fract((fleck.x+fleck.y)*fleck.z)-.5)*(1.-smoothstep(3.,12.,length(vViewPosition)));
+   float exposure=smoothstep(-.22,.12,sky);
+   float line=pow(max(0.,dot(reflected,mat3(viewMatrix)*normalize(vec3(.42,.32,.84)))),18.+rain*20.);
+   vec3 sheen=mix(vec3(.16,.127,.085),vec3(.76,.86,1.),exposure);
+   diffuseColor.rgb*=vec3(.78,.88,1.)*(.58+(.23+.13*rain)*zinc)*(1.-.62*rain);
+   float clean=smoothstep(.003,.113,diffuseColor.b);
+   float dull=.82+(1.-.35*rain)*(.23*sin(pSite.y*13.+pSite.x*17.+sin(pSite.z*13.))+.18*zinc);
+   diffuseColor.rgb+=clean*dull*sheen*(.135+.52*edge+.55*line+rain*(.04+.55*edge*edge))+vec3(.34,.39,.43)*line*clean;
+   #if NUM_DIR_LIGHTS > 0
+     float sun=pow(max(0.,dot(reflected,directionalLights[0].direction)),14.+rain*24.);
+     float warm=pow(max(0.,dot(normal,directionalLights[0].direction)),9.);
+     diffuseColor.rgb+=directionalLights[0].color*clean*(sun*.48+warm*vec3(.32,.213,.038));
+   #endif
+   float soil=1.-smoothstep(.013,.158,trunkUV.x+.046*zinc);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.061,.046,.026),soil*.97);
+ }
  if(trunkUV.y>=0.) diffuseColor.rgb*=.25+texture2D(trunk,trunkUV).rgb*5.4;
  vec3 p = pSite*vec3(83.,11.,87.);
  p.xz += sin(p.y*.35+p.zx*.18)*.72;
  vec3 n = fract(floor(p)*.1031);
  n += dot(n,n.yzx+33.33);
  float grain=fract((n.x+n.y)*n.z);
- diffuseColor.rgb*=1.+(grain-.5)*.25*(1.-smoothstep(4.,23.,length(vViewPosition)));
+ diffuseColor.rgb*=1.+(grain-.5)*(trunkUV.y < -1.5 ? .04 : .25)*(1.-smoothstep(4.,23.,length(vViewPosition)));
  `,
         )
     }
@@ -909,6 +946,94 @@ function pavilion(k) {
     box(pine, x, 0.87, 4.59, 0.081, 0.072, 1.29)
   }
 }
+const swingSite = { x: 110, z: 941 }
+const swingSpacing = 1.35
+
+function playground({ at, solid, point, contact, face }) {
+  at(swingSite, -0.3, 0, 5.3, 2.75)
+  const tube = new T.CylinderGeometry(0.5, 0.5, 1, 16)
+  const pin = new T.CylinderGeometry(0.5, 0.5, 1, 8)
+  tube.userData.zinc = pin.userData.zinc = true
+  const leg = tube.clone()
+  leg.userData = { zinc: true, leg: true }
+  const joint = new T.SphereGeometry(1, 14, 10)
+  joint.userData.zinc = true
+  const cross = new T.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2)
+  const forward = new T.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2)
+  const steel = 0xa1aab3, sleeve = 0x989fa2, iron = 0x46423c
+  // Keep the rail level. The two downhill feet need about 40 cm more leg.
+  const origin = point(0, 0, 0)
+  for (const x of [-2.52, 2.52]) {
+    for (const s of [-1, 1]) {
+      const foot = point(x, 0, s * 1.3)
+      const y = height(foot.x, foot.z) - origin.y
+      const top = V(x, 3.17, 0)
+      const dir = V(0, -1, s * 0.4).normalize()
+      const q = new T.Quaternion().setFromUnitVectors(V(0, -1, 0), dir)
+      const length = (y - 3.27) / dir.y
+      solid(leg, steel, V(0.094, length, 0.094), top.clone().addScaledVector(dir, length / 2), q)
+      solid(tube, sleeve, V(0.12, 0.29, 0.12), top.clone().addScaledVector(dir, 0.132), q, 1)
+      solid(pin, iron, V(0.036, 0.135, 0.036), top.clone().addScaledVector(dir, 0.215), cross, 1)
+      const z = s * (3.17 - y) * 0.4
+      contact(x, z, 0.245, 0.73)
+      for (let i = 0; i < 17; i++) {
+        const u = 0.068 * Math.cos(i * 2.4), v = 0.064 * Math.sin(i * 2.4)
+        const root = point(x + u, 0, z + v)
+        root.y = height(root.x, root.z) - 0.018
+        face(i % 3 ? 0x737542 : 0x938057, root, root.clone().add(V(0.016, 0, 0.006)),
+          root.clone().add(V(u * 0.48, 0.048 + (i % 5) * 0.011, v * 0.51)))
+      }
+    }
+    solid(joint, sleeve, V(0.08, 0.088, 0.087), V(x, 3.157, 0), cross, 1)
+    solid(tube, sleeve, V(0.133, 0.272, 0.133), V(x, 3.17, 0), cross, 1)
+    solid(pin, iron, V(0.037, 0.16, 0.037), V(x * 1.047, 3.17, 0), forward, 1)
+  }
+  solid(tube, steel, V(0.118, 5.44, 0.118), V(0, 3.17, 0), cross)
+  const belt = new T.BoxGeometry(0.54, 0.013, 0.157, 18, 1, 4)
+  belt.userData.rubber = true
+  const pos = belt.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const t = pos.getX(i) / 0.27
+    pos.setY(i, pos.getY(i) + 0.072 * t * t + 0.05 * t ** 6 + pos.getZ(i) ** 2)
+  }
+  // A flat ring disappears edge-on from the end of the playground.
+  const link = new T.TorusGeometry(0.012, 0.0051, 4, 8).scale(1, 1.6, 1)
+  link.userData.zinc = true
+  const twist = [-1, 1].map((s) => new T.Quaternion().setFromAxisAngle(V(0, 1, 0), s * Math.PI / 4))
+  const grass = random(941)
+  for (const x of [-swingSpacing, 0, swingSpacing]) {
+    for (let i = 0; i < 19; i++) {
+      const a = grass() * Math.PI * 2
+      const r = 0.41 + 0.58 * grass()
+      const root = point(x + 0.43 * r * Math.sin(a), 0, r * Math.cos(a))
+      root.y = height(root.x, root.z) - 0.009
+      for (let j = -1; j <= 1; j++) {
+        const p = root.clone().add(V(0.022 * j, 0, 0.018 * grass()))
+        face(j ? 0x747039 : 0x696532, p, p.clone().add(V(0.018, 0, -0.01)),
+          p.clone().add(V(j * 0.035, 0.025 + 0.056 * grass(), 0.024)))
+      }
+    }
+    const y = 0.49 + 0.045 * x
+    solid(belt, x < 0 ? 0x373433 : x > 0 ? 0x2f2e2d : 0x343231, V(1, 1, 1), V(x, y, 0), new T.Quaternion())
+    for (const s of [-1, 1]) {
+      const u = x + 0.264 * s
+      solid(tube, sleeve, V(0.135, 0.05, 0.135), V(u, 3.17, 0), cross)
+      solid(joint, sleeve, V(0.026, 0.024, 0.059), V(u, 3.086, 0), forward, 1)
+      solid(pin, iron, V(0.035, 0.062, 0.035), V(u, 3.06, 0), cross, 1)
+      solid(pin, sleeve, V(0.021, 0.17, 0.021), V(u, y + 0.124, 0), forward, 1)
+      for (const side of [-1, 1]) {
+        const q = new T.Quaternion().setFromAxisAngle(V(1, 0, 0), -side * 0.79)
+        solid(pin, sleeve, V(0.016, 0.118, 0.016), V(u, y + 0.164, side * 0.039), q, 1)
+      }
+      const pitch = (3.05 - y - 0.203) / 65
+      for (let i = 0; i < 65; i++) {
+        const h = y + 0.203 + (i + 0.5) * pitch
+        solid(link, i % 2 ? 0xaca99f : 0x706c62, V(1, pitch / 0.034, 1), V(u, h, 0), twist[i % 2], 1)
+      }
+    }
+  }
+}
+
 function townBeach(k, month) {
   const { at, box, beam, sign, rail, solid, rand } = k
   pavilion(k)
@@ -1037,15 +1162,7 @@ function townBeach(k, month) {
       0.028,
     )
   sign({ x: 106.15, z: 986 }, 1.44, 0.37, 0.43, [[['#ede9df', 'NO', 'PARKING']]], 0.31)
-  // Playground A-frames and low timber edging.
-  at({ x: 110, z: 941 }, -0.3, 0, 5.3, 2.75)
-  for (const x of [-2.52, 2.52])
-    for (const s of [-1, 1]) beam(0xa6a39b, [x, -0.25, 1.4 * s], [x, 3.24, 0], 0.083)
-  box(silver, 0, 3.17, 0, 5.44, 0.09, 0.09)
-  for (const x of [-1.35, 0, 1.35]) {
-    for (const s of [-1, 1]) box(dark, x + s * 0.27, 1.85, 0, 0.018, 2.66, 0.02)
-    box(0x383f40, x, 0.53, 0, 0.63, 0.043, 0.24)
-  }
+  playground(k)
   // Parallel rails and stacks of stored boats along the south edge.
   at({ x: 58, z: 965 }, 0.45, 0, 4.33, 1.36)
   for (const x of [-1.16, 1.16]) {
@@ -1125,6 +1242,18 @@ export function buildSites(scene, month, terrain, maps, rain) {
     for (const [a, b, c, s, w, d] of list) {
       const u = Math.max(0, Math.abs((x - a) * c - (z - b) * s) - w + 0.26),
         v = Math.max(0, Math.abs((x - a) * s + (z - b) * c) - d + 0.26)
+      if (a === swingSite.x && b === swingSite.z) {
+        // Bare soil in three narrow strips, aligned with the swing arc.
+        const across = (x - a) * c - (z - b) * s
+        const along = (x - a) * s + (z - b) * c
+        const seat = swingSpacing * T.MathUtils.clamp(Math.round(across / swingSpacing), -1, 1)
+        const track = across - seat + 0.073 * Math.sin(z * 7) + 0.046 * seat * along
+        // A shorter, less-used middle track, with wear biased toward one end.
+        const reach = seat < 0 ? 1.05 : seat > 0 ? 1.28 : 1.64
+        const r = Math.hypot(track * (2.42 + 0.16 * seat + 0.74 * Math.abs(along)), along * reach + (seat ? 0.04 * seat : 0.42))
+        const wear = ((seat ? 0.99 : 0.72) + 0.21 * Math.sin(x * 7 + z * 4)) * (1 - T.MathUtils.smoothstep(r, 0.26, 1.30))
+        if (wear > 0) cover.setY(i, -wear)
+      }
       shade = Math.min(shade, 1 - 0.49 * Math.exp(-3 * (u * u + v * v)))
     }
     cover.setW(i, cover.getW(i) * shade)

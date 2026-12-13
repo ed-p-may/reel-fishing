@@ -44,12 +44,29 @@ test('the two walking routes reach fishable water in leaf-off and summer scenes'
       attributes: { position: { count: 0 } },
       userData: { firstDetail: 0 },
     })
+    const swingFeet = new Set()
     scene.traverse((m) => {
       const pos = m.geometry?.attributes.position
       if (!pos) return
       assert.ok(pos.array.every(Number.isFinite))
       assert.ok(!m.geometry.index || m.geometry.index.array.every((i) => i < pos.count))
+      // Downhill legs used to stop above grade. Find the buried end of
+      // each leg on both sides of the level crossbar.
+      const surface = m.geometry.attributes.barkUV
+      if (!surface) return
+      for (let i = 0; i < pos.count; i++) {
+        if (surface.getY(i) !== -2) continue
+        const x = pos.getX(i), z = pos.getZ(i)
+        const grade = height(x, z)
+        // A cloned leg must not share the height mask with the hanger collars.
+        if (pos.getY(i) > grade + 1) assert.ok(surface.getX(i) > 0.4)
+        if (pos.getY(i) >= grade) continue
+        const local = new Vector3(x - 110, 0, z - 941).applyAxisAngle(new Vector3(0, 1, 0), 0.3)
+        if (Math.abs(Math.abs(local.x) - 2.52) < 0.1 && Math.abs(Math.abs(local.z) - 1.3) < 0.3)
+          swingFeet.add(Math.sign(local.x) + ',' + Math.sign(local.z))
+      }
     })
+    assert.equal(swingFeet.size, 4)
     assert.ok(obstructed(89.857, 969.554))
     const shed = offset(ramp, -23, 12.44)
     assert.ok(obstructed(shed.x, shed.z))
