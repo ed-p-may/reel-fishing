@@ -3,9 +3,9 @@ import { forestMeshes } from './forest.js'
 import { cottages } from './cottages.js'
 import { understory } from './understory.js'
 import { groundMarks, paintGround } from './ground.js'
-import { sand, patches, surface, clearing, bathhouse } from './access.js'
+import { sand, patches, surface, pavementCover, clearing, bathhouse } from './access.js'
 import { buildSites } from './sites.js'
-import { sectionGroups, shrubs } from './woodland.js'
+import { sectionGroups, sections, shrubs } from './woodland.js'
 import { beach } from './habitat.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -62,7 +62,7 @@ function drawSurvey(material, survey, maps, winter) {
 #include <fog_fragment>
 if(site.y>=0.) {
   float tide=.075+.046*(1.-smoothstep(15.,21.,length(site.xz-vec2(55.,939.))))+.039*sin(site.x*.95-site.z*1.43)+.022*sin(site.z*5.);
-  gl_FragColor.rgb*=.58+.42*smoothstep(tide,tide+.14,site.y);
+  gl_FragColor.rgb*=mix(.58+.42*smoothstep(tide,tide+.14,site.y),1.,apron);
 }
 if(topo && site.y<0.){
  // Decode before interpolation to avoid stepped edges at byte transitions.
@@ -109,7 +109,7 @@ function ground(scene, survey, winter, maps) {
       idx = [],
       cover = [],
       len = (extent * 2) / step + 1
-    const detailCells = []
+    const detailCells = [], verge = []
     for (let z = -extent; z <= extent; z += step)
       for (let x = -extent; x <= extent; x += step) {
         let h = height(x, z)
@@ -162,8 +162,8 @@ function ground(scene, survey, winter, maps) {
           const h = grade(X, Z, patch)
           pts.push(X, h, Z)
           const col = surface(X, Z, h, winter)
-          const paved = col === 0x77777a || col === 0x999995 || col === 0x98948a || col === 0x9b978e
-          cover.push(clearing(X, Z) ? 0 : forest(X, Z), sand(X, Z) ? 1 : 0, paved ? 1 : 0, 1)
+          const paving = pavementCover(X, Z)
+          cover.push(clearing(X, Z) ? 0 : forest(X, Z), sand(X, Z) ? 1 : 0, paving, 1)
           const blend = col ? clamp(rim * 0.5) : 0
           const paint = tint(
             col || 0,
@@ -178,7 +178,10 @@ function ground(scene, survey, winter, maps) {
             colors.push(T.MathUtils.lerp(c, paint[ch], blend))
           }
           const k = base + v * 9 + u
-          if (u && v) idx.push(k - 10, k - 1, k - 9, k - 9, k - 1, k)
+          if (u && v) {
+            idx.push(k - 10, k - 1, k - 9, k - 9, k - 1, k)
+            if (h > 0.48 && paving > 0.26 && paving < 0.69) verge.push(k)
+          }
         }
     }
     const ground = mesh(scene, pts, idx, colors, { side: T.FrontSide })
@@ -219,6 +222,7 @@ function ground(scene, survey, winter, maps) {
         tile.receiveShadow = true
         scene.add(tile)
       }
+      roadGravel(scene, verge, ground.geometry.attributes.position, survey.rain)
       return ground.geometry
     }
   }
@@ -342,10 +346,7 @@ function trailTimber(maps, rain) {
   }
 }
 
-// Trap small pieces of gravel against the next riser and along the
-// cheeks. The path mask and level surface underneath remain continuous.
-function trailGravel(scene, steps, rain) {
-  const scatter = random(6319)
+function looseStone(rain) {
   const shape = new T.IcosahedronGeometry(1)
   // Retain small facets while softening the hard triangular silhouette
   // of the highlights. Darken the buried half against the fill.
@@ -367,6 +368,44 @@ function trailGravel(scene, steps, rain) {
       '#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=1.-.37*rain;',
     )
   }
+  return { shape, material }
+}
+
+// Scatter small chips over the two triangles of an access patch cell.
+// Use the actual slopes so even a very thin flake meets the road surface.
+function roadGravel(scene, verge, position, rain) {
+  const scatter = random(5627)
+  const chips = []
+  for (const k of verge) {
+    if (scatter() < 0.31) continue
+    const count = 2 + Math.floor(11 * scatter() ** 2)
+    const x = 0.26 + 0.48 * scatter(), z = 0.26 + 0.48 * scatter()
+    for (let i = 0; i < count; i++) {
+      const a = x + 0.52 * (scatter() - 0.5), b = z + 0.52 * (scatter() - 0.5)
+      const corner = a + b < 1 ? k : k - 10
+      const u = corner === k ? a : 1 - b, v = corner === k ? b : 1 - a
+      const h = (1 - u - v) * position.getY(corner) + u * position.getY(k - 1) + v * position.getY(k - 9)
+      chips.push([position.getX(k) - a * 0.5, h, position.getZ(k) - b * 0.5, i === 0])
+    }
+  }
+  const { shape, material } = looseStone(rain)
+  const o = new T.Object3D()
+  sections(scene, chips, shape, material, (m, i, [x, y, z, large]) => {
+    const r = large ? 0.042 + 0.042 * scatter() : 0.012 + 0.035 * scatter()
+    o.position.set(x, y - r * 0.11, z)
+    o.rotation.set(scatter() * 0.4, scatter() * 6.28, scatter() * 0.3)
+    o.scale.set(r, r * 0.47, r * (0.47 + scatter() * 0.55))
+    o.updateMatrix()
+    m.setMatrixAt(i, o.matrix)
+    m.setColorAt(i, tint(i % 3 ? 0x776957 : 0x494645, 0.61 + scatter() * 0.81))
+  })
+}
+
+// Trap small pieces of gravel against the next riser and along the
+// cheeks. The path mask and level surface underneath remain continuous.
+function trailGravel(scene, steps, rain) {
+  const scatter = random(6319)
+  const { shape, material } = looseStone(rain)
   const o = new T.Object3D()
   for (const group of sectionGroups(steps)) {
     const chips = new T.InstancedMesh(shape, material, group.length * 54)
@@ -1082,7 +1121,7 @@ export function landscape(scene, month, survey, maps) {
       k = T.MathUtils.lerp(row(j), row(j + 751), v % 1)
     }
     cover.setW(i, k)
-    cover.setX(i, Math.max(cover.getX(i) * 0.87, (1 - k) * 1.52 * (1 - cover.getZ(i))))
+    cover.setX(i, Math.max(cover.getX(i) * 0.87, (1 - k) * 1.52 * (cover.getZ(i) < 0.5 ? 1 : 0)))
     if (k < 1) color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
   }
   shoreline(scene, month >= 10 || month < 5, maps, marks, survey.rain)

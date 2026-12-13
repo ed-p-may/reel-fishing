@@ -118,26 +118,51 @@ const distance = (x, z, [a, b], [c, d]) => {
 export const leftEdge = (u) =>
   -5.6 - 14 * smooth((u - 12) / 10) + 9 * smooth((u - 33) / 18) + 3 * smooth((u - 97) / 18)
 export const rightEdge = (u) => 5.6 + 6 * smooth((u - 15) / 17) - 11 * smooth((u - 94) / 19)
+
+// Signed metres inside the ramp drive or the pull-off alongside it.
+function driveMargin(u, r) {
+  const drive = Math.min(u + 2, 174 - u, r - leftEdge(u), rightEdge(u) - r)
+  const bay = Math.min(u - 117, 137 - u, r + 15, -6 - r)
+  return Math.max(drive, bay)
+}
+
+function pathMargin(x, z, path, radius) {
+  let margin = -Infinity
+  for (let i = 1; i < path.length; i++)
+    margin = Math.max(margin, radius - distance(x, z, path[i - 1], path[i]))
+  return margin
+}
+
+function parkingMargin(x, z) {
+  return Math.max(
+    Math.min(x - 106, 131 - x, z - 975, 999 - z),
+    Math.min(x - 141, 158 - x, z - 983, 998 - z),
+  )
+}
+
+// Interpolate signed distances across a two-metre shoulder. Only the
+// main beach drive is paved. The adjoining gravel path stays unpainted.
+export function pavementCover(x, z) {
+  let margin
+  if (west(x, z)) margin = driveMargin(uphill(x, z), across(x, z))
+  else if (east(x, z)) margin = Math.max(pathMargin(x, z, roads[0], 3.45), parkingMargin(x, z))
+  else return 0
+  return clamp(0.5 + 0.5 * margin)
+}
+
 export function surface(x, z, h, winter) {
   if (west(x, z)) {
     const u = uphill(x, z),
       r = across(x, z)
-    if (
-      (u > -2 && u < 174 && r >= leftEdge(u) && r <= rightEdge(u)) ||
-      (u > 117 && u < 137 && r > -15 && r < -6)
-    )
-      return u < 4 ? 0x999995 : 0x77777a
+    if (driveMargin(u, r) > 0) return u < 4 ? 0x999995 : 0x77777a
     if (u > 0 && u < 160 && r > -30 && r < 16 && h > 0) return winter ? 0x98935d : 0x7a9144
   }
   if (east(x, z)) {
     if (sand(x, z)) return h < 0.15 ? 0xb6a384 : 0xd1bd98
     if (h <= 0) return
-    for (const [j, path] of roads.entries()) {
-      for (let i = 1; i < path.length; i++)
-        if (distance(x, z, path[i - 1], path[i]) < (j ? 1.66 : 3.45)) return j ? 0x938977 : 0x98948a
-    }
-    if ((x > 106 && x < 131 && z > 975 && z < 999) || (x > 141 && x < 158 && z > 983 && z < 998))
-      return 0x9b978e
+    if (pathMargin(x, z, roads[0], 3.45) > 0) return 0x98948a
+    if (pathMargin(x, z, roads[1], 1.66) > 0) return 0x938977
+    if (parkingMargin(x, z) > 0) return 0x9b978e
     if (clearing(x, z)) return winter ? 0x8b8b4e : 0x7c9544
   }
 }

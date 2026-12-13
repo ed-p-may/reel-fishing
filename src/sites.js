@@ -2,7 +2,7 @@ import * as T from 'three'
 import { bankSlope, glacialStone, stoneMaterial } from './stone.js'
 import { timber } from './timber.js'
 import { height, offset, random } from './lake.js'
-import { surface, ramp, leftEdge, rightEdge, east, west as westBounds } from './access.js'
+import { surface, ramp, east, west as westBounds } from './access.js'
 import { shrubs } from './woodland.js'
 
 const west = (u, r) => offset(ramp, -u, r)
@@ -840,18 +840,9 @@ function bench(k, p, a) {
 
 function launch(k, month) {
   const { at, box, beam, sign, path, rail, rand } = k
-  // Paving joints and pale edge bands lead into the submerged apron.
-  path(west(-1, 0), west(22, 0), 0.116, 0xd2cec0, 0.027)
-  for (const edge of [leftEdge, rightEdge]) {
-    for (let u = -1; u < 166; u++) {
-      if (edge === leftEdge && u >= 117 && u < 137) continue
-      path(west(u, edge(u)), west(u + 1, edge(u + 1)), u < 16 ? 0.28 : 0.173, 0xbdbab1, 0.031)
-    }
-  }
   wagon(k, west(22, -14), Math.PI * 0.5 - ramp.yaw, 0x26323a, true)
   wagon(k, west(25, -14), Math.PI * 0.5 - ramp.yaw, 0x283846)
   wagon(k, west(66, 8.4), -ramp.yaw, 0x3e4d54)
-  for (let u = 0; u < 5; u += 0.28) path(west(u, -5.46), west(u, 5.46), 0.025, 0x67665e)
   for (const [u, r, v, s] of [
     [10, -5.63, 10, -18.8],
     [10, -18.8, -1.93, -18.8],

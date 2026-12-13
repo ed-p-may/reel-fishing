@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Float32BufferAttribute, Matrix4, Scene, Vector3 } from 'three'
 import { timber } from '../src/timber.js'
-import { accessHeight, beachStart, rampStart, patches, ramp } from '../src/access.js'
+import { accessHeight, beachStart, rampStart, patches, ramp, leftEdge, rightEdge, pavementCover } from '../src/access.js'
 import { height, depth, initLake, siteDocks, start, offset } from '../src/lake.js'
 import { buildSites, obstructed } from '../src/sites.js'
 import { Fishing } from '../src/fishing.js'
@@ -14,6 +14,33 @@ initLake(
   ).buffer,
 )
 siteDocks()
+
+test('launch striping follows both curved shoulders and opens into the pull-off', () => {
+  function cover(u, r) {
+    const p = offset(ramp, -u, r)
+    return pavementCover(p.x, p.z)
+  }
+  for (const u of [2, 18, 34, 86, 108, 150]) {
+    for (const side of [-1, 1]) {
+      const edge = side < 0 ? leftEdge(u) : rightEdge(u)
+      assert.ok(Math.abs(cover(u, edge) - 0.5) < 1e-9)
+      assert.equal(cover(u, edge + 1.1 * side), 0)
+      assert.equal(cover(u, edge - 1.1 * side), 1)
+    }
+  }
+  assert.equal(cover(126, leftEdge(126)), 1)
+  assert.equal(cover(126, -13), 1)
+  assert.equal(cover(126, -16.1), 0)
+})
+
+test('beach pavement wraps the bend and leaves the adjoining gravel path open', () => {
+  assert.equal(pavementCover(109, 988), 1)
+  assert.equal(pavementCover(102, 989), 0)
+  assert.equal(pavementCover(108, 984), 1)
+  assert.equal(pavementCover(131, 979), 0.5)
+  assert.ok(pavementCover(131.5, 979) < 0.5)
+  assert.equal(pavementCover(32, 939), 0)
+})
 
 test('regrading keeps all submerged samples, the waterline and patch joins', () => {
   for (const [left, top, right, bottom] of patches) {
