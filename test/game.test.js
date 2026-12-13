@@ -414,6 +414,7 @@ test('the catch cannot be skipped, persists until release, and disposes the orig
     disposed = 0,
     resets = 0,
     splashes = 0
+  const sounds = []
   const fish = new Group()
   scene.add(fish)
   const landing = landFish(
@@ -450,6 +451,8 @@ test('the catch cannot be skipped, persists until release, and disposes the orig
         fish.removeFromParent()
       },
     },
+    null,
+    (returning, point, size) => sounds.push([returning, splashes, size]),
   )
   assert.equal(caught, 1)
   assert.equal(fish.parent.parent, scene)
@@ -466,6 +469,7 @@ test('the catch cannot be skipped, persists until release, and disposes the orig
   let done = false
   for (let i = 0; i < 130 && !done; i++) done = !landing.advance(1 / 30)
   assert.equal(done, true)
+  assert.deepEqual(sounds, [[false, 1, 17], [true, 2, 17]])
   assert.deepEqual([ended, resets, disposed, splashes], [1, 1, 1, 2])
   assert.equal(scene.children.length, 0)
 })

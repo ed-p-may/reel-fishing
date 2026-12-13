@@ -29,7 +29,9 @@ When you land a fish, the camera follows it into Lincoln's hand. On a dock he st
 | V | Put on or take off Lincoln's hat (even while holding a fish) |
 | H, ? | Hide HUD, open help |
 
-Click the speaker button for synthesized water sounds. On touchscreens, push the stick partway to walk, to the edge to jog or speed up a boat, or past the forward edge to sprint; drag the view to turn and tap the action buttons.
+Tap the speaker to turn lake sounds on or off. Listen for the line running out, the lure touching down and the reel changing speed. From the rowboat, each oar makes a splash on entry and drips as it comes up. Geese call as they pass. Walk inland among the trees in fair daylight for chickadees and robins. Opening a menu or switching tabs quiets the game.
+
+On touchscreens, push the stick partway to walk, to the edge to jog or speed up a boat, or past the forward edge to sprint; drag the view to turn and tap the action buttons.
 
 Open the chart (**M**) to check depths and straight-line distances under the pointer, or jump straight to the **Boat ramp** (west), **Town Beach** (east), or **Fishing dock** (starting float). Jumping brings your line in and leaves any boat behind. The 43 docks and 33 boats are placed for play and do not show real public shoreline access.
 
@@ -106,6 +108,10 @@ Lure tips draw on [MassWildlife trout tips](https://www.mass.gov/info-details/tr
 Use Node 24 and pnpm 10. Run `pnpm install --frozen-lockfile`, `pnpm test` and `pnpm build`. The build embeds Three.js, its license, the game code, compressed local terrain, shore textures, Lincoln's rigged model and the boat library into the HTML. Optional `pnpm start` serves only that build on 127.0.0.1 port 4173. The data files are already included.
 
 The level uses EPSG 26986 meters centered at E 50200, N 899900. Game X increases east and Z south. Y is relative to the 3DEP lake surface of 277.97 m. Local terrain transitions to the mapped waterline. Bilinear interpolation of the 2 m grid drives fishing and movement. Rendering uses a 4 m local mesh and 64 m hills. The two access areas use a 0.5 m mesh. The game blends the steep transition at the edge of the DEM into local ramp and lawn grades after interpolation. This leaves zero and negative heights unchanged. This adds no new survey measurements. The playable bounds extend about 1.38 km each way from the origin.
+
+### Editing sound
+
+The HTML includes the [sound bank](data/sounds.md). That page lists the recordings, credits and instructions for cutting new clips.
 
 ### Editing Lincoln
 

@@ -50,7 +50,7 @@ export function gunwale(pos, yaw, boat) {
     if (!pier(p.x, p.z) && height(p.x, p.z) < 0) return { ...p, delta }
   }
 }
-export function landFish(scene, sim, pos, player, ui, sky, specimen, boat) {
+export function landFish(scene, sim, pos, player, ui, sky, specimen, boat, fishSplash) {
   const form = specimen?.form ?? anatomy(sim.fish.id, sim.length)
   const { fish, animate, dispose } = specimen ?? animatedFish(form)
   // Draw the translucent fins after the water, which writes its own depth.
@@ -121,8 +121,10 @@ export function landFish(scene, sim, pos, player, ui, sky, specimen, boat) {
       const width = boat?.userData?.spec?.beam ?? 1.5
       landing.shift = rail ? faceRail * (boat.userData?.seated ? 0.055 : width / 2 - 0.41) : 0
       const impact = returning && rail ? rail : water
-      if ((!returning && last < 0.46 && time >= 0.46) || (returning && last > 0.62 && time <= 0.62))
+      if ((!returning && last < 0.46 && time >= 0.46) || (returning && last > 0.62 && time <= 0.62)) {
         sky.splash(impact.x, impact.z, 1.23)
+        fishSplash?.(returning, impact, sim.length)
+      }
       if (returning && time === 0) {
         dispose()
         scene.remove(jaw, waterBeads)

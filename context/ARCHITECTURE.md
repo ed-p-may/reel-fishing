@@ -38,7 +38,7 @@ Compute the moon's illumination from the observer, moon and sun positions before
 | Fishing | [fishing.js](../src/fishing.js) owns encounter rules and the cast state. [fish.js](../src/fish.js) creates and animates specimens. [lures.js](../src/lures.js) builds lure meshes and tackle previews. [landing.js](../src/landing.js) choreographs pickup, camera, hold and release. |
 | Fishing notes | [advice.js](../src/advice.js) owns five fixed sites and samples possible holding depths and presentations. [lessons.js](../src/lessons.js) projects the books, places chart buttons and draws a section through the site. [ui.js](../src/ui.js) pauses play in the existing panel and applies tackle only by request with the line in. |
 | Lake Ecology | [book-reader.js](../src/book-reader.js) handles search, navigation and species links from the guide. [ecology-book.js](../src/ecology-book.js) assembles the articles in species ID order. [ecology-figures.js](../src/ecology-figures.js) draws the surveyed bed under a historical example, a separate basin snapshot from the water model at opening, and two schematics. The reader never queries residents or sets tackle. |
-| Interface | [ui.js](../src/ui.js) manages panels, prompts, guide, chart and log. [art.js](../src/art.js) supplies icons. [style.css](../src/style.css) styles the HTML overlay. [detail.js](../src/detail.js) shares the preview renderer across tackle, log and the one-frame fish portraits in Lake Ecology. [audio.js](../src/audio.js) synthesizes lake sounds and cues. |
+| Interface | [ui.js](../src/ui.js) manages panels, prompts, guide, chart and log. [art.js](../src/art.js) supplies icons. [style.css](../src/style.css) styles the HTML overlay. [detail.js](../src/detail.js) shares the preview renderer across tackle, log and the one-frame fish portraits in Lake Ecology. See [sound timing](#sound-timing) for the mixer and cues. |
 
 ## Seasonal diagrams
 
@@ -57,6 +57,14 @@ The diagram uses a 36 m section along the depth gradient through the book. The l
 The successful path in `Fishing` is `idle → charge → flight → fish → bite → fight → caught`. During `fish`, the lure can sink or move on retrieval. Missed strikes return to `fish`. The guide and population share species profiles. [Simulation notes](ecology/simulation.md) cover the water column, cell seeds and encounter boundaries. Resident `x,z` are metres and `feet` is depth. Water temperatures use °C and dissolved oxygen uses mg/L. Species, lure and action IDs depend on array order. Check the model and habitat lookups before reordering them.
 
 On hook set, play.js creates the specimen. On catch, it clears movement and passes that same fish to `landFish`. The hand takes over from the line and the camera stays in the scene. A catch survives repeated Space inputs. Release with E or the on-screen action. Check that one record appears in the log and that the survey view resumes if enabled.
+
+## Sound timing
+
+[soundscape.js](../src/soundscape.js) maps game events and positions to clips. [audio.js](../src/audio.js) owns Web Audio, the wind and water bed, looping voices, mute and tab visibility.
+
+The speaker unlocks one audio context and decodes the embedded [bank](../data/sounds.md). Steps use the same support interval as the legs. Rowing uses the two blade-wash contacts, including the dock clearance check. Line payout lasts through flight, winding follows range change, and the two fish sounds share the visual splash thresholds in landing.js.
+
+Sound follows Lincoln’s position and camera bearing. The closest visible goose represents the flock. Woodland calls require dry, elevated terrain with mapped tree cover outside the access clearings. Boat timbres are illustrative. Each hull emphasizes a different frequency of the same recorded water slap. Player engine speed follows travel, with the motor rowboat switching from oars under boost. The active visitor can contribute a distant motor.
 
 ## Boats and hand contact
 

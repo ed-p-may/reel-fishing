@@ -75,8 +75,15 @@ async function run() {
     const close = controls.update(dt, t)
     updateGround(camera.position)
     vegetation(camera.position, weather.month)
-    visitors(weather, dt, t, camera.position)
-    birds.forEach((f) => f(t, weather))
+    const visitor = visitors(weather, dt, t, camera.position)
+    let flock
+    for (const bird of birds) {
+      const point = bird(t, weather)
+      if (!point) continue
+      if (!flock || point.distanceToSquared(camera.position) < flock.distanceToSquared(camera.position))
+        flock = point
+    }
+    controls.environment(dt, weather, flock, visitor)
     if (raining !== !!weather.rain) {
       // Copies share materials, so update each finish once when conditions change.
       raining = !!weather.rain

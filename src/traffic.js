@@ -154,5 +154,6 @@ export function traffic(scene) {
       model.hull.visible = true
       current = { kind, model, route, angle, remaining: 100 + Math.random() * 110 }
     }
+    return current
   }
 }
