@@ -50,50 +50,92 @@ export function obstructed(x, z) {
   )
 }
 
-// A small twig atlas keeps the outer crown translucent without thousands
+// A shared leaf texture keeps the outer crown translucent without thousands
 // of cylinders. Each spray follows the last segment of a real 3D branch.
-function sprayMaterial(month) {
+function sprayMaterial(month, rain) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 512
   const ctx = canvas.getContext('2d'),
     r = random(306)
   ctx.lineCap = 'round'
-  function branch(x, y, a, len, level) {
-    const endX = x + len * Math.sin(a),
-      endY = y - len * Math.cos(a)
-    const midX = (x + endX) * 0.5 + r() * len * 0.14,
-      midY = (y + endY) * 0.5
-    ctx.strokeStyle = '#514337'
-    ctx.lineWidth = 0.72 + level ** 2 * 0.136
-    ctx.beginPath()
-    ctx.moveTo(x, y)
-    ctx.lineTo(midX, midY)
-    ctx.lineTo(endX, endY)
-    ctx.stroke()
-    if (level) {
-      branch(endX, endY, a * 0.82 + r() * 0.76 - 0.38, len * 0.663, level - 1)
-      const side = r() > 0.5 ? 1 : -1
-      branch(endX, endY, a + side * (0.48 + r() * 0.73), len * 0.61, level - 1)
-      if (r() < 0.87) branch(midX, midY, a - side * (0.41 + r() * 0.84), len * 0.74, level - 1)
-    } else {
-      const hue = month === 10 ? 9 + r() * 38 : 74 + r() * 34
-      for (let i = 0; i < 12; i++) {
-        ctx.fillStyle = 'hsl(' + hue + ',44%,' + (20 + r() * 23 + 0.028 * (512 - y)) + '%)'
-        ctx.beginPath()
-        ctx.ellipse(endX + 47 * (r() - 0.5), endY + 45 * (r() - 0.5), 7, 4, r() * 3.14, 0, 6.29)
-        ctx.fill()
-      }
+  // Bunches of maple leaves surround a shaded core, with loose sprays at
+  // the margin. All are drawn from the same seed in summer and autumn.
+  for (let i = 0; i < 128; i++) {
+    const a = i * 2.4
+    const d = 156 * Math.sqrt(r()) * (1 + 0.146 * Math.cos(5 * a))
+    const x = 256 + Math.sin(a) * d
+    const y = 256 + Math.cos(a) * d
+    const hue = month === 10 ? 13 + r() * 29 : 70 + r() * 29
+    const light = 10 + r() * 17 + d * 0.071
+    for (let j = 0; j < 18; j++) {
+      const t = j * 2.4 + a, reach = r() * 53
+      ctx.fillStyle = 'hsl(' + hue + ',40%,' + (light + r() * 17) + '%)'
+      ctx.beginPath()
+      const length = 6 + r() * 5, width = 4 + r() * 4
+      ctx.setTransform(Math.sin(t), Math.cos(t), -Math.cos(t), Math.sin(t),
+        x + reach * Math.sin(t), y + reach * Math.cos(t))
+      ctx.moveTo(-length, 0)
+      ctx.lineTo(-length * 0.55, width)
+      ctx.lineTo(0, width * 0.54)
+      ctx.lineTo(length * 0.72, width * 0.82)
+      ctx.lineTo(length * 0.55, width * 0.33)
+      ctx.lineTo(length * 1.19, 0)
+      ctx.lineTo(length * 0.49, -width * 0.36)
+      ctx.lineTo(length * 0.77, -width * 0.92)
+      ctx.lineTo(-length * 0.26, -width * 0.51)
+      ctx.lineTo(-length * 0.63, -width)
+      ctx.fill()
     }
   }
-  for (let i = -1; i <= 1; i++) branch(256, 511, i * 0.61, 115, 5)
+  ctx.resetTransform()
+  ctx.globalCompositeOperation = 'destination-over'
+  const core = ctx.createRadialGradient(256, 256, 66, 256, 256, 203)
+  const shade = month === 10 ? '124,65,21' : '62,85,26'
+  core.addColorStop(0, 'rgba(' + shade + ',.97)')
+  core.addColorStop(0.63, 'rgba(' + shade + ',.29)')
+  core.addColorStop(1, 'rgba(' + shade + ',.05)')
+  ctx.fillStyle = core
+  ctx.fillRect(0, 0, 512, 512)
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
-  return new T.MeshLambertMaterial({
+  tex.anisotropy = 4
+  const material = new T.MeshLambertMaterial({
     map: tex,
-    alphaToCoverage: true,
-    alphaTest: 0.36,
+    transparent: true,
+    forceSinglePass: true,
+    alphaTest: 0.345,
     side: T.DoubleSide,
   })
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.rain = rain
+    shader.fragmentShader = 'uniform float rain;\n' + shader.fragmentShader.replace(
+      '#include <alphatest_fragment>',
+      `float facing=abs(dot(normalize(vNormal),normalize(vViewPosition)));
+      float cut=alphaTest+1.07*(1.-smoothstep(.23,.6,facing));
+      diffuseColor.a=smoothstep(cut-.07,cut+.184,diffuseColor.a);
+      if(diffuseColor.a<.33) discard;`,
+    ).replace(
+      '#include <normal_fragment_begin>',
+      `#include <normal_fragment_begin>
+      normal=normalize(.38*normal + mat3(viewMatrix)*vec3(0.,.79,0.) + vec3((vMapUv-.5)*1.45,.18));`,
+    ).replace(
+      '#include <opaque_fragment>',
+      `
+      float margin=smoothstep(.09,.42,length(vMapUv-.5));
+      float canopyLight=smoothstep(.08,.92,vMapUv.y);
+      outgoingLight*=(.63+.83*canopyLight)*(1.-.32*margin);
+      outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.3,.57,.13))),rain*.4)*(1.-rain*.22);
+      #if NUM_DIR_LIGHTS > 0
+        vec3 sun=directionalLights[0].direction;
+        float back=pow(max(0.,dot(sun,-normalize(vViewPosition))),2.);
+        outgoingLight+=reflectedLight.indirectDiffuse*directionalLights[0].color
+          *vec3(1.,.76,.41)*margin*(.048+1.03*back);
+      #endif
+      #include <opaque_fragment>
+      `,
+    )
+  }
+  return material
 }
 
 // Parked vehicles are generic silhouettes with no identifying markings.
@@ -204,22 +246,27 @@ function waterEdge(k, month) {
 function kit(scene, material, maps, winter, rain) {
   const sprays = [],
     barkUV = []
-  function spray(a, b) {
-    const v = b.clone().sub(a).normalize()
-    const scale = 1.83 + rand() * 2.42
-    const rot = new T.Quaternion()
-      .setFromUnitVectors(unit, v)
-      .multiply(new T.Quaternion().setFromAxisAngle(unit, rand() * 6.28))
-    if (!winter) {
-      sprays.push(new T.Matrix4().compose(point(...a), rot, V(scale * 0.96, scale, scale)))
-      rot.multiply(new T.Quaternion().setFromAxisAngle(unit, 1.27))
-      sprays.push(
-        new T.Matrix4().compose(
-          point(...a.clone().lerp(b, 0.28)),
-          rot,
-          V(scale * 0.83, scale * 0.76, scale),
-        ),
-      )
+  const foliage = random(617)
+  const exposure = []
+  function spray(a, b, inner = false) {
+    const seed = inner ? foliage : rand
+    const scale = inner ? 1.67 + 0.65 * seed() : 1.57 + seed() * 1.12
+    const angle = seed() * Math.PI * 2
+    if (winter) return
+    const light = 0.33 + 0.85 * T.MathUtils.smoothstep(b.y, 7, 15)
+    for (let i = 0; i < (inner ? 2 : 3); i++) {
+      const theta = angle + i * 2.4
+      const tip = a.clone().lerp(b, inner ? 0.26 + i * 0.61 : 0.09 + 0.39 * i)
+      tip.x += 0.064 * scale * Math.cos(theta)
+      tip.z += 0.064 * scale * Math.sin(theta)
+      const span = scale * (0.71 + foliage() * 0.37)
+      const tilt = 0.25 + foliage() * 0.6
+      for (const side of [-1, 1]) {
+        const rot = new T.Quaternion().setFromEuler(new T.Euler(side * tilt, theta + side * 0.68, foliage() - 0.5, 'YXZ'))
+        sprays.push(new T.Matrix4().compose(point(...tip), rot, V(span, span * 0.83, span)))
+        const tone = light * (0.48 + foliage() * 0.73)
+        exposure.push(new T.Color(tone, tone, tone * 0.94))
+      }
     }
   }
   const pts = [],
@@ -239,7 +286,7 @@ function kit(scene, material, maps, winter, rain) {
       c = new T.Color(col)
     for (const p of points) {
       pts.push(...p)
-      barkUV.push(0, -1)
+      barkUV.push(0, -1, 0)
       colors.push(...c)
     }
     indices.push(i, i + 1, i + 2)
@@ -256,14 +303,19 @@ function kit(scene, material, maps, winter, rain) {
       pts.push(...point(...v))
       if (col === 0x695f56) {
         const uv = geo.attributes.uv
-        barkUV.push(uv.getX(j) * Math.max(1, Math.round(scale.x * 4)), uv.getY(j) * scale.y * 0.75)
+        const phase = geo.userData.phase || 0
+        barkUV.push(
+          uv.getX(j) * Math.max(1, Math.round(scale.x * 5)) + phase + 0.12 * Math.sin(uv.getY(j) * 5 + phase),
+          uv.getY(j) * scale.y * 0.49 + phase * 0.64,
+          geo.userData.collar?.(uv.getY(j)) ?? 0,
+        )
       } else if (geo.userData.zinc) {
         // A-frame tubes carry height above grade for the weathered foot.
         const foot = geo.userData.leg ? (attr.getY(j) + 0.5) * scale.y - 0.108 : 1
-        barkUV.push(foot, -2)
+        barkUV.push(foot, -2, 0)
       } else if (geo.userData.rubber) {
-        barkUV.push(attr.getZ(j), -3)
-      } else barkUV.push(0, -1)
+        barkUV.push(attr.getZ(j), -3, 0)
+      } else barkUV.push(0, -1, 0)
       colors.push(...c)
     }
     if (geo.index) for (const k of geo.index.array) indices.push(i + k)
@@ -305,29 +357,33 @@ function kit(scene, material, maps, winter, rain) {
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(pts, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    g.setAttribute('barkUV', new T.Float32BufferAttribute(barkUV, 2))
+    g.setAttribute('barkUV', new T.Float32BufferAttribute(barkUV, 3))
+    g.setAttribute('uv', g.attributes.barkUV)
     g.setIndex(indices)
     g.computeVertexNormals()
     const mesh = new T.Mesh(
       g,
-      new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+      new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, normalMap: maps?.barkNormal ?? null }),
     )
     mesh.castShadow = mesh.receiveShadow = true
     mesh.material.onBeforeCompile = (shader) => {
       shader.uniforms.rain = rain
       shader.uniforms.trunk = { value: maps.bark }
+      shader.uniforms.lichen = { value: maps.lichen }
       shader.vertexShader =
-        'attribute vec2 barkUV; varying vec2 trunkUV; varying vec3 pSite;\n' +
+        'attribute vec3 barkUV; varying vec2 trunkUV; varying float collar; varying vec3 pSite;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\npSite=position; trunkUV=barkUV;',
+          '#include <begin_vertex>\npSite=position; trunkUV=barkUV.xy; collar=barkUV.z;',
         )
       shader.fragmentShader =
-        'uniform float rain; uniform sampler2D trunk; varying vec2 trunkUV; varying vec3 pSite;\n' +
+        'uniform float rain; uniform sampler2D trunk, lichen; varying vec2 trunkUV; varying float collar; varying vec3 pSite;\n' +
         shader.fragmentShader.replace(
           '#include <normal_fragment_maps>',
           `
- #include <normal_fragment_maps>
+ if(trunkUV.y>=0.) {
+   #include <normal_fragment_maps>
+ }
  if(trunkUV.y < -2.5) {
    float rim=1.-abs(dot(normal,normalize(vViewPosition)));
    float scuff=smoothstep(.069,.078,abs(trunkUV.x));
@@ -358,7 +414,20 @@ function kit(scene, material, maps, winter, rain) {
    float soil=1.-smoothstep(.013,.158,trunkUV.x+.046*zinc);
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.061,.046,.026),soil*.97);
  }
- if(trunkUV.y>=0.) diffuseColor.rgb*=.25+texture2D(trunk,trunkUV).rgb*5.4;
+ if(trunkUV.y>=0.) {
+   // Across a fork the parent and child share vertical grain in world space.
+   vec2 grainUV=vec2((pSite.x-pSite.z)*.68+.026*sin(pSite.y*3.),pSite.y*.54);
+   vec3 ridges=mix(texture2D(trunk,trunkUV).rgb,texture2D(trunk,grainUV).rgb,.69*collar);
+   float fine=texture2D(trunk,trunkUV*vec2(2.,2.3)+.37).r;
+   vec3 tone=clamp(-.115+ridges*7.86+(fine-.13)*1.94,.11,2.29);
+   float patches=texture2D(lichen,trunkUV*vec2(2.,1.8)).g;
+   float moss=smoothstep(.25,.47,patches+.19*fine)*(1.-collar);
+   diffuseColor.rgb*=tone*vec3(.94,1.04,1.16);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.22,.242,.129)*(.57+patches),moss*.85);
+   float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+   diffuseColor.rgb*=1.-.57*rain;
+   diffuseColor.rgb+=vec3(.046,.052,.057)*rain*pow(edge,3.);
+ }
  vec3 p = pSite*vec3(83.,11.,87.);
  p.xz += sin(p.y*.35+p.zx*.18)*.72;
  vec3 n = fract(floor(p)*.1031);
@@ -370,13 +439,15 @@ function kit(scene, material, maps, winter, rain) {
     }
     scene.add(mesh)
     if (sprays.length) {
-      const plane = new T.PlaneGeometry(1, 1, 4, 3).translate(0, 0.5, 0)
-      const positions = plane.attributes.position
-      for (let i = 0; i < positions.count; i++) {
-        positions.setZ(i, 0.11 * Math.sin(positions.getY(i) * 4) - 0.64 * positions.getX(i) ** 2)
+      const tuft = new T.PlaneGeometry(1, 1, 2, 2)
+      const pos = tuft.attributes.position
+      for (let i = 0; i < pos.count; i++) {
+        const d = pos.getX(i) ** 2 + pos.getY(i) ** 2
+        pos.setZ(i, 0.049 - 0.191 * d)
       }
-      plane.computeVertexNormals()
-      const cards = new T.InstancedMesh(plane, material, sprays.length)
+      tuft.computeVertexNormals()
+      const cards = new T.InstancedMesh(tuft, material, sprays.length)
+      exposure.forEach((light, i) => cards.setColorAt(i, light))
       sprays.forEach((m, i) => cards.setMatrixAt(i, m))
       cards.castShadow = true
       cards.receiveShadow = true
@@ -476,30 +547,69 @@ function hardwood(k, p, size, fork = false) {
   const { at, beam, rand } = k
   at(p, 0, 0, size * 0.045, size * 0.045)
   const taper = new T.CylinderGeometry(0.59, 1, 1, 11, 1, true)
-  const root = new T.CylinderGeometry(0.13, 1, 1, 9, 1, true)
-  // Shallow flutes and an uneven silhouette on the trunk and primary limbs.
-  const trunk = new T.CylinderGeometry(0.73, 1, 1, 28, 7, true)
-  const vertices = trunk.attributes.position
-  for (let i = 0; i < vertices.count; i++) {
-    const t = vertices.getY(i) + 0.5
-    const a = ((i % 29) * Math.PI) / 14
-    const flare = 1 + 0.055 * Math.sin(a * 9 + 0.7 * t) + 0.036 * Math.cos(a * 13 - t)
-    vertices.setX(i, vertices.getX(i) * flare + 0.12 * Math.sin(t * Math.PI))
-    vertices.setZ(i, vertices.getZ(i) * flare + 0.08 * Math.sin(t * Math.PI * 2))
-  }
   const bark = 0x695f56
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.4
-    const span = 0.89 + 0.68 * Math.sin(a * 2) ** 2
-    beam(
-      bark,
-      [0, 0.31 + span * 0.12, 0],
-      [Math.cos(a) * span, -0.11, Math.sin(a) * span],
-      0.23,
-      0.19,
-      root,
-    )
+  const form = random(Math.floor(867 + p.x * 7 + p.z * 157))
+  // Reuse the ring topology. solid() copies the bent vertices into the
+  // site batch immediately. A continuous trunk keeps bark across bends.
+  const stems = [[9, 3], [14, 6], [24, 10], [40, 19]].map(
+    ([sides, rings]) => new T.CylinderGeometry(1, 1, 1, sides, rings, true),
+  )
+  function stem(a, mid, b, radius, tip, order, tint) {
+    const geo = stems[Math.max(0, order - 2)]
+    const { position, uv } = geo.attributes
+    const axis = b.clone().sub(a)
+    const length = axis.length()
+    const q = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), axis.normalize())
+    const bend = mid.clone().sub(a.clone().lerp(b, 0.5)).applyQuaternion(q.clone().invert())
+    const phase = (tint ?? form()) * Math.PI * 2
+    geo.userData.phase = phase
+    geo.userData.collar = order === 5 ? (t) => T.MathUtils.smoothstep(t, 0.23, 0.61)
+      : order === 4 ? (t) => 1 - T.MathUtils.smoothstep(t, 0.1, 0.48) : null
+    const twist = Math.sin(phase) * (order >= 4 ? 0.096 : 0.29)
+    const crookAt = (t) => Math.sin(t * Math.PI * 2) * (order === 5 ? 0.049 : 0.11)
+    for (let i = 0; i < position.count; i++) {
+      const t = uv.getY(i)
+      const angle = uv.getX(i) * Math.PI * 2 + twist * t
+      const curve = 4 * t * (1 - t)
+      const flute = 0.054 * Math.sin(7 * angle + phase + t) + 0.041 * Math.cos(11 * angle - 2 * t)
+      const buttress = order === 5
+        ? (0.37 + 0.21 * Math.sin(angle * 5 + phase)) * (1 - t) ** 5
+        : 0.19 * Math.exp(-((t - 0.13) ** 2) * 84)
+      const lip = order >= 4 ? 0.095 * Math.sin(13 * angle + 1.8 * Math.sin(t * 42 + phase)) : 0
+      const union = order === 5 ? 1 : 0.26 + 0.74 * T.MathUtils.smoothstep(t, 0, order === 4 ? 0.28 : 0.16)
+      const r = T.MathUtils.lerp(1, tip, t) * (1 + flute + buttress + lip) * union
+        * (1 - 0.94 * T.MathUtils.smoothstep(t, order === 4 ? 0.79 : 0.87, 1))
+      const crook = crookAt(t)
+      position.setXYZ(i,
+        r * Math.sin(angle) + crook * Math.sin(phase) + bend.x * curve / radius,
+        t + bend.y * curve / length,
+        r * Math.cos(angle) + crook * Math.cos(phase) + bend.z * curve / radius,
+      )
+    }
+    k.solid(geo, bark, V(radius, length, radius), a, q, tint)
+    // Place daughter limbs on the bowed centreline, including the crook.
+    return (t) => {
+      const drift = crookAt(t) * radius
+      return bend.clone().multiplyScalar(4 * t * (1 - t))
+        .add(V(drift * Math.sin(phase), length * t, drift * Math.cos(phase))).applyQuaternion(q).add(a)
+    }
   }
+  const grade = height(p.x, p.z)
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4 + form() * 0.54
+    const span = 1.29 + 0.48 * form()
+    const end = V(Math.cos(a) * span, 0, Math.sin(a) * span)
+    end.y = height(p.x + end.x, p.z + end.z) - grade - 0.14
+    const ridge = end.clone().multiplyScalar(0.57).add(V(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(0.29 * Math.sin(a * 5)))
+    ridge.y += 0.089 + form() * 0.059
+    const root = stem(V(0, 0.31 + 0.23 * form(), 0), ridge, end, size * 0.0153, 0.42, 3)
+    const toe = end.clone().multiplyScalar(1.08).add(V(-0.4 * Math.sin(a), 0, 0.4 * Math.cos(a)))
+    toe.y = height(p.x + toe.x, p.z + toe.z) - grade - 0.071
+    const arch = root(0.64).lerp(toe, 0.26)
+    arch.y = height(p.x + arch.x, p.z + arch.z) - grade + 0.055
+    stem(root(0.39), arch, toe, size * 0.0048, 0.32, 2, 0.82 + 0.094 * Math.cos(a))
+  }
+  k.contact(0, 0, 1.63, 0.47)
   // At the launch and the beach the winter crown is seen against the
   // sky from both sides. Connect fine tapered forks to the actual limbs.
   const forks = random(Math.floor(7944 + p.x * 157 + p.z * 37))
@@ -542,16 +652,24 @@ function hardwood(k, p, size, fork = false) {
     const middle = start
       .clone()
       .lerp(end, 0.46)
-      .add(V(rand() - 0.5, 0, rand() - 0.5).multiplyScalar(length * (k.winter ? 0.245 : 0.135)))
-    const segment = n >= 4 ? trunk : taper
-    beam(bark, start, middle.clone().addScaledVector(dir, r * 0.19), r, r, segment)
-    beam(bark, middle.clone().addScaledVector(dir, -r * 0.19), end, r * 0.72, r * 0.72, segment)
-    if (n === 2) k.spray(middle, end)
+      .add(V(rand() - 0.5, 0, rand() - 0.5).multiplyScalar(length * (n === 5 ? 0.043 : n === 4 ? 0.139 : 0.19)))
+    if (n === 4) {
+      // Let the first portion of each main fork follow the grain of the bole.
+      middle.x = T.MathUtils.lerp(start.x, middle.x, 0.66)
+      middle.z = T.MathUtils.lerp(start.z, middle.z, 0.66)
+    }
+    const along = stem(start, middle, end, r, n === 0 ? 0.08 : n === 5 ? 0.56 : 0.31, n)
+    // Preserve the second segment's draw from the site seed.
+    const junction = rand()
+    if (!k.winter && (n === 1 || n === 3)) k.spray(along(0.6), end, true)
+    if (n === 4) twig(along(0.89), dir, length * 0.32, r * 0.21, 2)
+    if (n === 2) k.spray(along(0.35), end)
     if (!k.winter && (n === 2 || n === 3)) {
       const side = V(-dir.z, 0.49, dir.x).normalize()
-      const tip = middle.clone().addScaledVector(side, length * 0.47)
-      beam(bark, middle, tip, r * 0.52, r * 0.52, taper)
-      k.spray(middle, tip)
+      const base = along(0.5)
+      const tip = base.clone().addScaledVector(side, length * 0.47)
+      beam(bark, base, tip, r * 0.42, r * 0.42, taper)
+      k.spray(base, tip)
     }
     if (n === 0) {
       k.spray(start, end)
@@ -559,22 +677,35 @@ function hardwood(k, p, size, fork = false) {
       return
     }
     for (let j = 0; j < (n === 5 ? 4 : 2); j++) {
-      const a = rand() * 2.2 + j * 2.6,
-        t = n === 5 ? 0.38 + rand() * 0.94 : 0.15 + rand() * 1.28
+      const main = n === 5
+      const angle = main ? junction * 6.28 + [0, Math.PI, 1.57, -1.57][j] : j * 2.6
+      const a = angle + rand() * (main ? 0.46 : 2.2)
+      const reach = main ? 0.61 + rand() * 0.54 : (0.26 + rand() * 1.09) * (j ? 1 : 0.42)
       const v = dir
         .clone()
-        .add(V(t * Math.cos(a), 0.08 + rand() * 0.16, t * Math.sin(a)))
+        .add(V(reach * Math.cos(a), 0.08 + rand() * 0.16, reach * Math.sin(a)))
         .normalize()
+      if (n === 4 && j && v.dot(dir) < 0.7) v.lerp(dir, 0.37).normalize()
+      if (n === 4 || n === 3) {
+        v.y = Math.max(v.y, 0.68 + 0.21 * junction)
+        v.normalize()
+      }
+      if (n <= 3) {
+        const side = j ? 1 : -1
+        v.addScaledVector(V(-dir.z, 0, dir.x), side * 0.47)
+        v.y *= n === 3 ? 0.89 : 0.34 + 0.69 * junction
+        v.normalize()
+      }
       if (k.winter) {
         v.x *= spread
         v.z *= spread
         v.normalize()
       }
       limb(
-        k.winter && j > 0 && n <= 4 ? middle.clone().lerp(end, 0.4 + habit() * 0.58) : end,
+        along(main ? [0.89, 0.84, 0.7, 0.63][j] : j ? 0.58 + junction * 0.32 : 0.91),
         v,
-        length * (n === 5 ? 1.29 : 0.68 + rand() * 0.2),
-        r * (0.45 + rand() * 0.245),
+        length * (n === 5 ? 1.43 : (0.66 + rand() * 0.225) * (n === 1 ? 0.78 : n === 2 ? 0.89 : 1)),
+        r * ((main ? [0.63, 0.56, 0.39, 0.34][j] : j ? 0.38 : 0.49) + rand() * 0.107),
         n - 1,
       )
     }
@@ -591,7 +722,7 @@ function hardwood(k, p, size, fork = false) {
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(twigPts, 3))
     g.setIndex(twigIdx)
-    k.solid(g, 0x746250, V(1, 1, 1), V(), new T.Quaternion())
+    k.solid(g, 0x746250, V(1, 1, 1), V(), new T.Quaternion(), k.winter ? undefined : 1)
   }
 }
 
@@ -1213,7 +1344,7 @@ function townBeach(k, month) {
 }
 export function buildSites(scene, month, terrain, maps, rain) {
   const winter = month < 4 || month >= 11
-  const material = winter ? null : sprayMaterial(month)
+  const material = winter ? null : sprayMaterial(month, rain)
   limits.length = 0
   for (const site of [launch, townBeach]) {
     const k = kit(scene, material, maps, winter, rain)

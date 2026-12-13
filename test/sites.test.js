@@ -31,7 +31,9 @@ test('the two walking routes reach fishable water in leaf-off and summer scenes'
   // Canvas painting is checked in-browser. Exercise the actual geometry and
   // collision assembly here without a GPU.
   const noop = () => {}
-  const ctx = new Proxy({}, { get: (target, key) => target[key] ?? noop })
+  const ctx = new Proxy({ createRadialGradient: () => ({ addColorStop: noop }) }, {
+    get: (target, key) => target[key] ?? noop,
+  })
   const doc = globalThis.document
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
   t.after(() => {
@@ -45,15 +47,23 @@ test('the two walking routes reach fishable water in leaf-off and summer scenes'
       userData: { firstDetail: 0 },
     })
     const swingFeet = new Set()
+    let leafSprays = 0
     scene.traverse((m) => {
       const pos = m.geometry?.attributes.position
       if (!pos) return
       assert.ok(pos.array.every(Number.isFinite))
       assert.ok(!m.geometry.index || m.geometry.index.array.every((i) => i < pos.count))
+      if (m.isInstancedMesh && m.material.map?.isCanvasTexture && m.castShadow) {
+        assert.ok(m.instanceMatrix.array.every(Number.isFinite))
+        leafSprays += m.count
+      }
       // Downhill legs used to stop above grade. Find the buried end of
       // each leg on both sides of the level crossbar.
       const surface = m.geometry.attributes.barkUV
       if (!surface) return
+      assert.equal(surface.count, pos.count)
+      assert.ok(surface.array.every(Number.isFinite))
+      assert.equal(m.geometry.attributes.uv, surface, 'the bark normal map follows the colour grain')
       for (let i = 0; i < pos.count; i++) {
         if (surface.getY(i) !== -2) continue
         const x = pos.getX(i), z = pos.getZ(i)
@@ -66,6 +76,7 @@ test('the two walking routes reach fishable water in leaf-off and summer scenes'
           swingFeet.add(Math.sign(local.x) + ',' + Math.sign(local.z))
       }
     })
+    assert.equal(leafSprays > 0, month === 7, 'deciduous trees shed their foliage for winter')
     assert.equal(swingFeet.size, 4)
     assert.ok(obstructed(89.857, 969.554))
     const shed = offset(ramp, -23, 12.44)
