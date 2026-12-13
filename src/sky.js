@@ -514,7 +514,7 @@ export function lighting(scene, renderer, camera) {
   }
   return {
     update,
-    survey: { topo: u.topo, bathy: u.bathy, day: u.day, rain: u.rain },
+    survey: { time: u.time, wind: u.wind, topo: u.topo, bathy: u.bathy, day: u.day, rain: u.rain },
     feet(shoes, y, dry, yaw, floorAt) {
       shadows.forEach((shade, i) => {
         shade.visible = dry
