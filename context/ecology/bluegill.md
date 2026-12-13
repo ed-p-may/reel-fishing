@@ -2,30 +2,30 @@
 
 [Compare species](README.md) · [Water and cross-sections](water.md)
 
-**A small bluegill seeking refuge and a large bluegill feeding outside the weeds can share a cove without occupying the same water.** Look for differences in size, predator exposure and food before treating the bed as one population.
+Small bluegill tuck inside thick weeds to dodge predators, while big bluegill feed along the outer edge or suspend over open water. Size, risk, and food split one cove into separate zones.
 
-## Population and food
+## Population and diet
 
-[MassWildlife](https://www.mass.gov/info-details/stockbridge-bowl) lists bluegill and pumpkinseed separately but describes sunfish abundance collectively. [Ontario](https://www.ontario.ca/page/bluegill) describes loose groups of smaller fish around shallow protection. Young bluegill take zooplankton, with larger fish able to handle bigger insects. Small mouths constrain what they can take. [Missouri's fishing guide](https://mdc.mo.gov/fishing/species/sunfish/sunfish-tips-bluegill-fishing) also distinguishes natural feeding from nest defence.
+[MassWildlife](https://www.mass.gov/info-details/stockbridge-bowl) lists bluegill and pumpkinseed separately while noting abundant sunfish overall. [Ontario Fish and Wildlife](https://www.ontario.ca/page/bluegill) describes loose groups of small bluegill in shallow weeds eating zooplankton, while larger fish take bigger insects within the limits of their small mouths. [Missouri's fishing guide](https://mdc.mo.gov/fishing/species/sunfish/sunfish-tips-bluegill-fishing) separates everyday foraging from aggressive nest defense.
 
-[Pelican Lake telemetry](https://www.usgs.gov/publications/seasonal-and-diel-habitat-selection-bluegills-a-shallow-natural-lake) followed 78 large bluegill (200–273 mm). Males selected emergent vegetation in some months. Females showed no consistent vegetation selection, and large fish did not avoid open water. That shallow Nebraska lake averaged only 1.2 m deep. The result supports variation in cover use, with limited guidance on Bowl depth.
+[Pelican Lake telemetry](https://www.usgs.gov/publications/seasonal-and-diel-habitat-selection-bluegills-a-shallow-natural-lake) tracked 78 large bluegill (200 to 273 mm) in a shallow Nebraska lake averaging 1.2 m deep: males used emergent weeds in some months, females showed no strict plant preference, and large fish freely used open water. Cover habits vary by size, though Nebraska depths do not translate directly to Stockbridge Bowl.
 
-## Seasonal field brief
+## Seasonal patterns
 
-| Period | Where and why |
+| Season | Location and behavior |
 | --- | --- |
-| Spring warming | Follow small groups into sheltered, warming margins with insects and protection. A windy sunny shore may offer less warmth than a quiet pocket. |
-| Late spring and early summer | Around 70°F (21°C) is a useful regional sign to look for colonies of shallow nests. Males defend individual depressions. A dense colony is distinct from a travelling feeding group. |
-| Later summer | Small fish can remain close to stems and docks. Larger fish can feed beyond the edge or suspend above the thermocline near deeper water. Predator position matters at crossings. |
-| Fall | Revisit summer edges and adjacent shallower cover as the water cools. Midday fishing can improve. Check whether live cover and prey remain before assuming the summer group stayed. |
-| Winter | Slower-feeding groups often gather near deeper structure. Missouri suggests 12–20 ft as search water. Oxygen and shelter may outweigh depth, especially under prolonged ice. |
+| Spring warming | Small groups move into quiet, sun-warmed bays with fresh insect hatches and plant cover; windy shores stay cooler. |
+| Late spring and early summer | Around 70°F (21°C), males gather in shallow sand or gravel colonies to fan and guard individual round nests. |
+| Later summer | Small bluegill stay tucked near stems and docks while large adults work outer weed edges or suspend above the thermocline over deeper water. |
+| Fall | Revisit summer weed lines and shallower cover on mild days, checking where green stems and insects still hold. |
+| Winter | Slower schools gather along deeper slopes and structure (Missouri suggests 12 to 20 ft as a starting range), balancing shelter against winter oxygen loss. |
 
-These seasonal cues are [regional fishing observations](https://mdc.mo.gov/fishing/species/sunfish/sunfish-tips-bluegill-fishing), with independent support for summer suspension from [Iowa DNR](https://www.iowadnr.gov/things-do/fishing/iowa-fish-species/bluegill). In [winter backwater telemetry](https://www.usgs.gov/publications/responses-bluegills-and-black-crappies-dissolved-oxygen-temperature-and-current), both bluegill and black crappie traded warmer slack water for better oxygen when depletion became severe. A cold inlet may be unattractive one week and useful later.
+Regional notes come from [Missouri's bluegill guide](https://mdc.mo.gov/fishing/species/sunfish/sunfish-tips-bluegill-fishing), with summer open-water suspension backed by [Iowa DNR](https://www.iowadnr.gov/things-do/fishing/iowa-fish-species/bluegill). In [winter backwater telemetry](https://www.usgs.gov/publications/responses-bluegills-and-black-crappies-dissolved-oxygen-temperature-and-current), both bluegill and black crappie traded warm slack water for colder oxygenated flow when dissolved oxygen dropped sharply, showing how a cool inlet can help late in winter.
 
-## Light, weather and feeding
+## Light, runoff, and lures
 
-Bluegill rely heavily on vision and typically feed by day. In warm weather, early and late daylight can be productive. At bright noon a small fish may exploit shade near refuge while a larger one forages outside. Darkness reduces the visual feeding opportunity. Winter sunshine matters most where light penetrates, prey are available and oxygen allows a fish to stay. It need not trigger movement into the shallows.
+Bluegill hunt by sight in daylight and warm summer evenings. At bright noon, small fish often use dock or weed shade while larger fish feed farther out, and darkness slows feeding across all sizes. Clear winter ice lets midday sun support feeding at depth without pulling fish shallow.
 
-**Rain hypothesis.** A soft shower can reduce glare without changing clarity. Stronger runoff can bring food within reach while making small targets harder to distinguish. [EPA's review of sediment experiments](https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=940052SB.TXT) reports decreased bluegill reaction distances with turbidity. [Vinyard and O’Brien’s bluegill study](https://biosurvey.ku.edu/pub/effects-light-and-turbidity-reactive-distance-bluegill-lepomis-macrochirus) examined light and turbidity together. Reduced exposure to predators might partly compensate. Compare a slow, sheltered plume margin with a fast muddy core. There is little basis here to assume a whole group will move upstream after rain.
+**Rain and runoff.** A light shower softens surface glare without muddying water. Heavier runoff washes insects in while cutting visibility: [EPA turbidity reviews](https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=940052SB.TXT) and [Vinyard and O'Brien's experiments](https://biosurvey.ku.edu/pub/effects-light-and-turbidity-reactive-distance-bluegill-lepomis-macrochirus) show shorter reaction distances in cloudy water, though lower predator visibility may let bluegill feed along a slow plume edge.
 
-**Presentation hypothesis.** A genuinely small marabou jig with a gentle jiggle or slow fall can resemble an insect. A worm fragment can stay in view at a pocket between plants. A full bass-sized worm may draw inspections or pecks without a clean take. A fast minnow moving over a large school can yield no catch because its size and speed are wrong. The lure's actual dimensions matter as much as its name.
+**Lure approach.** Match the bluegill's small mouth with a tiny marabou jig and gentle jiggles or a slow fall beside weed pockets. A full-sized 6-inch bass worm or big minnow plug is simply too large for clean takes, and fast lures outrun the school.

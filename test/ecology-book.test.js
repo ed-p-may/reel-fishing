@@ -39,7 +39,7 @@ test('the basin chart follows the seasonal model and the survey illustration sta
     const lake = lakeState(w)
     const { lo, hi } = refuge(lake)
     assert.ok(chart.includes(w.time))
-    assert.ok(chart.includes(lo + '–' + hi + ' ft'))
+    assert.ok(chart.includes(lo + ' to ' + hi + ' ft'))
     for (const d of [1, 21, 40]) {
       const env = water(lake, { exposure: lake.light, silt: 0, warming: 0 }, d)
       const row = chart.split('>' + d + ' ft</text>')[1].split('</g>')[0]
@@ -63,7 +63,7 @@ test('each species gets four mapped depth bands from its own main-basin census',
     assert.equal(new Set(seasons.map(m => m.pixels)).size, 4)
     for (const { lo, hi, pixels } of seasons) {
       assert.ok(lo >= 0 && lo < hi && hi <= 40)
-      assert.ok(body.includes(lo + '–' + hi + ' ft'))
+      assert.ok(body.includes(lo + ' to ' + hi + ' ft'))
       const grid = Buffer.from(pixels, 'base64')
       assert.equal(grid.length, width * height)
       assert.equal(Math.max(...grid), 255)

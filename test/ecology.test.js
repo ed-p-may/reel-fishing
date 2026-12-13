@@ -293,7 +293,7 @@ test('a rejected lure loses appeal until the fish has had time away or sees a di
 test('spring feeding flats remain distinct from spawning margins, and guardians persist across June', () => {
   const april = census({ month: 4, day: 23 })
   const perch = april.population.specs[1]
-  assert.match(perch.tip, /1–5 ft/)
+  assert.match(perch.tip, /1 to 5 ft/)
   const feeders = april.fish[1].filter(f => !f.group.home.spawning)
   assert.ok(feeders.filter(f => f.feet <= perch.hi + 2.8).length > feeders.length * 0.8)
   const june = census({ month: 6, day: 30, mean: 53 })

@@ -40,7 +40,7 @@ export function bookReader(root, weather, fish, guide) {
     return { button, text }
   })
   const empty = document.createElement('p')
-  empty.textContent = 'No matches. Try a fish name or “oxygen”.'
+  empty.textContent = 'No matches. Try a fish name or "oxygen".'
   index.append(empty)
   search.oninput = () => {
     const query = search.value.trim().toLowerCase()

@@ -46,12 +46,12 @@ export function bowlSection() {
       <text x="85" y="101">West bank</text><text x="464" y="147">East shelf</text>
       <text x="226" y="144" fill="#082e38" font-weight="600">Trout layer</text>
       <text x="150" y="195">40 ft</text><text x="183" y="174">Low oxygen</text>
-    </g>`, 'A section across Stockbridge Bowl. The bed follows the game survey, with height exaggerated. The green band projects the July 25, 1988 basin estimate (16–25 ft) across the lake. The fish are illustrative.')
+    </g>`, 'Cross-section of Stockbridge Bowl from the west bank to the east shelf, with vertical scale exaggerated. The green band projects the July 25, 1988 trout layer (16 to 25 ft) across the lake. Fish icons show general placement.')
 }
 
 export function basinChart(lake, time) {
   const { lo, hi } = refuge(lake)
-  const label = lo ? `${lo}–${hi} ft` : 'No qualifying depth'
+  const label = lo ? `${lo} to ${hi} ft` : 'No qualifying depth'
   const rows = [1, 10, 16, 21, 25, 30, 40, 50].map((d, i) => {
     const env = water(lake, { silt: 0, warming: 0, exposure: lake.light }, d)
     const deg = Math.round(32 + env.temp * 1.8)
@@ -64,15 +64,15 @@ export function basinChart(lake, time) {
       <rect x="337" y="-10" width="${env.oxygen * 13}" height="12" fill="#217475"/>
       <text x="572" y="3" text-anchor="end">${env.oxygen.toFixed(1)}</text></g>`
   }).join('')
-  return figure('Simulated deep basin. Water suitable for trout at ' + time + ' is ' + label, 287,
+  return figure('Deep basin estimate. Water suitable for trout at ' + time + ' is ' + label, 287,
     `<rect width="600" height="287" fill="#edf2ed"/><g fill="#193f42" font-size="18">
       <g font-weight="600"><text x="17" y="26">Depth</text><text x="96" y="26">Water temperature (°F)</text>
       <text x="337" y="26">Oxygen (mg/L)</text></g>${rows}</g>`,
-    `Game estimate at ${time}. Water suitable for trout · ${label}. Green rows meet both tests. Temperature bars start at 30°F and oxygen bars at zero. Each row is a sample depth.`)
+    `Deep-basin estimate at ${time}. Trout water (${label}) is shaded green. Temperature bars start at 30°F and oxygen bars start at zero.`)
 }
 
 export function runoff() {
-  return figure('A creek carries silt into a small part of the lake. Fish lie along the clearer edge.', 206, `
+  return figure('A creek carries silt into a corner of the lake while fish hold along the clearer outer edge.', 206, `
     <defs><radialGradient id="mud"><stop stop-color="#c5975d"/><stop offset=".45" stop-color="#ab925a" stop-opacity=".85"/>
     <stop offset="1" stop-color="#b6a167" stop-opacity="0"/></radialGradient></defs>
     <rect width="600" height="206" fill="#185965"/>
@@ -84,11 +84,11 @@ export function runoff() {
     <text x="175" y="91">Edge</text><text x="306" y="112" fill="#192e28" font-weight="600">Silty core</text>
     <text x="479" y="152" fill="#182c26" font-weight="600">Lily Brook</text></g>
     ${shoal(196, 119, 6)}${shoal(83, 160, 3, 1.2)}`,
-    'Looking down on an inlet after rain. The dashed curve marks a gradual change in clarity. The actual game uses distance from the mouth, with no hard boundary.')
+    'Top view of an inlet after rain. The dashed curve shows where muddy inflow begins to clear. In play, the water gradually clears farther from the creek mouth.')
 }
 
 export function encounter() {
-  return figure('A suspended school can see the higher jig. The lower jig passes beneath the school.', 214, `
+  return figure('A suspended crappie school sees the jig above it while the deeper jig passes below its sightline.', 214, `
     <rect width="600" height="214" fill="#195765"/>
     <path d="M0 117Q140 193 308 182T600 154V215H0Z" fill="#6c6151" stroke="#cdb990" stroke-width="3"/>
     <path d="M20 125q12 -38 -7 -74M35 131q-13 -45 21 -67M54 139q22 -13 17 -55M76 146q-8 -50 23 -75M91 151q27 -40 12 -54M112 157q-8 -58 21 -79M150 169q27 -25 12 -55" fill="none" stroke="#9ab875" stroke-width="6"/>
@@ -98,12 +98,12 @@ export function encounter() {
     <circle cx="334" cy="63" r="7" fill="#ffd575"/><circle cx="383" cy="151" r="7" fill="#ffd575"/>
     <g fill="#fff8df" font-size="18"><text x="403" y="57">Above the school</text>
       <text x="403" y="142">Too low</text><text x="203" y="154">Crappie</text></g>`,
-    'Two passes through the same stretch. The shading shows the advantage of a high presentation for crappie. The game checks height and distance separately.')
+    'Two retrieves through the same water. Crappie watch upward, so a jig above the school has a better chance of drawing a strike.')
 }
 
 export function seasonFigure(maps, locations) {
   const panels = maps.map(({ season, lo, hi }, i) => {
-    const range = lo + '–' + hi + ' ft'
+    const range = lo + ' to ' + hi + ' ft'
     const ticks = [0, 10, 20, 30, 40].map(d => `
       <path d="M33 ${12 + d * 2.4}h117" stroke="#c6e3dc" stroke-opacity=".28" stroke-dasharray="3 4"/>
       <text x="24" y="${16 + d * 2.4}" text-anchor="end" fill="#dceee4" font-size="12">${d}</text>`).join('')
@@ -121,7 +121,7 @@ export function seasonFigure(maps, locations) {
   return `<figure class="seasonFigure">
     <div class="seasonKey"><span>↑ North</span><span>Fewer <i></i> More fish</span></div>
     <div class="seasonGrid">${panels}</div>
-    <figcaption>Gold marks the busiest areas on each map. Each map has its own color scale. The bars show the middle half of fish depths across the main Bowl, measured from the surface. Each season combines three simulated midday snapshots, one per month, in dry weather with a light breeze.</figcaption>
+    <figcaption>Gold marks the busiest areas on each map, scaled separately per season. Bars show the middle 50% of fish depths below the surface across the main basin at midday under dry skies and a light breeze.</figcaption>
   </figure>`
 }
 

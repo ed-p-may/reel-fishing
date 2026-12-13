@@ -6,62 +6,61 @@ const link = (id, text) => `<button class="bookLink" data-page="${id}">${text}</
 const section = (title, text) => `<h3>${title}</h3><p>${text}</p>`
 const observe = text => `<p class="bookWatch"><strong>On the lake</strong> ${text}</p>`
 
-// The order follows the specimen and ecology IDs. Each account describes
-// behaviour in the game, including its simplifications.
+// Order matches the specimen and ecology IDs.
 const accounts = [
   {
     locations: ['Central basin', 'Deep basin', 'Open water', 'South basin'],
-    id: 'trout', group: 'Small roaming groups', mark: 'A pink wash along the side and dark spots on the back.',
-    lead: 'A trout needs two things in the same place. The water has to be cool enough, and the fish has to be able to breathe there.',
-    home: `Trout can travel over very deep water without going near the bottom. In summer the game looks for a ${link('layers', 'cool, oxygenated layer')}. A cool inflow can also create a shallow pocket near a creek. Heavy silt reduces its appeal.`,
-    year: 'In cold months the fish can range high in the water. As the surface heats up, some groups travel along a depth contour by day and rise a little in low light. Autumn cooling opens shallower routes again. The game increases the trout population in spring and fall to represent stocking, without scheduling real stocking days.',
-    method: 'A silver spoon flashes as it moves. Count it down, then start a slow reel. Releasing the reel lets the spoon keep sinking. Over a low-oxygen bottom, a long pause can carry it right through the layer where trout feed.',
-    watch: 'Compare the depth at the gold dot with the temperature and oxygen readings on the cast profile. Try crossing the same layer from two different banks.',
+    id: 'trout', group: 'Small roaming groups', mark: 'A pink stripe along the flank and dark spots on the back.',
+    lead: 'Summer heat and low oxygen squeeze rainbow trout into a narrow band of open water.',
+    home: `Rainbow trout cruise over deep water without hugging the bottom. In summer they seek out a ${link('layers', 'cool, well-oxygenated layer')} well off the mud. A cool creek inflow can also open a shallow pocket near shore if it is clear of silt.`,
+    year: 'Cold weather lets trout roam close to the surface. Once the top warms up, some groups cruise along a depth contour by day and rise toward dusk. Fall cooling reopens shallow water. Spring and fall bring fresh waves of stocked fish, though real stocking dates are not tracked.',
+    method: 'Count down a silver spoon into the trout band, then start a slow retrieve. Pausing lets the spoon sink again. Over oxygen-poor deep water, a long pause can drop your lure right past feeding fish.',
+    watch: 'Compare the gold dot depth on the cast profile with the temperature and oxygen readout. Try crossing the same depth band from two different banks.',
   },
   {
     locations: ['Eastern flats', 'East shelf', 'Eastern flats', 'Deeper flats'],
-    id: 'perch', group: 'Daytime schools', mark: 'Dark vertical bars across a yellow flank and two separate dorsal fins.',
-    lead: 'A whole school can move off a flat together. That is why a productive stretch can suddenly go quiet.',
-    home: `Perch favor gentle slopes where a group can feed just above the bed. The fish in a school are usually close in size. The ${link('groups', 'school')} spreads out in fading light and feeds less in the dark. A snowy winter day can dim the water while daylight still holds the school together.`,
-    year: 'In spring some mature groups gather near shallow vegetation to spawn. Other schools stay on deeper flats. Summer oxygen loss can lift fish off the bottom. As the lake cools, the search range extends deeper again.',
-    method: 'Short lifts of a marabou jig give perch a small target that falls back toward the bed. A fish feeding near bottom is less likely to chase a high lure. The game relaxes that preference when the school itself has moved up.',
-    watch: 'Follow a wide space between contours. If the arches sit above the bed, aim for their depth instead of dragging the jig on the bottom.',
+    id: 'perch', group: 'Daytime schools', mark: 'Dark vertical bars on yellow flanks and two separate dorsal fins.',
+    lead: 'Yellow perch travel in tight daytime schools that can leave a productive flat empty in minutes.',
+    home: `Perch work gentle slopes and flats just above the bottom, grouped with fish of similar size. The ${link('groups', 'school')} scatters as light fades and slows down after dark. Heavy winter snow dims the water without breaking up daytime schools.`,
+    year: 'In spring, some mature perch gather near shallow weeds to spawn while others stay out on deeper flats. Summer oxygen loss along the bottom pushes schools higher in the water column. Cool fall mixing lets them return to deep flats.',
+    method: 'Use a marabou jig with short lifts so it settles back toward the bottom. Bottom-feeding perch ignore high lures, though a school suspended above stale deep water will chase higher up.',
+    watch: 'Look for wide spaces between contour lines. When fish arches hover off the bottom on your cast profile, fish at their depth instead of dragging the bed.',
   },
   {
     locations: ['South shallows', 'Weed beds', 'South shallows', 'Deeper edges'],
-    id: 'pickerel', group: 'Usually solitary', mark: 'An elongated snout and dark chains along a slender olive body.',
-    lead: 'The very plants that make a good hiding place can also get in the way of a strike.',
-    home: `Pickerel wait near stems and make short attacks. The game gives them a small patrol area. A thick ${link('cover', 'weed bed')} can hold an ambush fish, yet a lure on the other side of that bed may be hard to reach. A gap offers a clearer lane.`,
-    year: 'Small groups of two or three can form in the shallow spring spawning period. As exposed shallows get hot, the deeper edge or a shaded patch becomes more attractive. In cold water, a change in slope and nearby food matter more as plant growth thins.',
-    method: 'A twitching minnow jerkbait can imitate a short burst of movement. A pause holds it at depth. A spoon keeps falling during that same pause and can reach deeper water. Even in the cold, pickerel tolerate a quicker chase than many of the other fish here.',
-    watch: 'Pick a gap between green marks. Cast along the outside edge, then try the next opening. One pickerel may cover very little of the bank.',
+    id: 'pickerel', group: 'Usually solitary', mark: 'A long duckbill snout and dark chain markings down olive sides.',
+    lead: 'Chain pickerel wait along weed stems and dart out in short bursts.',
+    home: `Pickerel hold near thick stems inside a small home patch. Dense ${link('cover', 'weed beds')} shelter them well, but heavy weeds also block a fish from reaching lures on the far side. Open pockets and outside edges give them a clean lane.`,
+    year: 'Pairs and trios gather in shallow weeds to spawn in early spring. Hot summer sun drives them toward shaded pockets or the cooler outer weed line. When winter thins the weeds, pickerel shift along nearby drop-offs where prey gather.',
+    method: 'Twitch a minnow jerkbait past weed gaps and let it hang on the pause. A silver spoon sinks on the pause to reach deeper winter edges. Pickerel will chase a faster lure in cold water than most warmwater fish here.',
+    watch: 'Aim for gaps between the green plant marks. Work the outer weed edge first, then check the next opening down the bank.',
   },
   {
     locations: ['Shelf edges', 'Shore cover', 'Weed edges', 'Steeper drops'],
-    id: 'bass', group: 'Usually solitary', mark: 'A broad mouth and a broken dark stripe down the side.',
-    lead: 'A bass can wait beside a drop where a shallow feeding shelf meets deeper water. A short change in depth gives it several routes to food.',
-    home: 'The model favors weed edges, local food, dock shade and changes of slope. Strong summer light can push the target depth lower in exposed water. Near dawn or dusk the same fish may hunt higher. Adults can gather around good cover even though the game places them individually.',
-    year: `Some mature spring fish guard shallow nests. In ${link('year', 'early fall')}, remaining plants and breaks can concentrate food. Later, a cooling week pushes the preferred depth down and shortens pursuit. A sheltered shelf that warms on a mild afternoon can become worth another look.`,
-    method: 'Work a crankbait along a drop or twitch a minnow near cover. A popper only reaches fish willing to come close to the surface. In cold water a slowly worked worm or a long pause with a suspending jerkbait can let a bass inspect the lure without a long chase.',
-    watch: 'On a fall afternoon, compare a protected shelf with the deeper edge. Look at the week’s temperature trend in the Field Guide before deciding which to try first.',
+    id: 'bass', group: 'Usually solitary', mark: 'A wide jaw extending past the eye and a dark broken stripe down the flank.',
+    lead: 'Largemouth bass hunt where shallow feeding flats drop into deeper water.',
+    home: 'Look for bass near weed edges, dock shade, and steep breaks with baitfish nearby. Bright midday sun pushes them deeper in open water, while dawn and dusk bring them higher along the bank. Good cover can draw several adult bass to the same stretch even though they hunt alone.',
+    year: `Males guard shallow nests in spring. In ${link('year', 'early fall')}, green weeds and sharp breaks hold baitfish close. Later cold snaps push bass deeper and cut their chase short, though a sunny afternoon on a sheltered shelf can bring them back up.`,
+    method: 'Run a crankbait along a drop-off or twitch a jerkbait past dock shade. Use a popper at dusk or over shallow pads. In cold water, switch to a slow soft worm or pause a suspending jerkbait for several seconds.',
+    watch: 'On a crisp fall afternoon, test a sun-warmed shelf before moving to the drop-off. Check the seven-day temperature trend in the Field Guide first.',
   },
   {
     locations: ['East shelf', 'East shelf', 'Shelf breaks', 'Basin edges'],
-    id: 'crappie', group: 'Suspended schools', mark: 'An upturned mouth, deep body and scattered dark mottling.',
-    lead: 'A crappie can be close to a jig and still miss it. In this lake, which side of the fish the jig passes matters.',
-    home: `Schools often suspend off cover, over a break or out above deep water. “Suspended” means the fish hold between the surface and the bed. A 30 ft bottom tells you little about the depth of the school. See ${link('strike', 'how a strike works')}.`,
-    year: 'Spring warming draws some groups into shallows, where some fish guard nests. Later in the year the schools can hang farther out. They often rise at twilight and remain relatively active in low light. In winter a shallow, silty corner is a less attractive holding place.',
-    method: 'Use a small marabou jig. Crappie are much more likely to take it just overhead. In the game a lure more than about 10 inches beneath a crappie fails the height check, even when the fish is very close horizontally.',
-    watch: 'Start above the arches. Let the jig sink a little farther on each pass. Watch how easily it can slip under the school during a pause.',
+    id: 'crappie', group: 'Suspended schools', mark: 'An upturned mouth, deep flat body, and dark speckled sides.',
+    lead: 'Black crappie hang mid-water and look upward for prey.',
+    home: `Crappie schools suspend off weed edges, along breaks, and over open water between the surface and the bed. A 30-foot bottom reading tells you little about where the fish actually sit. See ${link('strike', 'how a strike works')}.`,
+    year: 'Warming spring bays draw crappie shallow, where males briefly guard nests. Later they move off cover and often rise at twilight, staying active in dim light. In winter they pull away from shallow water toward deeper holding areas.',
+    method: 'Keep a small marabou jig just above the school. In the game, a jig that drops more than about 10 inches below a crappie falls outside its strike range.',
+    watch: 'Start high above the fish marks on your cast profile and count down slightly farther on each cast. Watch that your jig does not sink under the school during a pause.',
   },
   {
     locations: ['East weeds', 'Island shallows', 'East weeds', 'Deeper slopes'],
-    id: 'bluegill', group: 'Loose groups and nesting colonies', mark: 'A rounded profile with a dark flap behind the gill cover.',
-    lead: 'Size changes the way a bluegill uses a weed bed. A small fish gains shelter inside it. A larger fish can venture farther out.',
-    home: `Small bluegill favor ${link('cover', 'plants and shade')}. Larger individuals also use the outside edge and can suspend over deeper water, especially in warm, bright conditions. In the same cove, two groups of different sizes can hold at quite different depths.`,
-    year: 'Late spring and early summer warming can bring several breeding fish together. Each guards its own small patch. Daylight supports feeding, and in summer the evening can be productive. Cold water and darkness both reduce activity. Deeper slopes can hold winter groups away from the silty shallows.',
-    method: 'Their small mouths limit what they can take. A moving lure may attract attention even when it is too large. A tiny marabou jig and gentle jiggles give the fish a better chance to take it before it passes.',
-    watch: 'Search near plants, then just outside them. If you see small fish tucked into the green marks, try a second pass farther out for larger fish.',
+    id: 'bluegill', group: 'Loose groups and nesting colonies', mark: 'A round, slab-sided body with a dark flap behind the gill cover.',
+    lead: 'Small bluegill stick close to weeds for safety, while big ones roam farther out.',
+    home: `Young bluegill hug ${link('cover', 'weeds and shade')} away from predators. Larger adults work the outer weed edge and sometimes suspend over open water on bright, warm days. You can find two different sizes holding at completely different depths in the same cove.`,
+    year: 'Late spring warmth pulls males into shallow colonies where each fish fans and guards its own nest. Bluegill feed best in daylight and warm summer evenings. Winter cold sends groups out to deeper slopes.',
+    method: 'Small mouths keep bluegill off big plugs and bass worms. Use a tiny marabou jig with light jiggles and short pauses right inside the school.',
+    watch: 'Probe the pockets inside the green plant marks first, then cast just beyond the outer weed line for bigger fish.',
   },
 ]
 
@@ -70,54 +69,54 @@ export function chapters(w, survey) {
   return [
     {
       id: 'bowl', group: 'The lake', title: 'Life below the surface',
-      lead: 'Why can a cast over 50 feet of water catch a trout only 20 feet down? The answer starts with the shape of Stockbridge Bowl and the layers of water above it.',
+      lead: 'A cast over 50 feet of water can hook a trout only 20 feet down because the bowl shape and water layers split the lake into different zones.',
       body: bowlSection() +
-        section('One lake, many places to live', `Follow the green band across the drawing. Close to the west bank, a cast can already reach deep water. At the eastern shelf, the bottom rises right through the band. Two anglers using the same lure and countdown can end up fishing completely different habitats.`) +
-        section('How the lake comes to life', `The game starts with a depth survey. The calendar, sun, moon and recent weather shape the ${link('layers', 'water column')}. Slope, plants, shade and food make some places more attractive. Each species weighs those conditions differently when it settles into a ${link('groups', 'holding area')}.`) +
-        section('Fish are already there', `Casting never summons a fish. The swimmers you see in contour view, the marks in the cast profile and the fish that can bite all come from the same local population. A good cast can pass through empty water. Even a nearby fish can ${link('strike', 'let a lure go by')}.`) +
-        observe('Press B after closing the book. Follow a solid contour from a steep bank toward a flat. Notice how the neighboring lines spread apart.'),
+        section('One lake, many habitats', `Follow the green trout band across the cross-section. Close to the steep west bank, your cast drops straight into deep water. Across on the east shelf, the bottom climbs right up through that band. Two anglers counting down the same spoon for the same ten seconds end up fishing entirely different water.`) +
+        section('What shapes a spot', `The lakebed follows a real depth survey. Calendar date, sun angle, moon phase, and recent weather set the ${link('layers', 'water column')}. Bottom slope, weeds, shade, and baitfish pull each species to its preferred ${link('groups', 'holding area')}.`) +
+        section('Fish are already out there', `Casting never spawns a fish in front of your lure. The swimmers you see in contour view, the arches on your cast profile, and the fish that strike all belong to the same local groups. Good casts pass through empty water, and a nearby fish can still ${link('strike', 'let your lure go by')}.`) +
+        observe('Press B after closing this book. Follow a solid contour line from a steep bank out onto a flat and watch the neighboring lines spread apart.'),
     },
     {
       id: 'layers', group: 'The lake', title: 'Temperature & oxygen',
-      lead: 'Cold water can be a refuge for trout. It can also be a place where they run out of oxygen.',
+      lead: 'Trout need cold water and dissolved oxygen in the same place, and midsummer splits those two things apart.',
       body: basinChart(lake, w.time) +
-        section('Two tests at once', `Dissolved oxygen is the oxygen a fish can take in through its gills. The game checks each foot of depth down to 52 ft, the rounded depth of the basin. It looks for water below about 70°F with at least 5 milligrams of oxygen per liter. That gives a first estimate of trout habitat. The fish still have preferences within that range.`) +
-        section('A real summer profile', 'On August 24, 2005, Massachusetts surveyors measured 74.7°F at about 16 ft in the Bowl. At 25 ft the water was 55.6°F with 9.8 mg/L of oxygen. At 30 ft it was colder still, but oxygen had fallen below 0.2 mg/L. Over those last five feet, the trout lost almost all their oxygen supply.') +
-        section('From basin to bank', `The chart uses the game’s basin estimate when you opened the book. A shallow bay can warm in the sun, and an inlet can bring in water of a different temperature. Check the local readings at the lure. ${link('trout', 'Rainbow trout')} are especially sensitive to that difference.`),
+        section('Two tests at once', `Fish breathe dissolved oxygen through their gills. Each foot of water down to the 52-foot basin is checked for water below about 70°F with at least 5 mg/L of oxygen. That overlap marks the rough trout band, though fish still pick their favorite depth inside it.`) +
+        section('A real summer profile', 'On August 24, 2005, state surveyors measured 74.7°F at 16 ft in Stockbridge Bowl. At 25 ft the water cooled to 55.6°F with 9.8 mg/L of oxygen. Five feet deeper at 30 ft, oxygen crashed below 0.2 mg/L, cutting trout off from the coldest water on the bottom.') +
+        section('From basin to bank', `The table shows the deep basin when you opened this book. Sunny coves warm up faster, and creek mouths bring in water of their own temperature. Check the readout at your lure in contour view, especially when chasing ${link('trout', 'rainbow trout')}.`),
     },
     {
       id: 'year', group: 'The lake', title: 'A year in the Bowl',
-      lead: 'Water holds heat. One sunny morning can warm a sheltered bank while the middle of the lake still carries the cold of spring.',
-      body: section('Spring mixing', 'When the temperature is similar from top to bottom, wind can stir water through much of the basin. Shallows warm first. Groups of perch and pickerel can move toward spawning areas while other fish keep feeding farther out.') +
-        section('Summer layers', `Wind stirs a warm upper layer. Below it is a band where temperature falls quickly with depth, called the thermocline. Deep water has little contact with the air. As oxygen is used up there, the coolest water can become difficult to live in. See ${link('layers', 'temperature and oxygen')}.`) +
-        section('Fall turnover', 'Cooling and wind deepen the mixed layer. When the upper and lower water become more alike, they can mix again and oxygen can return to depth. A cold, windy spell can bring this transition forward. An early October lake can still have a poorly oxygenated bottom.') +
-        section('Winter light', 'Water near the surface can be colder than water below it. The model estimates the dimming and sheltering effects of ice and snow from the season and recent conditions. The game keeps the surface open year-round. It cannot tell you whether the real lake is frozen.') +
-        section('Between seasons', 'The simulation blends seasonal estimates from one date to the next. Recent air temperatures adjust the upper water, while the seasonal pattern carries the longer history. Plant growth changes in monthly steps.'),
+      lead: 'Water warms and cools slowly, so a sunny spring morning heats a sheltered cove long before it changes the main basin.',
+      body: section('Spring mixing', 'Right after ice-out, water holds nearly the same temperature top to bottom, letting wind mix oxygen all the way down. Shallow bays warm first, drawing perch and pickerel toward spawning weeds while other fish stay deeper.') +
+        section('Summer layers', `Summer wind stirs a warm top layer above a sharp temperature drop called the thermocline. Deep water below that barrier gets no fresh air, and decaying organic matter burns up its oxygen. Cold-water fish get pushed up off the bed. See ${link('layers', 'temperature and oxygen')}.`) +
+        section('Fall turnover', 'Cool nights and autumn winds thicken the upper layer until top and bottom match and mix again, bringing oxygen back to deep water. A cold, windy week moves turnover earlier, though early October can still leave the deep basin stale.') +
+        section('Winter light', 'Surface water under ice sits colder than the 39°F water at the bottom. Snow and ice dim the water column and block wind mixing. In the game, the surface stays open so you can boat and cast year-round, and it never indicates whether real ice is safe.') +
+        section('Day by day', 'Water conditions blend smoothly from date to date. Recent air temperatures nudge the surface layer up or down, while seasonal trends hold the deeper memory. Weed beds grow and die back month by month.'),
     },
     {
       id: 'weather', group: 'The lake', title: 'Sun, wind & rain',
-      lead: 'A shower changes the light immediately. It can take much longer for rain in the watershed to change the water at a creek mouth.',
+      lead: 'A passing shower dims the water right away. Runoff can cloud an inlet today and keep it murky for days.',
       body: runoff() +
-        section('What the rain leaves behind', 'Recent liquid precipitation matters most. Older wet days still contribute a little less each day. The model spreads a cloud of silt around Lily Brook and a smaller one at the north inlet. Sediment cuts visibility. At the clearer margin, food can gather while fish can still see a lure. Inflow also changes temperature, independently of clarity.') +
-        section('A sunny bank at four o’clock', 'The sun follows the real sky over the Bowl. Afternoon warmth can linger in a shallow pocket. Nearby land, plants and docks suggest where shade will fall. Wind blowing across a long stretch of open water can mix away that local warmth. A sheltered bank can stay warmer.') +
-        section('After sunset', `The moon adds a little light when it is above the horizon. Its phase and cloud cover matter. It adds no solar heat. ${link('perch', 'Perch')} schools spread out as daylight fades, while ${link('crappie', 'crappie')} can keep feeding in dim conditions.`) +
-        observe('Compare the inlet and a distant cove after a wet week. B shows “Silty” when the local estimate at the lure is high enough.'),
+        section('What runoff brings', 'Today\'s rain and the past few wet days drive creek flow and silt plumes at Lily Brook and the north inlet. Muddy water cuts visibility short. Baitfish often gather right along the clearer outer rim where predators can still see them. Creek water also warms or cools the cove independently of silt.') +
+        section('Late afternoon sun', 'Sun and shade follow real time over Stockbridge Bowl. Afternoon sun lingers in calm, shallow pockets out of the wind. Land, weeds, and docks cast local shade. A steady breeze across open water mixes away surface warmth on exposed banks.') +
+        section('After dark', `Moonlight adds faint underwater glow based on phase and cloud cover, without adding heat. ${link('perch', 'Yellow perch')} schools scatter once daylight fades, while ${link('crappie', 'black crappie')} keep hunting in low light.`) +
+        observe('Check Lily Brook and a distant cove after a rainy week. Contour view flags "Silty" at the lure when runoff clouds the water.'),
     },
     {
       id: 'cover', group: 'The lake', title: 'Slopes, plants & food',
-      lead: 'Look at the spaces between the contour lines. They tell you how much room there is for plants, shelter and a clear approach to prey.',
-      body: section('A drop or a flat?', 'Solid lines mark 10-foot intervals and dashed lines fill in the 5-foot steps. Closely spaced lines mean a steep bank. A fish can change depth there without traveling far. Widely spaced lines mark gentle slopes that can support feeding schools.') +
-        section('Where the plants grow', 'The lake uses approximate milfoil patches from a local survey, with extra growth in sheltered water near the outlet. Depth limits the light reaching the bed. Steeper banks support fewer plants. Growth fades in winter. The green strokes in a cast section show estimated cover.') +
-        section('Both shelter and obstacle', `A small ${link('bluegill', 'bluegill')} gains protection among stems. A ${link('pickerel', 'pickerel')} can hide there too. The game checks the plants along the attack path, so an opening between clumps can matter more than the total amount of cover.`) +
-        section('How food enters the picture', 'The game estimates where food may gather from plant cover, slope, local warmth, runoff and patchiness. Several species can favor the same spot. There is no running count of insects or baitfish eaten by predators.'),
+      lead: 'The spacing between contour lines shows where sharp drop-offs, broad feeding flats, and weed beds meet.',
+      body: section('Drops and flats', 'Solid lines mark 10-foot depth steps, and dashed lines mark the 5-foot steps between them. Tight lines show a steep bank where fish can shift depth in a few fin beats. Wide gaps mark gentle flats where schools roam and feed.') +
+        section('Where weeds grow', 'Milfoil patches follow a recent lake survey, with thicker growth in the sheltered southern outlet. Steep banks and deep, dim water hold fewer weeds, and growth dies back through winter. Green strokes on your cast profile mark estimated plant height.') +
+        section('Shelter and ambush', `Small ${link('bluegill', 'bluegill')} tuck into dense stems for safety, and ${link('pickerel', 'chain pickerel')} ambush from the stalks. Heavy weeds can block a fish from spotting or reaching your lure, so clean lanes beside a bed often beat casting straight into the middle.`) +
+        section('Where baitfish gather', 'Food concentrates along weed edges, sharp slope changes, warm pockets, and the outer edge of creek plumes. Predators follow those spots, though the simulation tracks habitat quality rather than counting individual minnows eaten.'),
     },
     {
       id: 'groups', group: 'The lake', title: 'Schools & spawning',
-      lead: 'A group of perch follows a shared route. A cluster of nesting bluegill can look like a school, yet each fish is guarding a different patch.',
-      body: section('Giving fish a home', 'Imagine a grid of 12-meter squares. Each square has a repeatable starting point. The game considers a fish’s size, species, season, depth preferences and local habitat there. Every third square in each direction helps estimate how much suitable water is available across the lake.') +
-        section('When habitat shrinks', 'The game adjusts how often groups form to keep approximate population sizes steady. For example, the simulation aims for about 5,500 yellow perch but only 360 chain pickerel across the lake. These are design estimates. A smaller area of suitable water can concentrate fish. Spring and fall bring extra trout. A change in weather can move the distribution, so returning to a familiar point does not guarantee the same group will be there.') +
-        section('Moving together', 'The game works out the positions of nearby groups as you move. It uses the simulation clock to keep their routes going even when you leave. Individuals move around a shared path, with limits on how far they can travel into shallow or unsuitable water. A trout group can cover much more ground than a waiting pickerel. Nearby movement continues as the lure sinks.') +
-        section('A different job in spring', 'Size and temperature stagger the breeding season. Perch can stay in groups and pickerel can gather in pairs or trios. Some bass, crappie and bluegill guard nests. A close pass can trigger defense even when feeding is slow. The model changes behavior without adding offspring.'),
+      lead: 'A school of perch cruises along a shared route, while nesting bluegill defend separate patches side by side.',
+      body: section('How fish pick a home', 'The lake sits on a 12-meter grid where each cell tests water depth, bottom slope, weeds, shade, and food against a fish\'s species, size, and season. Sampling across the whole basin measures how much good habitat exists on that day.') +
+        section('Crowding when water shrinks', 'Approximate lakewide targets stay steady, around 5,500 yellow perch compared to 360 chain pickerel, with spring and fall boosts for stocked trout. When summer heat or low oxygen squeezes usable water, fish pack tighter into the remaining band. Weather shifts also move groups around, so yesterday\'s spot can go quiet.') +
+        section('Moving along contours', 'Nearby groups swim along timed loops even while your lure is sinking, turning back when they meet shallow water or low oxygen. Roaming trout cover wide stretches of water, while an ambush pickerel barely leaves its patch.') +
+        section('Spring spawning', 'Water temperature and fish size stagger spawning across spring and early summer. Perch stay in moving schools and pickerel pair up in weeds, while male bass, crappie, and bluegill guard nests. Nesting fish often hit a close lure out of defense even when they are not hungry.'),
     },
     ...accounts.map(({ id, locations, group, mark, lead, home, year, method, watch }, index) => {
       const { name, min, max } = species[index]
@@ -125,37 +124,37 @@ export function chapters(w, survey) {
         body: `<figure class="specimenPlate"><div><canvas width="840" height="460" hidden
             role="img" aria-label="${name} in side view"></canvas></div>
           <figcaption>${mark}</figcaption></figure>
-          <p class="bookFacts"><strong>${min}–${max} inches in game</strong> · ${group}</p>` +
+          <p class="bookFacts"><strong>${min} to ${max} inches</strong> · ${group}</p>` +
           section('Where it holds', home) +
           '<h3>Through the year</h3>' + seasonFigure(survey.maps[index], locations) + `<p>${year}</p>` +
-          section('A lure passes by', method) + observe(watch) }
+          section('Fishing for it', method) + observe(watch) }
     }),
     {
       id: 'strike', group: 'At the end of the line', title: 'How a strike works',
-      lead: 'A lure can be near a fish, visible to the fish and still come back untouched. Each of those steps has its own test.',
+      lead: 'Getting a lure near a fish is only the first hurdle. Visibility, water quality, lure motion, and timing all filter whether it bites.',
       body: encounter() +
-        section('Crossing paths', 'The profile shows fish within two meters of either side of the cast line. A mark is a glimpse of a moving fish. By the time the lure reaches that distance, the fish may have turned. Each species also has a limit on how far above or below it a lure can pass.') +
-        section('Detecting the lure', 'The light at the fish, the silt in the water, the lure and its movement affect detection range. A rod lift can draw attention. The bottom can block the approach, and a curtain of plants can shorten a fish’s reach.') +
-        section('Taking or refusing', 'The game considers lure size, action, depth and the effort of pursuit. Cold fish can be reluctant to chase a fast retrieve. A worm can stay interesting at rest longer than a spoon. The game checks whether the fish can tolerate the water at the lure, too. Even when every check passes, the final decision includes a random draw.') +
-        section('Why the next cast can differ', 'A fish usually loses interest after about six seconds of inspection. A suspending jerkbait can hold a cold bass’s attention for up to eighteen. Changing the lure or leaving the fish alone for twelve seconds gives it a fresh look. After a missed strike, lost fight or release, that fish sits out for 45 seconds of play.') +
-        observe('A fast reel lifts a sinking jig but drives a diving plug deeper. Compare both in B and watch the gold dot.'),
+        section('Crossing paths', 'Your cast profile shows fish within two meters on either side of the line. Because fish keep swimming, a mark can move before your lure arrives. Each species also checks vertical distance, and crappie rarely strike below eye level.') +
+        section('Spotting the lure', 'Light level, silt, lure size, retrieve speed, and rod lifts all set how far away a fish can spot your bait. The bottom can hide a lure behind a rise, and dense weeds cut down a predator\'s reach.') +
+        section('Commit or refuse', 'Fish weigh lure type, size, retrieve speed, and water conditions at the lure. Cold fish are less likely to chase a fast retrieve, and a soft worm stays tempting longer at rest than a spoon. Even when every check lines up, each pass still rolls the dice.') +
+        section('Giving a fish a second look', 'A fish loses interest after watching the same lure for about six seconds, though a cold bass may stare at a paused jerkbait for up to eighteen. Switching lures or waiting twelve seconds resets its interest. Any fish you miss, lose, or release stays off limits for 45 seconds.') +
+        observe('Reeling fast pulls a sinking jig up toward the surface, while a fast crankbait dives deeper. Compare both on the gold dot in contour view.'),
     },
     {
       id: 'notes', group: 'At the end of the line', title: 'Reading Fishing Notes',
-      lead: 'A book on the water marks a place to study. It stays there when the last fish has left.',
-      body: section('Choosing a lesson', 'Each of the five sites has a short list of species suited to its lesson. When you open a note, the game tries four fish sizes and five depth preferences for each species. It asks where those example fish might hold under the current conditions.') +
-        section('Choosing a presentation', 'The game tries suitable lure and retrieve combinations at depths they can reach. It gives more weight to good holding places and shows up to two promising choices. The ranking does not count nearby residents, trace your entire retrieve or predict a catch percentage.') +
-        section('Reading the gold dot', 'The little drawing cuts across the local slope. The dot shows a target depth below the surface. The live profile follows the direction you actually cast. A countdown estimates the initial fall of a sinking lure. Once you start reeling, your choice of action changes the path.') +
-        section('What a blank cast can teach', `Try a different height, then a neighboring lane. A ${link('crappie', 'crappie')} school may be several feet above the suggested depth. At a flat, a whole ${link('perch', 'perch')} school may have moved beyond the reach of your cast. Changing one thing at a time helps you tell the difference.`),
+      lead: 'The five floating books mark teaching spots around the lake, and they stay put even when fish move elsewhere.',
+      body: section('How a note picks fish', 'Each book focuses on a few species suited to that structure. When you open a note, it tests four fish sizes and five depth preferences against current water and weather conditions to find likely holding depths.') +
+        section('How it picks tackle', 'It checks lures and retrieves that can reach those depths and lists up to two top combinations. Notes never peek at live fish locations, trace your whole retrieve, or guarantee a bite.') +
+        section('Using the gold dot', 'The small diagram slices straight across the slope at the book, showing target depth in gold. In play, your live profile follows your actual cast direction. Count down sinking lures from splashdown, then watch how reeling changes the lure path.') +
+        section('When a spot is quiet', `Adjust your depth a few feet up or down, then fan casts left and right. ${link('crappie', 'Crappie')} can hang several feet higher than suggested, and a ${link('perch', 'perch')} school can slide just out of casting reach. Change one variable at a time so you know what worked.`),
     },
     {
-      id: 'evidence', group: 'At the end of the line', title: 'Evidence & limits',
-      lead: 'The lake has a surveyed shape, a real clock and simulated residents. Knowing where the measurements end helps explain what the game can tell you.',
-      body: section('Mapped features', 'MassGIS and MassWildlife supply the shoreline and interpolated depth survey. The game samples it every two meters. The modeled lake reaches about 51.5 ft deep. Dock positions and individual plants are approximations. The game keeps water level fixed.') +
-        section('The sky and weather', 'The sun and moon follow the lake’s location and Eastern time. Open-Meteo supplies weather and seven completed days of history. If a refresh fails, the game can use a labeled cached reading less than a day old. Without weather it falls back to the season and clock.') +
-        section('What remains uncertain', 'The water column is estimated from seasonal patterns and weather. Silt, light under ice, food, fish numbers, movement and the chance of a take are approximations. The game has no live fish, water or ice measurements. It cannot establish safe navigation, ice conditions or shoreline access.') +
-        section('Local records behind the model', 'MassWildlife’s Stockbridge Bowl profile documents fish and depth. Lycott’s 1991 diagnostic study includes the 1988–89 water profiles and trout habitat estimates. The August 2005 measurements come from the MassDEP lake survey, pages 40–41. The Stockbridge Bowl Association’s 2026 report includes GEI’s June plant survey.') +
-        section('What simulation tests can show', 'Repeating casts with the same fish and weather lets us compare techniques inside the game. Historical measurements helped shape the model. Comparing it with independent observations from the real Bowl is a separate test.'),
+      id: 'evidence', group: 'At the end of the line', title: 'Real data and game limits',
+      lead: 'The shoreline, bottom contours, sun, moon, and local weather come from real data, while underwater temperatures, fish numbers, and bites are simulated.',
+      body: section('Mapped shoreline and bottom', 'MassGIS and MassWildlife supply the shoreline and interpolated bathymetry, sampled on a two-meter grid down to 51.5 ft. Docks and individual weed beds are approximations, and the lake stays at one fixed summer level year-round.') +
+        section('Sky and weather', 'Sun and moon positions follow Stockbridge coordinates in Eastern time. Open-Meteo supplies current weather and seven days of history. Offline or on a failed fetch, the game falls back to a cached reading up to 24 hours old, or uses seasonal averages.') +
+        section('What is simulated', 'Water temperatures, dissolved oxygen, runoff silt, winter light under ice, baitfish density, fish populations, routes, and strike odds are all modeled estimates. Historical measurements shaped the water column, while fish behavior and catch rates are tuned for play.') +
+        section('Sources behind the lake', 'MassWildlife\'s Stockbridge Bowl profile documents fish species and bathymetry. Lycott\'s 1991 diagnostic study supplies the 1988 and 1989 water profiles and trout habitat estimates. August 2005 temperature and oxygen data come from MassDEP\'s lake survey (pages 40 and 41). Weed beds draw on GEI\'s June 2026 survey in the Stockbridge Bowl Association report.') +
+        section('Safety notice', 'The weather feed provides estimates. The game has no live water or ice measurements. Never use it for boating navigation, shoreline access, or ice safety decisions.'),
     },
   ]
 }
