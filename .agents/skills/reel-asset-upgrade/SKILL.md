@@ -88,6 +88,17 @@ Specify the real area covered, grain direction, color range, scale of detail and
 3. Start with one shared color map. Use sRGB for color and linear data for normal and roughness maps. Add maps only for visible gains. Inspect the exported attributes, material binding, clone sharing, rain response and standalone decoding.
 4. Track only the optimized runtime input and editable asset. Record source, permitted use, dimensions, compression, scale and wrapping. Strip metadata. Keep prompts, captures and raw generations private. See the [wooden rowboat](../../../context/BOATS.md#wooden-rowboat) for one implementation.
 
+## Council image reviews
+
+When Ed requests a council, use the shared `$council` skill and prepare the briefs with `make_brief.py`. Use **Claude Sonnet 5.5 at Medium** for all iterative screenshot evaluations. Pass `--image-iteration` on every iteration and its retries, including when adapting an older study script.
+
+```sh
+council="$HOME/.agents/skills/council/scripts/council_round.sh"
+"$council" "$round" "$shots" --image-iteration
+```
+
+Once all reviewers meet the requested target, use a fresh round with the same candidate screenshots for **final acceptance with Claude Opus 5.5 at High**. Run `"$council" "$final_round" "$shots"` without `--image-iteration`. If a reviewer finds a blocker, return to Sonnet Medium for revisions and repeat acceptance when ready. Keep Gemini, GPT, any existing fallback flags and the scoring criteria unchanged. Use `opus.log` to identify the Claude reviewer in the results because both models write `opus.md`.
+
 ## Compare, revise and hand off
 
 Use [compare.py](scripts/compare.py) after each new frame. It writes a local viewer beside `before.png`, one `target` image and optional `after-01.png` through `after-99.png`. It preserves existing viewers. Use side-by-side when landmarks move, even if the aspect ratios match.
