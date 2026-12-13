@@ -4,19 +4,20 @@ import { clamp, depth, pier } from './lake.js'
 // surface/deep °C, mixed depth, gradient base and oxygen loss depth (feet),
 // deep DO (mg/L). See context/ecology/water.md for the actual observations.
 const year = [
-  [1, 25, 1.6, 3.6, 1, 9, 30, 3],
+  [1, 25, 1.6, 3.6, 1, 9, 29, 1],
   [2, 24, 0.9, 4, 1, 7, 32, 1],
   [3, 32, 2, 3.7, 2, 8, 31, 2],
   [4, 42, 4.5, 4.5, 52, 53, 52, 11],
   [4.7, 49, 6, 6, 52, 53, 52, 11.4],
   [5.55, 56, 16, 7, 5, 28, 43, 3],
-  [6.45, 65, 21, 7, 10, 28, 42, 5],
+  [6.45, 65, 21, 7, 10, 28, 38, 5],
+  [6.9, 67.5, 22.6, 7.8, 14, 29, 28, 0.1],
   [7, 68, 23, 8, 15, 29, 28, 0.4],
   [7.8, 70, 25, 8, 16, 27, 25, 0.3],
   [8.75, 67, 24, 9, 15.7, 27, 28, 0.1],
   [9.55, 60, 20, 9, 19, 32, 27, 0.5],
   [10.2, 52, 15.5, 8.5, 26, 33, 29, 0.9],
-  [10.8, 46, 10.4, 10.3, 52, 53, 52, 9],
+  [10.74, 46, 10.4, 10.3, 52, 53, 52, 8],
   [11.8, 36, 5.3, 5.3, 52, 53, 52, 11],
   [12.5, 30, 3.3, 4, 13, 24, 43, 8],
 ]
@@ -27,6 +28,14 @@ export const fade = (a, b, x) => {
 }
 const recent = (values, decay) =>
   (values ?? []).reduce((sum, value) => sum * decay + value, 0)
+
+// Benson & Krause freshwater saturation (USGS WQ 2011.03), mg/L.
+// Approximate local pressure at 278 m. Compute once per weather sample.
+function saturation(temp) {
+  const k = 1 / (273.15 + temp)
+  return 0.967 * Math.exp(-139.34411 + k * (157570.1 + k * (-66423080 +
+    k * (12438000000 - 862194900000 * k))))
+}
 
 export function lakeState(w) {
   const month = w.month ?? 6
@@ -66,6 +75,13 @@ export function lakeState(w) {
   const cooling = fade(8.5, 10.8, date) * clamp(storm - trend * 0.65)
   const mix = 1 - fade(0.4, 4, surface - deep)
   const top = heat * (1 - frozen) + 0.8 * frozen
+  // Lycott stations 4 and 7S: Lily Brook tracked the lake surface to
+  // within 2°C in summer. A cool week can reverse the small warm bias.
+  const air = ((w.mean ?? normal) - 32) / 1.8
+  const contrast = clamp(air - top, -5, 5)
+  const summer = fade(14, 20, top)
+  const lily = 0.5 + 0.5 * anomaly
+  const inletTemp = top + contrast * (1 - summer) + lily * summer
   const turn = cooling * fade(15, 9, heat)
   const low = deep + (top - deep) * clamp(mix * fade(5, 7, deep) + turn)
   return {
@@ -73,7 +89,8 @@ export function lakeState(w) {
     azimuth: w.sun?.bearing ?? w.azimuth ?? Math.PI, month,
     top, low, seasonal: surface, mixed: mixed + storm * 3, base: base + storm * 3,
     loss: loss + 2 * storm, bottom: bottom + (9 - bottom) * turn,
-    inletTemp: clamp(((w.mean ?? normal) - 32) / 1.8, 0.5, 28),
+    inletTemp: clamp(inletTemp, 0.5, 29), northTemp: clamp(air, 0.5, 28),
+    surfaceDO: saturation(top), recovery: fade(10.2, 10.74, date) * fade(11.8, 10.74, date),
   }
 }
 
@@ -92,11 +109,16 @@ function localWind(lake, x, z) {
 }
 
 export function station(lake, x, z, bed = depth(x, z), cover = 0) {
-  let silt = 0, inflow = 0
-  for (const [mx, mz, load] of mouths) {
+  let silt = 0, inflow = 0, inletTemp = lake.inletTemp
+  for (const mouth of mouths) {
+    const [mx, mz, load] = mouth
     const distance = Math.hypot(x - mx, z - mz)
     const r = distance / (30 + 120 * lake.plume)
-    inflow = Math.max(inflow, lake.flow * load * Math.exp(-((distance / (32 + lake.flow * 105)) ** 2)))
+    const flow = lake.flow * load * Math.exp(-((distance / (32 + lake.flow * 105)) ** 2))
+    if (flow > inflow) {
+      inflow = flow
+      inletTemp = mouth === mouths[0] ? lake.inletTemp : lake.northTemp
+    }
     silt = Math.max(silt, lake.plume * load * Math.exp(-r * r))
   }
   const shallow = fade(16, 2, bed)
@@ -107,7 +129,7 @@ export function station(lake, x, z, bed = depth(x, z), cover = 0) {
   const wind = shallow ? localWind(lake, x, z) : lake.wind
   const warming = (0.38 * exposure + 2.22 * lake.storedHeat * (1 - shade * 0.5)) * shallow *
     fade(17, 2, wind) * (1 - lake.frozen)
-  return { bed, cover, dock, wind, silt, inflow, exposure, shade, warming }
+  return { bed, cover, dock, wind, silt, inflow, inletTemp, exposure, shade, warming }
 }
 
 export function water(lake, site, feet) {
@@ -115,13 +137,14 @@ export function water(lake, site, feet) {
   const temperature = lake.top + (lake.low - lake.top) * f
   const silt = site.silt * fade(14, 2, feet)
   const temp = temperature + site.warming * fade(16, 0, feet) +
-    (lake.inletTemp - temperature) * (site.inflow ?? 0) * fade(14, 2, feet) * 0.72
-  const surfaceDO = 12.8 - 0.2 * lake.top
+    ((site.inletTemp ?? lake.inletTemp) - temperature) * (site.inflow ?? 0) * fade(14, 2, feet) * 0.72
   const winter = Math.max(lake.frozen, fade(4.6, 1.5, lake.seasonal))
-  const depletion = winter * fade(3, lake.loss + 6, feet) +
-    (1 - winter) * fade(lake.loss - 3, lake.loss + 3, feet)
+  // The October 24 profile was nearly isothermal but oxygen still fell
+  // toward the bed. Let that residual deficit clear over the following month.
+  const depletion = winter * fade(1, lake.loss + 6, feet) +
+    (1 - winter) * Math.max(fade(lake.loss - 3, lake.loss + 3, feet), lake.recovery * clamp(feet / 46))
   const peak = fade(1, 6, lake.top - lake.low) * 6 * f * (1 - f)
-  const oxygen = (surfaceDO + peak) * (1 - depletion) + lake.bottom * depletion
+  const oxygen = (lake.surfaceDO + peak) * (1 - depletion) + lake.bottom * depletion
   const light = (site.exposure + lake.nightLight) * Math.exp(-feet * (0.092 + 0.34 * site.silt))
   return { temp, oxygen, light, silt }
 }

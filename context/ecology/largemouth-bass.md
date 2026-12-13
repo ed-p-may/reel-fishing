@@ -8,7 +8,7 @@ Largemouth bass stage along cover next to a quick drop into deeper water, moving
 
 | Season | Location and behavior | Local factors |
 | --- | --- | --- |
-| Spring warming | Move shallower before spawning; Massachusetts males fan and guard nests in 1 to 4 ft. | Guarding strikes reflect nest defense rather than feeding. Sheltered coves warm ahead of windswept banks. |
+| Spring warming | Move shallower before spawning; Massachusetts males fan and guard nests in 1 to 4 ft. The [USFWS range](https://www.fws.gov/species/largemouth-bass-micropterus-salmoides) spans 59–75°F. The game uses 16–21°C for the middle cohort, overlapping crappie. | Guarding strikes reflect nest defense rather than feeding. Sheltered coves warm ahead of windswept banks. |
 | Summer | Hold under lily pads, docks, and overhanging brush, or patrol outer weed edges beside deep drops. | Shade, pockets, and baitfish access separate good cover from empty beds. Deep low oxygen cuts off bottom escape routes. |
 | Early fall | Follow baitfish into coves and onto flats beside green weeds, inflows, or sharp breaks. | Cold winds wipe out shallow afternoon warmth quickly, pushing prey back toward breaks. |
 | Late fall | Make shorter chases and hold deeper as water cools, favoring steep banks near green weeds over dying shallow flats. | Mild, calm afternoons can bring baitfish back onto shelves while less active bass hold lower on the same slope. |

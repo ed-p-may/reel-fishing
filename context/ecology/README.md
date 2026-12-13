@@ -1,6 +1,6 @@
 # Fish ecology at Stockbridge Bowl
 
-Research notes · December 12, 2026 · Six catchable species · [Implemented model and limits](simulation.md) · [Factual audit for follow-up](factual-audit.md)
+Research notes · December 13, 2026 · Six catchable species · [Implemented model and limits](simulation.md) · [Calibration results and open questions](factual-audit.md)
 
 On a slow day on the water, two questions come first: did your lure pass near a fish, and could that fish see and catch it? A school suspended over an oxygen-poor bottom, a pickerel tucked behind stems, and a bass following without committing each explain a quiet stretch differently.
 
@@ -19,7 +19,7 @@ Start with [water temperature, oxygen, rain, and sunlight](water.md), which brin
 
 ## Evidence and limits
 
-- **Local records** cover species presence, reported catches, historical water profiles, lake bathymetry, and mapped plant beds. [MassWildlife](https://www.mass.gov/info-details/stockbridge-bowl) lists the five warmwater survey species alongside stocked trout and holdover rainbow catches. [Lycott's fishery assessment](https://archives.lib.state.ma.us/server/api/core/bitstreams/46a1bc30-dbb8-4a6f-83d5-180e0d50d1b9/content#page=72) records older trap and gillnet samples. Neither source gives current population counts, fish maps, or stocking dates.
+- **Local records** cover species presence, reported catches, historical water profiles, lake bathymetry, and mapped plant beds. [MassWildlife](https://www.mass.gov/info-details/stockbridge-bowl) lists the five warmwater survey species alongside stocked trout and reports of holdovers. [Lycott's fishery assessment](https://archives.lib.state.ma.us/server/api/core/bitstreams/46a1bc30-dbb8-4a6f-83d5-180e0d50d1b9/content#page=72) records older gillnet and electrofishing samples. Neither source gives current population counts, fish maps, or stocking dates.
 - **Outside field studies** show general movement patterns and habitat shifts. Use the direction of a shift rather than exact numbers, because spawning temperatures, depths, and oxygen thresholds vary by lake size and clarity.
 - **Feeding experiments** separate visual detection from pursuit and capture. Always check fish age, prey type, and what clouded the water: trials on juvenile fish eating plankton do not translate directly to adult bass chasing minnows.
 - **Angling reports** point toward useful spots and lures, but catch rates mix location, fish mood, angler skill, and time spent fishing. None of the local studies measured catch odds by lure, retrieve, weather, or hour.
