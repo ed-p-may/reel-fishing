@@ -89,16 +89,31 @@ test('grain follows the board through every bevel, rotation and tapered cut', ()
   const { board, finish } = timber(scene, {}, { value: 0 }, (...p) => new Vector3(...p), () => 0.5)
   board(0xb49a7b, 0, 0.4, 0, 2.25, 0.049, 0.142)
   board(0xa59882, 0, 0.3, 0, 0.074, 0.985, 0.126, -0.54)
-  board(0x84715e, 0, 0.36, 0, 0.076, 0.115, 1.545, 0, 0, 0, 0.143)
+  board(0x84715e, 0, 0.36, 0, 0.076, 0.115, 1.545, 0, 0, 0, { taper: 0.143 })
+  board(0xb5ac9c, 0, 0.62, 0, 0.15, 0.034, 0.756, 0, 0, 0, {
+    silvered: true,
+    cuts: [-0.075, 0.075, 0.038, 0.016, 0.004],
+    profile: (p) => { p.x *= 1 - Math.max(0, p.z) },
+  })
   finish()
   const { index, attributes } = scene.children[0].geometry
   const { uv, position } = attributes
   assert.equal(uv.count, position.count)
+  const surfaces = new Set()
+  const surface = (u) => {
+    if (u < -32) return 'silvered cut'
+    if (u < -20) return 'plain cut'
+    return u > -7 ? 'silvered face' : 'plain face'
+  }
   for (let i = 0; i < index.count; i += 3) {
     const [a, b, c] = index.array.subarray(i, i + 3)
+    const kinds = [a, b, c].map((j) => surface(uv.getX(j)))
+    assert.ok(kinds.every((kind) => kind === kinds[0]), 'triangle crosses material bands')
+    surfaces.add(kinds[0])
     const area =
       (uv.getX(b) - uv.getX(a)) * (uv.getY(c) - uv.getY(a)) -
       (uv.getX(c) - uv.getX(a)) * (uv.getY(b) - uv.getY(a))
     assert.ok(Math.abs(area) > 1e-8, 'UV triangle must span both axes')
   }
+  assert.equal(surfaces.size, 4)
 })

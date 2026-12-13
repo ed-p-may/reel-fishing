@@ -285,10 +285,14 @@ function kit(scene, material, maps, winter, rain) {
   const lumber = timber(scene, maps, rain, point, rand)
   const { board, contact } = lumber
   const head = new T.CylinderGeometry(0.65, 1, 1, 7)
-  function bolt(x, y, z, side = false) {
+  function bolt(x, y, z, direction = 'up') {
+    const small = direction === 'post'
+    const side = direction === 'side' || small
+    const face = direction === 'back'
     const q = new T.Quaternion().setFromAxisAngle(V(0, 0, 1), side ? -Math.sign(x) * Math.PI / 2 : 0)
-    const r = side ? 0.017 : 0.0095
-    solid(head, 0x87847c, V(r, 0.006, r), V(x, y, z), q, 1)
+    if (face) q.setFromAxisAngle(V(1, 0, 0), Math.PI / 2)
+    const r = face ? 0.006 : small ? 0.01 : side ? 0.017 : 0.0095
+    solid(head, face || small ? 0x5e5a54 : 0x87847c, V(r, 0.006, r), V(x, y, z), q, 1)
   }
   function finish() {
     lumber.finish()
@@ -760,38 +764,82 @@ function picnic(k, x, z, a) {
       for (const end of [-1, 1]) bolt(end * 0.67, 0.47, seat)
       board(0xa59882, s * 0.745, 0.252, d * 0.482, 0.074, 1.057, 0.126, -d * 0.54)
       k.contact(s * 0.745, d * 0.63, 0.31, 0.495)
-      bolt(s * 0.782, 0.365, d * 0.414, true)
-      bolt(s * 0.782, 0.675, d * 0.23, true)
+      bolt(s * 0.782, 0.365, d * 0.414, 'side')
+      bolt(s * 0.782, 0.675, d * 0.23, 'side')
     }
-    board(0x84715e, s * 0.67, 0.363, 0, 0.076, 0.115, 1.545, 0, 0, 0, 0.143)
-    board(0x736456, s * 0.67, 0.673, 0, 0.076, 0.119, 0.665, 0, 0, 0, 0.13)
+    board(0x84715e, s * 0.67, 0.363, 0, 0.076, 0.115, 1.545, 0, 0, 0, { taper: 0.143 })
+    board(0x736456, s * 0.67, 0.673, 0, 0.076, 0.119, 0.665, 0, 0, 0, { taper: 0.13 })
     board(0x766656, s * 0.326, 0.545, 0, 0.697, 0.085, 0.07, 0, 0, -s * 0.435)
   }
 }
 function chair(k, x, z, a) {
-  const { at, box } = k
+  const { at, bolt, contact } = k
+  function board(col, x, y, z, w, h, d, rx, ry, rz, options) {
+    k.board(col, x, y, z, w, h, d, rx, ry, rz, { ...options, silvered: true })
+  }
   at({ x, z }, a, 0, 0.8, 0.85)
+  // Cut one curve across seven separated boards in the inclined back plane.
+  const lean = 0.285
+  const mid = 0.27 + 0.49 * Math.cos(lean)
+  const back = (y) => -0.218 - (y - 0.27) * Math.tan(lean)
   for (let j = -3; j <= 3; j++) {
-    box(
-      silver,
-      j * 0.086,
-      0.71 - 0.014 * j * j,
-      -0.302,
-      0.08,
-      0.92 - 0.027 * j * j,
-      0.036,
-      -0.27,
-      0,
-      -j * 0.026,
-    )
-    box(pine, 0, 0.34 + j * 0.018, j * 0.08, 0.63, 0.036, 0.074, -0.22)
+    const crest = (p) => {
+      p.x += (j * 0.018 + p.x * 0.22) * p.y
+      if (p.y > 0.4) {
+        const width = p.x + j * 0.079
+        p.y -= 0.329 - Math.sqrt(0.329 ** 2 - width ** 2)
+      }
+    }
+    board(0xb4ac9f, j * 0.079, mid, back(mid), 0.061, 0.98, 0.031, -lean, 0, 0, { profile: crest, cuts: [-0.035, 0.035] })
+    for (const y of [0.57, 0.94]) {
+      const u = (y - mid) / Math.cos(lean)
+      bolt(j * (0.079 + 0.018 * u), y, back(y) + 0.016, 'back')
+    }
+    board(0xb1a99a, 0, 0.347 + j * 0.016, j * 0.069 + 0.044, 0.603, 0.033, 0.057, -0.228)
   }
-  for (const s of [-0.342, 0.342]) {
-    box(silver, s, 0.26, 0.2, 0.072, 0.71, 0.09)
-    box(silver, s, 0.62, 0, 0.134, 0.038, 0.73)
-    box(0x8d7a60, s, 0.17, -0.14, 0.057, 0.132, 0.98, -0.54)
+  function arm(p) {
+    // Elliptical nose with a short straight tip, narrower at the back rail.
+    const t = Math.max(0, (p.z - 0.305) / 0.074)
+    p.x *= Math.sqrt(1 - 0.88 * t * t) - 0.29 * T.MathUtils.smoothstep(-p.z, -0.1, 0.28)
   }
-  for (const y of [0.51, 0.89]) box(0x84705a, 0, y, -0.36 - (y - 0.5) * 0.275, 0.66, 0.057, 0.042)
+  function runner(p) {
+    // Shape a broad bearing and round the exposed heel up to the seat.
+    const t = T.MathUtils.clamp((p.z + 0.422) / 0.844, 0, 1)
+    const stock = p.y / 0.118 + 0.5
+    const nose = T.MathUtils.smoothstep(t, 0.88, 1)
+    const round = Math.min(1, t / 0.155)
+    const arc = Math.sqrt(round * (2 - round))
+    p.z = -0.491 + t * 0.731 - nose * 0.03 * (1 - stock)
+    const base = -0.03 + (1 - arc) * 0.103 + 0.296 * Math.max(0, (t - 0.16) / 0.84)
+    const top = 0.158 + 0.204 * t - (1 - arc) * 0.078
+    p.y = T.MathUtils.lerp(base, top, stock)
+  }
+  // Additional joinery takes fixed tints to preserve the site's planting seed.
+  const rail = { extraTint: 0.4 }
+  for (const s of [-1, 1]) {
+    const u = 0.331 * s
+    board(0xb1a99c, u, 0.25, 0.214, 0.058, 0.7, 0.072, 0, 0, 0, { cuts: [-0.095, -0.134, -0.185, 0.014] })
+    board(0xb5ac9c, u, 0.62, 0, 0.15, 0.034, 0.756, 0, 0, 0, {
+      profile: arm, cuts: [-0.075, 0.075, 0.054, 0.038, 0.026, 0.016, 0.009, 0.004],
+    })
+    board(0x978b79, s * 0.27, 0, 0, 0.064, 0.118, 0.844, 0, 0, 0, {
+      profile: runner, cuts: [-0.002, -0.006, -0.012, -0.021, -0.036, -0.054, -0.076, -0.1, -0.13, 0.11, 0.035],
+    })
+    board(0x918879, s * 0.273, 0.29, 0.016, 0.058, 0.068, 0.467, -0.228, 0, 0, rail)
+    board(0x9d9587, u, 0.55, 0.224, 0.048, 0.102, 0.162, 0, 0, 0, { ...rail, taper: 0.047 })
+    board(0x948a7b, s * 0.273, 0.19, -0.18, 0.056, 0.119, 0.066, -0.16, 0, 0, rail)
+    bolt(u, 0.637, 0.214)
+    bolt(u, 0.637, -0.317)
+    bolt(s * 0.302, 0.15, -0.18, 'post')
+    bolt(s * 0.359, 0.307, 0.214, 'post')
+    contact(u, 0.214, 0.175, 0.69)
+    contact(s * 0.273, -0.383, 0.21, 0.57)
+  }
+  for (const y of [0.57, 0.94])
+    board(0x9f8e77, 0, y, back(y) - 0.037, y < 0.6 ? 0.745 : 0.568, 0.068, 0.042, -lean)
+  board(0xa39986, 0, 0.328, 0.261, 0.604, 0.065, 0.035, 0, 0, 0, rail)
+  board(0x83796b, 0, 0.287, -0.252, 0.605, 0.089, 0.05, -lean, 0, 0, rail)
+  contact(0, -0.05, 0.57, 0.28)
 }
 function lifeguard(k) {
   const { at, box, beam } = k

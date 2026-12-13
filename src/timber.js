@@ -4,20 +4,23 @@ import { height } from './lake.js'
 const V = (...args) => new T.Vector3(...args)
 
 // Batch fitted timber separately so the wood shader stays off the trees.
-// Project grain before rotation. End cuts use a separate strip below U = -20.
+// Project grain before rotation. Mirrored repeats let the shader distinguish
+// ordinary and silvered lumber (U near -10 and -4) and their respective
+// end cuts (-30 and -34) without another attribute or draw call.
 export function timber(scene, maps, rain, point, rand) {
   const pts = [], colors = [], indices = [], uv = []
-  function board(col, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0, taper = 0) {
+  function board(col, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0, options = {}) {
+    const { taper, profile, extraTint, silvered, cuts } = options
     const size = [w, h, d]
     const axis = size.indexOf(Math.max(...size))
     const u = (axis + 1) % 3, v = (axis + 2) % 3
     const a = size[u] / 2, b = size[v] / 2, half = size[axis] / 2
     const rot = new T.Euler(rx, ry, rz)
-    const tint = rand()
+    const tint = extraTint ?? rand()
     const seat = w > 2 && h < 0.05
     const c = new T.Color(col).multiplyScalar(1 + (seat ? 0.12 : 0.4) * (tint - 0.5))
     // Eight-sided cross section with a narrow wearing edge on each corner.
-    const r = Math.min(0.005 + tint * 0.003, a / 3, b / 3)
+    const r = Math.min((silvered ? 0.007 : 0.005) + tint * 0.003, a / 3, b / 3)
     const section = [
       [a, r - b], [a, b - r], [a - r, b], [r - a, b],
       [-a, b - r], [-a, r - b], [r - a, -b], [a - r, -b],
@@ -38,11 +41,13 @@ export function timber(scene, maps, rain, point, rand) {
         p.setComponent(u, m * (1 - r * (seat ? 0.92 : 0.65) / a))
         p.setComponent(v, n * (1 - r * (seat ? 1.45 : 0.65) / b))
       }
-      if (end) uv.push(-30 - m, n + 0.065 + tint * 0.04)
-      else uv.push(-10 - length / 0.45 - tint, run[index] / 0.45 + 7 * tint)
+      if (profile) profile(p)
+      if (end) uv.push((silvered ? -34 : -30) - m, n + 0.065 + tint * 0.04)
+      else uv.push((silvered ? -4 : -10) - length / 0.45 - tint, run[index] / 0.45 + 7 * tint)
       if (taper) p.z *= 1 - (taper / d) * (1 - 2 * p.y / h)
       p.applyEuler(rot).add(V(x, y, z))
       shade *= T.MathUtils.smoothstep(p.y, -0.31, 0.17)
+      if (silvered) shade *= 0.45 + 0.55 * T.MathUtils.smoothstep(p.y, -0.018, 0.10)
       const wear = seat && !end && inset < 0.02 ? 0.21 : 0
       colors.push((c.r + 0.18 * wear) * shade, (c.g + 0.24 * wear) * shade, (c.b + 0.29 * wear) * shade)
       pts.push(...point(...p))
@@ -58,7 +63,11 @@ export function timber(scene, maps, rain, point, rand) {
       const lip = r + (seat ? 0.01 : 0)
       const edge = seat ? 0.48 : w > 2 ? 0.93 : 0.86
       strip(-1, 0, shade * edge)
-      if (w > 2) {
+      // Profile cuts are measured inward from the nearest end. Keep
+      // the section order so the front faces wind outwards.
+      if (cuts) {
+        for (const cut of cuts) strip(Math.sign(cut), Math.abs(cut), shade)
+      } else if (w > 2) {
         strip(-1, lip, shade * (seat ? 0.62 : 1))
         if (seat) {
           strip(-1, 0.12 + tint * 0.06, shade)
@@ -142,11 +151,16 @@ export function timber(scene, maps, rain, point, rand) {
    tone*=1.-.31*(1.-smoothstep(.006,.022,abs(knot.y+.01*sin(uv.x*20.))))*smoothstep(.28,.48,knot.x);
    float film=clamp(.44+(patina-.09)*3.+fibre*.5,.18,1.);
    if(vBoard.x < -20.) {
-     vec2 cut=vec2(vBoard.x+30.,vBoard.y);
+     vec2 cut=vec2(vBoard.x+(vBoard.x < -32. ? 34. : 30.),vBoard.y);
      float rings=length(cut*vec2(1.4,.78))*520.+sin(49.*cut.x)+patina*5.;
      float check=abs(cut.y-.083+.12*cut.x);
      tone=.78+.14*sin(rings)+.6*(patina-.1);
      tone*=.52+.48*smoothstep(.0007,.0028,check);
+   }
+   if(vBoard.x < -32.) { tone=mix(tone,.8,.85); film=0.; }
+   if(vBoard.x > -7.) {
+     tone=mix(tone,.93,.46);
+     film*=.27+.19*sin(4.*vBoard.y);
    }
    float bleach=.5+.5*sin(4.*uv.x+uv.y*11.+3.*sin(uv.y*6.+.92*uv.x));
    float silver=smoothstep(.09,.23,patina+.12*bleach);
@@ -155,6 +169,11 @@ export function timber(scene, maps, rain, point, rand) {
         ).replace(
           '#include <opaque_fragment>',
           `
+ if(vBoard.x > -7.) {
+   // Mute subpixel highlights on nearly edge-on slats.
+   float facing=abs(dot(normal,normalize(vViewPosition)));
+   outgoingLight*=.48+.52*smoothstep(.025,.15,facing);
+ }
  if(rain>0.) {
    float up=dot(normal,viewMatrix[1].xyz);
    float glint=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
