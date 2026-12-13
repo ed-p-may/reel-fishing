@@ -877,7 +877,7 @@ export function landscape(scene, month, survey, maps) {
     if (k < 1) color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
   }
   shoreline(scene, month >= 10 || month < 5, maps, marks)
-  buildSites(scene, month, terrain, maps)
+  buildSites(scene, month, terrain, maps, survey.rain)
   const map = deckTexture()
   piers(scene, map, survey.rain)
   const patch = understory(scene, month, grade, occupied, survey, marks.worn)

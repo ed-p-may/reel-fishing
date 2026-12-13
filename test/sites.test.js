@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Scene } from 'three'
+import { Scene, Vector3 } from 'three'
+import { timber } from '../src/timber.js'
 import { accessHeight, beachStart, rampStart, patches, ramp } from '../src/access.js'
 import { height, depth, initLake, siteDocks, start, offset } from '../src/lake.js'
 import { buildSites, obstructed } from '../src/sites.js'
@@ -80,5 +81,24 @@ test('the two walking routes reach fishable water in leaf-off and summer scenes'
       const p = offset(start, i)
       assert.ok(!obstructed(p.x, p.z), 'walk to the dock')
     }
+  }
+})
+
+test('grain follows the board through every bevel, rotation and tapered cut', () => {
+  const scene = new Scene()
+  const { board, finish } = timber(scene, {}, { value: 0 }, (...p) => new Vector3(...p), () => 0.5)
+  board(0xb49a7b, 0, 0.4, 0, 2.25, 0.049, 0.142)
+  board(0xa59882, 0, 0.3, 0, 0.074, 0.985, 0.126, -0.54)
+  board(0x84715e, 0, 0.36, 0, 0.076, 0.115, 1.545, 0, 0, 0, 0.143)
+  finish()
+  const { index, attributes } = scene.children[0].geometry
+  const { uv, position } = attributes
+  assert.equal(uv.count, position.count)
+  for (let i = 0; i < index.count; i += 3) {
+    const [a, b, c] = index.array.subarray(i, i + 3)
+    const area =
+      (uv.getX(b) - uv.getX(a)) * (uv.getY(c) - uv.getY(a)) -
+      (uv.getX(c) - uv.getX(a)) * (uv.getY(b) - uv.getY(a))
+    assert.ok(Math.abs(area) > 1e-8, 'UV triangle must span both axes')
   }
 })

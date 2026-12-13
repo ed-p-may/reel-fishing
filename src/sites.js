@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { timber } from './timber.js'
 import { height, offset, random } from './lake.js'
 import { ramp, leftEdge, rightEdge, east, west as westBounds } from './access.js'
 import { shrubs } from './woodland.js'
@@ -200,7 +201,7 @@ function waterEdge(k, month) {
 
 // Batch static timber, siding and hardware per site. +Z is the front
 // of a prop. All model dimensions, including the sawn sections, are metres.
-function kit(scene, material, maps, winter) {
+function kit(scene, material, maps, winter, rain) {
   const sprays = [],
     barkUV = []
   function spray(a, b) {
@@ -246,9 +247,9 @@ function kit(scene, material, maps, winter) {
   }
   const cube = new T.BoxGeometry(),
     unit = V(0, 1, 0)
-  function solid(geo, col, scale, center, q) {
+  function solid(geo, col, scale, center, q, tint = 0.91 + 0.14 * rand()) {
     const i = pts.length / 3,
-      c = new T.Color(col).multiplyScalar(0.91 + 0.14 * rand())
+      c = new T.Color(col).multiplyScalar(tint)
     const attr = geo.attributes.position
     for (let j = 0; j < attr.count; j++) {
       const v = V().fromBufferAttribute(attr, j).multiply(scale).applyQuaternion(q).add(center)
@@ -281,7 +282,16 @@ function kit(scene, material, maps, winter) {
       new T.Quaternion().setFromUnitVectors(unit, v.normalize()),
     )
   }
+  const lumber = timber(scene, maps, rain, point, rand)
+  const { board, contact } = lumber
+  const head = new T.CylinderGeometry(0.65, 1, 1, 7)
+  function bolt(x, y, z, side = false) {
+    const q = new T.Quaternion().setFromAxisAngle(V(0, 0, 1), side ? -Math.sign(x) * Math.PI / 2 : 0)
+    const r = side ? 0.017 : 0.0095
+    solid(head, 0x87847c, V(r, 0.006, r), V(x, y, z), q, 1)
+  }
   function finish() {
+    lumber.finish()
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(pts, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
@@ -416,7 +426,7 @@ function kit(scene, material, maps, winter) {
     panel.receiveShadow = true
     scene.add(panel)
   }
-  return { winter, spray, at, point, box, beam, solid, face, finish, rail, path, sign, rand }
+  return { winter, spray, at, point, box, beam, board, bolt, contact, solid, face, finish, rail, path, sign, rand }
 }
 
 // A forked trunk, irregular secondary limbs and a root flare at the water.
@@ -736,16 +746,26 @@ function launch(k, month) {
 }
 
 function picnic(k, x, z, a) {
-  const { at, box, beam } = k
+  const { at, board, bolt } = k
   at({ x, z }, a, 0, 2.2, 1.59)
-  for (let j = -2; j <= 2; j++) box(silver, 0, 0.76, j * 0.152, 2.25, 0.055, 0.143)
+  for (const offset of [-0.51, 0, 0.51]) k.contact(offset, 0, 0.91, 0.24)
+  for (let j = -2; j <= 2; j++) {
+    board(0xc2b7a3, 0, 0.76, j * 0.152, 2.25, 0.055, 0.138)
+    for (const s of [-1, 1]) bolt(s * 0.67, 0.788, j * 0.152)
+  }
   for (const s of [-1, 1]) {
     for (const d of [-1, 1]) {
-      box(pine, 0, 0.445, s * 0.677 + d * 0.078, 2.25, 0.049, 0.15)
-      beam(0x817868, [s * 0.73, -0.13, d * 0.71], [s * 0.73, 0.74, d * 0.19], 0.081, 0.13)
-      beam(0x80755f, [s * 0.73, 0.39, 0], [0, 0.72, 0], 0.061, 0.075)
+      const seat = s * 0.677 + d * 0.078
+      board(s * d > 0 ? 0xb19676 : 0xb89b7d, 0, 0.445, seat, 2.25, 0.049, 0.142)
+      for (const end of [-1, 1]) bolt(end * 0.67, 0.47, seat)
+      board(0xa59882, s * 0.745, 0.252, d * 0.482, 0.074, 1.057, 0.126, -d * 0.54)
+      k.contact(s * 0.745, d * 0.63, 0.31, 0.495)
+      bolt(s * 0.782, 0.365, d * 0.414, true)
+      bolt(s * 0.782, 0.675, d * 0.23, true)
     }
-    box(0x827969, 0.73 * s, 0.38, 0, 0.077, 0.087, 1.57)
+    board(0x84715e, s * 0.67, 0.363, 0, 0.076, 0.115, 1.545, 0, 0, 0, 0.143)
+    board(0x736456, s * 0.67, 0.673, 0, 0.076, 0.119, 0.665, 0, 0, 0, 0.13)
+    board(0x766656, s * 0.326, 0.545, 0, 0.697, 0.085, 0.07, 0, 0, -s * 0.435)
   }
 }
 function chair(k, x, z, a) {
@@ -1026,12 +1046,12 @@ function townBeach(k, month) {
   ])
     hardwood(k, { x, z }, h)
 }
-export function buildSites(scene, month, terrain, maps) {
+export function buildSites(scene, month, terrain, maps, rain) {
   const winter = month < 4 || month >= 11
   const material = winter ? null : sprayMaterial(month)
   limits.length = 0
   for (const site of [launch, townBeach]) {
-    const k = kit(scene, material, maps, winter)
+    const k = kit(scene, material, maps, winter, rain)
     site(k, month)
     k.finish()
   }
