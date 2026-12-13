@@ -73,8 +73,8 @@ export function bankSlope(mesh, i, x, z, grade) {
 
 // Project in metres so a patch of lichen stays the same size on a pebble
 // and a ledge. Use the existing local rock texture for relief and colour.
-export function stoneMaterial(lichen, rain) {
-  const material = new T.MeshPhongMaterial({ map: lichen, shininess: 21, specular: 0x33312b })
+export function stoneMaterial(map, rain) {
+  const material = new T.MeshPhongMaterial({ map, shininess: 21, specular: 0x33312b })
   material.onBeforeCompile = (shader) => {
     shader.uniforms.rain = rain
     shader.vertexShader = 'attribute vec2 bank; attribute float recess; varying float clearance; varying vec3 rock; varying float crack; varying float fleck;\n' +
@@ -85,7 +85,13 @@ export function stoneMaterial(lichen, rain) {
         crack=recess;
         fleck=fract(dot(instanceMatrix[3].xz,vec2(.613,.522)));
         vec3 offset=rock-instanceMatrix[3].xyz;
-        clearance=offset.y-dot(offset.xz,bank)-.31*length(instanceMatrix[1].xyz);`,
+        clearance=offset.y-dot(offset.xz,bank);
+        #ifdef STONE_LIFT
+        clearance+=STONE_LIFT;
+        #else
+        clearance-=.31*length(instanceMatrix[1].xyz);
+        #endif
+        `,
       )
     shader.fragmentShader = 'uniform float rain; varying float clearance; varying vec3 rock; varying float crack; varying float fleck;\n' +
       shader.fragmentShader.replace('#include <map_fragment>', '').replace(
@@ -94,7 +100,11 @@ export function stoneMaterial(lichen, rain) {
         vec3 n=inverseTransformDirection(normal,viewMatrix);
         vec3 w=pow(abs(n),vec3(4.));
         w/=w.x+w.y+w.z;
+        #ifdef STONE_LIFT
+        vec3 p=rock*.34;
+        #else
         vec3 p=rock*.79;
+        #endif
         vec3 grain=texture2D(map,p.zy).rgb*w.x
                   +texture2D(map,p.xz).rgb*w.y
                   +texture2D(map,p.xy).rgb*w.z;
@@ -104,24 +114,57 @@ export function stoneMaterial(lichen, rain) {
         float grit=texture2D(map,rock.yz*10.7).r*w.x
                   +texture2D(map,rock.zx*10.7).r*w.y
                   +texture2D(map,rock.yx*10.7).r*w.z;
-        float joint=smoothstep(.35,.88,crack+grain.g*.89);
+        #ifdef STONE_LIFT
+        // Fine, almost isotropic river gravel supplies the mineral grains here.
+        grain*=.42;
+        chips*=.51;
+        grit*=.42;
+        #endif
         float colony=texture2D(map,p.xz*.43).g*w.y
                     +texture2D(map,p.zy*.43).g*w.x
                     +texture2D(map,p.xy*.43).g*w.z;
-        float crust=smoothstep(.049,.109,colony+.12*grain.g+.059*chips)*smoothstep(.27,.81,n.y+.093)
-          *smoothstep(.19,.51,rock.y)*(1.-.29*fleck);
         float mineral=mix(clamp(.21+grain.r*6.5+chips*3.85+grit*3.11,.32,1.86),.77,.28*rain);
         float band=1.-smoothstep(.078,.132,rock.y+.089*chips+.14*grain.r);
-        float wet=max(rain*.82,band);
+        float joint, crust, wet, contact;
+        vec3 lichen=vec3(.63,.646,.47);
+        vec3 base;
+        #ifdef STONE_LIFT
+        float split=crack+.47*grain.g-.025+.15*chips;
+        joint=(1.-smoothstep(.001,.031,abs(split)))*smoothstep(.05,.14,grain.r+chips)
+          *.61*(1.-smoothstep(.43,.93,n.y+grain.g));
+        float nearStone=1.-smoothstep(5.,19.,length(vViewPosition));
+        lichen=vec3(.511,.572,.44);
+        float patches=sin(9.42*rock.x+5.32*rock.y)*cos(8.3*rock.z-3.7*rock.y);
+        crust=smoothstep(.205,.276,colony+.23*chips+.25*grit+.064*patches)
+          *smoothstep(.46,.89,n.y+.69*grain.g)*(.61+.16*fleck)*(.13+.87*nearStone)*(1.-.69*rain)
+          *smoothstep(.038,.112,grain.g+.31*chips);
+        mineral=mix(mineral,1.04,.43*rain);
+        vec3 stone=mix(vec3(.148,.136,.12),vec3(.116,.122,.124),smoothstep(.31,.65,fleck));
+        base=mix(stone,diffuseColor.rgb,.095)*clamp((mineral-1.03)*1.86+.76,.27,1.86)*(.86+.14*nearStone);
+        contact=smoothstep(.012,.121,clearance+.19*chips+.29*grain.g);
+        base*=mix(vec3(.67,.61,.56),vec3(1.18,1.16,1.14),smoothstep(.05,.73,clearance+1.07*grain.g));
+        base*=mix(vec3(.54,.49,.43),vec3(1.),contact);
+        base*=.95+.11*smoothstep(.106,.2,colony+.055*patches);
+        base+=vec3(.21,.2,.17)*smoothstep(.113,.172,grain.r+.2*chips)*nearStone;
+        wet=max(rain*.78,.62*(1.-smoothstep(.026,.078,clearance+.24*chips)));
+        #else
+        joint=smoothstep(.35,.88,crack+grain.g*.89);
+        crust=smoothstep(.049,.109,colony+.12*grain.g+.059*chips)*smoothstep(.27,.81,n.y+.093)
+          *smoothstep(.19,.51,rock.y)*(1.-.29*fleck);
+        wet=max(rain*.82,band);
+        contact=smoothstep(.0,.079,clearance+.098*chips+.22*grain.g);
+        base=mix(vec3(.165,.119,.084),diffuseColor.rgb,.26)*mineral;
+        #endif
         specularStrength=(.12+.88*wet)*smoothstep(.018,.11,grain.g+grit*.56);
-        float contact=smoothstep(.0,.079,clearance+.098*chips+.22*grain.g);
-        vec3 base=mix(vec3(.165,.119,.084),diffuseColor.rgb,.26)*mineral;
-        base=mix(base,vec3(.63,.646,.47)*(.68+grain.g+chips),crust*(.93-.64*rain));
+        base=mix(base,lichen*(.68+grain.g+chips),crust*(.93-.64*rain));
         diffuseColor.rgb=mix(base*vec3(.49,.42,.35),base,contact)*mix(1.,.22,wet)*(1.-joint*.54);
         // Perturb the smooth parts without rounding over the fracture lines.
         vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition);
         vec3 a=cross(dy,normal), b=cross(normal,dx);
         float relief=.031*(grain.r+.81*chips+.38*grit)-.003*joint;
+        #ifdef STONE_LIFT
+        relief*=1.-.48*rain;
+        #endif
         float det=dot(dx,a);
         normal=normalize(normal-sign(det)*(a*dFdx(relief)+b*dFdy(relief))/max(abs(det),1e-8));
         `,
@@ -130,8 +173,13 @@ export function stoneMaterial(lichen, rain) {
         `
         vec3 view=normalize(vViewPosition);
         float rim=1.-clamp(dot(nonPerturbedNormal,view),0.,1.);
+        #ifdef STONE_LIFT
+        float sheen=smoothstep(-.61,1.,n.y*.49+rim*.24+grain.r);
+        outgoingLight+=irradiance*rain*vec3(.032,.037,.043)*sheen*(.23+smoothstep(.079,.13,grit+chips*.74+grain.g*.19));
+        #else
         outgoingLight+=irradiance*wet*vec3(.019,.023,.03)*pow(rim,2.4)*(.16+rain)
           +rain*irradiance*vec3(.051,.06,.069)*smoothstep(.1,.75,n.y+rim*.44)*(.04+smoothstep(.068,.154,grit+.46*chips));
+        #endif
         #include <opaque_fragment>`,
       )
   }
@@ -194,4 +242,33 @@ export function shoreStones(scene, rocks, rng, grade, marks, lichen, rain) {
     shoreSection(scene, large, stone, material, place)
     shoreSection(scene, small, pebble, material, place)
   }
+}
+
+// Placed parking barriers have broad glacial faces, with chips along
+// the arrises. Keep the same transform and obstruction for each one.
+export function glacialStone() {
+  const shape = new T.IcosahedronGeometry(1, 7)
+  const p = shape.attributes.position
+  const creases = []
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const face = Math.max(
+      0.87, 1.12 * y + 0.34 * x - 0.16 * z, -1.08 * x + 0.43 * y + 0.22 * z,
+      0.81 * x + 0.81 * z + 0.44 * y, -1.12 * z - 0.42 * x + 0.23 * y,
+      1.03 * z - 0.55 * x - 0.19 * y, 1.12 * x + 0.38 * z + 0.13 * y,
+      0.86 * x - 0.37 * y - 0.89 * z, 0.93 * x + 0.52 * y - 0.66 * z,
+      -0.92 * x - 0.63 * z - 0.62 * y, -0.75 * x + 0.71 * z + 0.67 * y,
+      -1.09 * y + 0.41 * z, 0.88 * x + 0.89 * y - 0.18 * z,
+      -1.16 * z + 0.04 * y, -1.13 * x - 0.16 * z, 1.15 * z + 0.27 * y,
+      -0.35 * x - 0.55 * y - 1.12 * z, 0.83 * x - 0.61 * y + 0.73 * z,
+    )
+    const joint = -0.25 * x + 0.5 * y - 0.8 * z - 0.47
+      - 0.17 * Math.max(0, -x) + 0.043 * Math.sin(y * 19) - 0.077 * Math.sin(x * 8)
+    const nick = Math.max(0, 1 - Math.abs(joint) * 5)
+    const r = (1 + 0.036 * Math.sin(9 * x + z) * Math.cos(13 * z - y) - 0.031 * nick) / face
+    p.setXYZ(i, r * x, r * y - 0.063 * T.MathUtils.smoothstep(joint, -0.11, 0.11), r * z)
+    creases.push(joint)
+  }
+  shape.setAttribute('recess', new T.Float32BufferAttribute(creases, 1))
+  return toCreasedNormals(shape, 0.84)
 }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Scene, Vector3 } from 'three'
+import { Float32BufferAttribute, Matrix4, Scene, Vector3 } from 'three'
 import { timber } from '../src/timber.js'
 import { accessHeight, beachStart, rampStart, patches, ramp } from '../src/access.js'
 import { height, depth, initLake, siteDocks, start, offset } from '../src/lake.js'
@@ -42,17 +42,36 @@ test('the two walking routes reach fishable water in leaf-off and summer scenes'
   })
   for (const month of [7, 12]) {
     const scene = new Scene()
-    buildSites(scene, month, {
-      attributes: { position: { count: 0 } },
-      userData: { firstDetail: 0 },
-    })
+    const position = new Float32BufferAttribute([106, height(106, 981), 981, 103, height(103, 981), 981], 3)
+    const color = new Float32BufferAttribute(new Float32Array(6).fill(1), 3)
+    const cover = new Float32BufferAttribute(new Float32Array(8).fill(1), 4)
+    buildSites(scene, month, { attributes: { position, color, cover }, userData: { firstDetail: 0 } })
+    assert.ok(cover.getW(0) < cover.getW(1) * 0.35, 'contact shade stays close to the boulder')
+    assert.equal(position.getY(0), Math.fround(height(106, 981)))
     const swingFeet = new Set()
-    let leafSprays = 0
+    let leafSprays = 0, boulders = 0
     scene.traverse((m) => {
       const pos = m.geometry?.attributes.position
       if (!pos) return
       assert.ok(pos.array.every(Number.isFinite))
       assert.ok(!m.geometry.index || m.geometry.index.array.every((i) => i < pos.count))
+      if (m.isInstancedMesh && m.geometry.attributes.bank) {
+        const matrix = new Matrix4(), v = new Vector3()
+        for (let j = 0; j < m.count; j++) {
+          m.getMatrixAt(j, matrix)
+          const { x, z } = v.setFromMatrixPosition(matrix)
+          assert.ok(obstructed(x, z), 'the visible stone must line up with its walking boundary')
+          let low = Infinity, high = -Infinity
+          for (let k = 0; k < pos.count; k++) {
+            v.fromBufferAttribute(pos, k).applyMatrix4(matrix)
+            const h = v.y - height(v.x, v.z)
+            low = Math.min(low, h)
+            high = Math.max(high, h)
+          }
+          assert.ok(low < 0 && high > 0.25, 'each parking stone crosses the local grade')
+          boulders++
+        }
+      }
       if (m.isInstancedMesh && m.material.map?.isCanvasTexture && m.castShadow) {
         assert.ok(m.instanceMatrix.array.every(Number.isFinite))
         leafSprays += m.count
@@ -78,6 +97,7 @@ test('the two walking routes reach fishable water in leaf-off and summer scenes'
     })
     assert.equal(leafSprays > 0, month === 7, 'deciduous trees shed their foliage for winter')
     assert.equal(swingFeet.size, 4)
+    assert.equal(boulders, 16)
     assert.ok(obstructed(89.857, 969.554))
     const shed = offset(ramp, -23, 12.44)
     assert.ok(obstructed(shed.x, shed.z))

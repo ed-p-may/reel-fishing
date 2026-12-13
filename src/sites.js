@@ -1,7 +1,8 @@
 import * as T from 'three'
+import { bankSlope, glacialStone, stoneMaterial } from './stone.js'
 import { timber } from './timber.js'
 import { height, offset, random } from './lake.js'
-import { ramp, leftEdge, rightEdge, east, west as westBounds } from './access.js'
+import { surface, ramp, leftEdge, rightEdge, east, west as westBounds } from './access.js'
 import { shrubs } from './woodland.js'
 
 const west = (u, r) => offset(ramp, -u, r)
@@ -274,10 +275,10 @@ function kit(scene, material, maps, winter, rain) {
     indices = [],
     rand = random(703)
   let origin, angle
-  function at(p, yaw = 0, lift = 0, w = 0, d = 0) {
+  function at(p, yaw = 0, lift = 0, w = 0, d = 0, stone = null) {
     origin = V(p.x, height(p.x, p.z) + lift, p.z)
     angle = yaw
-    if (w) limits.push([p.x, p.z, Math.cos(yaw), Math.sin(yaw), w / 2 + 0.18, d / 2 + 0.18])
+    if (w) limits.push([p.x, p.z, Math.cos(yaw), Math.sin(yaw), w / 2 + 0.18, d / 2 + 0.18, stone])
   }
   const up = V(0, 1, 0)
   const point = (x, y, z) => V(x, y, z).applyAxisAngle(up, angle).add(origin)
@@ -538,7 +539,52 @@ function kit(scene, material, maps, winter, rain) {
     panel.receiveShadow = true
     scene.add(panel)
   }
-  return { winter, spray, at, point, box, beam, board, bolt, contact, solid, face, finish, rail, path, sign, rand }
+  // Use the existing opaque site batch for loose grit and the few blades
+  // of grass that reach the stones from the lawn side of the parking lot.
+  function boulderEdge(scale, grit) {
+    for (let j = 0; j < 47; j++) {
+      const a = grit() * Math.PI * 2, d = 0.8 + grit() * 0.21
+      const p = point(Math.cos(a) * scale.x * d, 0, Math.sin(a) * scale.z * d)
+      p.y = height(p.x, p.z)
+      const r = 0.009 + 0.032 * grit() ** 2
+      const tone = new T.Color(0x756956).multiplyScalar(0.23 + grit() * 0.49)
+      const tip = p.clone().add(V(0, (0.2 + grit() * 0.22) * r, 0))
+      const rim = [0, 1.3, 3.2, 4.6].map((t) =>
+        p.clone().add(V(Math.sin(a + t), -0.24, Math.cos(a + t) * 0.74).multiplyScalar(r)))
+      for (let k = 0; k < 4; k++) face(tone, rim[k], rim[(k + 1) % 4], tip)
+      if (surface(p.x, p.z, p.y, false) !== 0x7c9544 || grit() > 0.68) continue
+      for (let k = 0; k < 5; k++) {
+        const t = k * 2.4, u = Math.cos(t), v = Math.sin(t)
+        const base = p.clone().add(V(u * 0.016, -0.014, v * 0.016))
+        face(winter ? 0x827044 : 0x6c7025, base, base.clone().add(V(-v * 0.014, 0, u * 0.014)),
+          base.clone().add(V(u * 0.056, 0.058 + grit() * 0.112, v * 0.056)))
+      }
+    }
+  }
+  function boulders(locations) {
+    const grit = random(819)
+    const lift = 0.06
+    const mineral = stoneMaterial(maps?.wash ?? null, rain)
+    mineral.defines = { STONE_LIFT: lift }
+    const rocks = new T.InstancedMesh(glacialStone(), mineral, locations.length)
+    const forward = V(0, 0, 1)
+    locations.forEach(([x, z], i) => {
+      const yaw = rand() * 6
+      const color = new T.Color(rand() < 0.5 ? 0xab9b86 : 0x827e70)
+      const scale = V(0.7 + rand() * 0.51, 0.48 + rand() * 0.34, 0.55 + rand() * 0.41)
+      at({ x, z }, yaw, 0, 0.92, 0.79, scale)
+      const center = point(0, lift, 0)
+      const q = new T.Quaternion().setFromAxisAngle(up, yaw)
+        .multiply(new T.Quaternion().setFromAxisAngle(forward, rand()))
+      bankSlope(rocks, i, x, z, height)
+      rocks.setMatrixAt(i, new T.Matrix4().compose(center, q, scale))
+      rocks.setColorAt(i, color.multiplyScalar(0.91 + 0.14 * rand()))
+      boulderEdge(scale, grit)
+    })
+    rocks.castShadow = rocks.receiveShadow = true
+    scene.add(rocks)
+  }
+  return { boulders, winter, spray, at, point, box, beam, board, bolt, contact, solid, face, finish, rail, path, sign, rand }
 }
 
 // A forked trunk, irregular secondary limbs and a root flare at the water.
@@ -1252,8 +1298,7 @@ function townBeach(k, month) {
   )
   rail({ x: 142, z: 983 }, { x: 142, z: 995 })
   rail({ x: 138, z: 998 }, { x: 121, z: 993 })
-  const stone = new T.IcosahedronGeometry(1, 1)
-  for (const [x, z] of [
+  k.boulders([
     [48.2, 953.5],
     [154, 966.65],
     [143, 982],
@@ -1270,16 +1315,7 @@ function townBeach(k, month) {
     [108, 975],
     [116, 975],
     [124, 975],
-  ]) {
-    at({ x, z }, rand() * 6, 0, 0.92, 0.79)
-    solid(
-      stone,
-      rand() < 0.5 ? 0xab9b86 : 0x827e70,
-      V(0.7 + rand() * 0.51, 0.48 + rand() * 0.34, 0.55 + rand() * 0.41),
-      V(0, 0.06, 0),
-      new T.Quaternion().setFromAxisAngle(V(0, 0, 1), rand()),
-    )
-  }
+  ])
   for (const z of [986, 990]) {
     at({ x: 106, z }, 0, 0, 0.16, 0.16)
     box(0x8e7863, 0, 0.38, 0, 0.16, 1.14, 0.16)
@@ -1355,13 +1391,14 @@ export function buildSites(scene, month, terrain, maps, rain) {
   // trees still read against the ground in diffuse light.
   const { position, color, cover } = terrain.attributes
   const nearby = new Map()
-  for (const [x, z, c, s, w, d] of limits) {
-    const span = Math.max(w, d) + 1
+  for (const limit of limits) {
+    const [x, z, , , w, d, stone] = limit
+    const span = stone ? Math.max(stone.x, stone.z) * 1.54 : Math.max(w, d) + 1
     for (let i = Math.floor((x - span) / 4); i <= Math.floor((x + span) / 4); i++)
       for (let j = Math.floor((z - span) / 4); j <= Math.floor((z + span) / 4); j++) {
         const id = i + 1000 * j
         if (!nearby.has(id)) nearby.set(id, [])
-        nearby.get(id).push([x, z, c, s, w, d])
+        nearby.get(id).push(limit)
       }
   }
   for (let i = terrain.userData.firstDetail; i < position.count; i++) {
@@ -1370,7 +1407,15 @@ export function buildSites(scene, month, terrain, maps, rain) {
     const list = nearby.get(Math.floor(x / 4) + 1000 * Math.floor(z / 4))
     if (!list) continue
     let shade = 1
-    for (const [a, b, c, s, w, d] of list) {
+    for (const [a, b, c, s, w, d, stone] of list) {
+      if (stone) {
+        // Fit the contact to the graded parking surface. Its shape follows
+        // the boulder, independently of the walking boundary.
+        const across = ((x - a) * c - (z - b) * s) / stone.x
+        const along = ((x - a) * s + (z - b) * c) / stone.z
+        shade = Math.min(shade, 0.11 + 0.89 * T.MathUtils.smoothstep(Math.hypot(across, along), 0.78, 1.5))
+        continue
+      }
       const u = Math.max(0, Math.abs((x - a) * c - (z - b) * s) - w + 0.26),
         v = Math.max(0, Math.abs((x - a) * s + (z - b) * c) - d + 0.26)
       if (a === swingSite.x && b === swingSite.z) {
