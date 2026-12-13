@@ -27,3 +27,13 @@ pnpm build
 ```
 
 Compare the types in the [browser checks](TECH-STACK.md#verification-by-area). For a placement change test departures from both sides of a dock, approaching a parked boat, and switching to the other boat. Collision checks must agree on clearance whichever hull is active.
+
+## Wooden rowboat
+
+[Rowboat construction](../tools/rowboat.py) runs inside the fleet generator above. It builds only the six `Row` hulls’ common model. The motor rowboat is `Utility`. Stations run from −1 at the stern to +1 at the bow. Keep floorboards inside the frames, fit bench ends to the changing beam and check the blade sweep against the knees. The bow cleat carries the mooring. The oarlock centers match [the rig pivots](../src/motion.js) after converting Blender +Y to game −Z.
+
+- **Editable model.** Open the packed ash material in Blender’s material preview. Each member has its own grain direction and offset. One repeat spans 450 mm. The three wood tints share the same image.
+- **Game.** The exporter keeps the UVs and bakes tint, edge wear and soft contact shadows into vertex colors. The four hull finishes are Varnish, Enamel, Hardware and Matte. [The texture loader](../src/textures.js) embeds [ash.webp](../data/materials/ash.webp) once with mirrored wrapping. [The fleet](../src/models.js) assigns it to Varnish, including the moving oars. The exported GLB alone shows the tint without the grain. Check both rain and dry weather when changing roughness.
+- **Source.** Original text-only Nano Banana generation, 13 December 2026, via the signed-in Antigravity image generator. The tool did not identify the image model version. The brief called for 450 mm of continuous honey-toned white ash with horizontal grain, diffuse color only. The original JPEG stays private. The tracked 1024² WebP is the rebuild input. To repeat the conversion from that original use `cwebp -q 87 -m 6 -metadata none "$source" -o data/materials/ash.webp`. No generation account is required to build or play.
+
+Run `node --test test/fleet.test.js test/motion.test.js` for UV direction, hull clearance, oar deployment and stowing. Check the full stroke in the browser. Compare an unmodified hull and its finishes before accepting a new shared export.

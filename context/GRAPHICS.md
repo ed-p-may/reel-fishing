@@ -1,0 +1,57 @@
+# Graphics review and asset upgrades
+
+Use [`$reel-asset-upgrade`](../.agents/skills/reel-asset-upgrade/SKILL.md) for one asset at a time. Keep the approved image, measurements and review captures in the private study. A new checkout can rebuild the game from tracked inputs.
+
+## Art direction
+
+Ed approved the green rowboat study on 13 December 2026. Aim for the everyday realism of a modern open-world game set in the Berkshires. Keep the silhouettes clear and choose a few colors that remain distinct across the lake. The place should still feel quiet.
+
+- **Build to scale.** Show how things fit and what supports them. A narrow highlight on an eased edge, a joint and a shadow under a seat do more at fishing distance than hundreds of tiny fasteners.
+- **Give each surface its own finish.** Preserve grain direction, a stable physical texture scale and differences in sheen. Use rich, restrained paint, warm timber and small metal highlights. Reserve stronger contrast for places the player needs to read.
+- **Show use where it happens.** Look for rubbing along rails, wear at grips and floors, and a damp edge at the waterline. Keep maintained equipment in good repair. Avoid uniform scratches, orange wood stripes and plastic-looking gloss.
+- **Let the lake supply the light.** Check the same asset in motion under daylight, low sun and rain. Keep direct light, reflections and cast shadows responsive. Use subtle local occlusion where pieces meet. Keep the weather, survey and fishing cues intact.
+
+The [rowboat](BOATS.md#wooden-rowboat) is the first worked example. Its reference also changed the dock, reflections and shadows. Those were outside the boat pass. Its invented fitting on the hull covered a protruding board in the original. Check the mesh before adopting a detail from a redraw.
+
+## Performance checks
+
+Use the same device, GPU backend, browser, drawing-buffer size, route, clock and weather on both builds. Retain the old build and record checksums. Test a typical encounter and a busy view with shared assets. Measure real frame intervals independently of the simulation step. Include all render passes. Keep initial load and first appearance separate from warmed samples. Verify depth cues, controls and motion while playing.
+
+For the rowboat, the repeatable route starts at the fishing dock, boards with E, then holds W. Test the normal departure and seven extra visual hulls ahead. Run each twice in reverse order, measure 240 warmed frames per run at 1920 × 1080 and compare p95 frame intervals, slow frames above 25 ms and GPU time. A 60 Hz cap can hide a GPU regression. Inspect texture count, decoded bytes, draw calls, triangles and standalone size too. Treat these as comparisons on the measured machine. Recheck the finished model after synthetic load tests.
+
+## Where to make a change
+
+| Asset | Follow the source through to the game | Protect |
+| --- | --- | --- |
+| Boats | [Fleet and export](BOATS.md#editing-the-fleet) → [hand contact](ARCHITECTURE.md#boats-and-hand-contact) | Other hulls in the shared export, origins, waterlines, boarding and grips |
+| Underwater finds | [Blender export](TECH-STACK.md#build-and-data-layout) → [placement and shading](ARCHITECTURE.md#underwater-discoveries) | Scale, contact with the bed, clearances, hinges and regional visibility |
+| Lincoln | [Rig and export](../README.md#editing-lincoln) → [existing follow-ups](../README.md#deferred-character-refinements) | Likeness, proportions, joints, poses and equipment contact |
+| Shoreline | [Scenery ownership](ARCHITECTURE.md#shore-detail) → [texture inventory](../data/land/README.md) | Ground elevations, paths, seasonal response and texture provenance |
+
+Check the runtime material before adding geometry. An export may combine finishes or replace them with vertex colors. Look for mismatches in silhouette, contact shadows, highlights, roughness, wear and scale of texture detail. Judge fine detail at the original game resolution. Compare frame time from the same view and device, and note changes in delivered bytes when adding maps or meshes.
+
+## Google handoff
+
+The December 13, 2026 snowmobile pilot used the existing Google Antigravity sign-in. No Gemini Developer API key was needed. This is a development tool only. It adds no game service, build dependency or runtime download.
+
+- **Gemini** can inspect PNGs and describe differences. The installed `gemini_exec.py` normally runs a read-only review and blocks the image handoff. The skill helper adapts one invocation of its local `run_once` interface. Recheck that interface if the shared runner changes.
+- **Nano Banana** produced a reference edit through `gemini-4-neon-high` → `invoke_subagent` → `TypeName: image-generator`. The controller had no direct `generate_image` tool. The image generator received the screenshot via `ImagePaths` and returned a local JPEG under `~/.gemini/antigravity-cli/brain/`. The controller name does not identify the image model. [Google’s rollout announcement](https://antigravity.google/blog/nano-banana-3/) describes this route. The pilot did not return a version.
+- **Limits** depend on the signed-in account and current CLI. `agy models` lists controllers. `agy usage` showed Gemini allowance windows, with no reliable per-image count. Verify subscription routing before sending. Never infer the remaining number of redraws from a percentage. If the CLI route is unavailable, Ed can supply a [Gemini Apps edit](https://support.google.com/gemini/answer/14286560?hl=en) for the same local comparison.
+
+### Optional Gemini critique
+
+For an authorized second opinion without a redraw, use the installed Gemini skill. Put only the reviewed PNGs in a fresh `$study/review-input` folder. In `$study/review.txt`, give their absolute paths and ask which changes are visible at gameplay scale, which landmarks moved and what remains uncertain. The following produces a written `report.md` in a fresh output directory. The standard runner can retry a denial or error once. Check the claims against the actual images.
+
+```sh
+python3 -I "$HOME/.claude/scripts/gemini_exec.py" --model gemini-4-neon-high \
+  --no-repo --add-dir "$study/review-input" --prompt-file "$study/review.txt" \
+  --out "$study/critique-$(date +%Y%m%d-%H%M%S)"
+```
+
+## Snowmobile pilot
+
+On the original machine, open `_private/graphics-review/snowmobile-2026-12-13/compare.html`. Choose **Game / Ed’s redraw** for the supplied pair (`game.png` and `ed.webp`). The default view compares the game with the independent CLI redraw (`test.jpg`). The saved `prompt.txt` belongs to that CLI edit. A fresh checkout can run the skill without these private files.
+
+The source was 1200 × 740 and the CLI result was 1248 × 832 despite instructions to preserve the frame. Both redraws kept the sled recognizable and gave the skis and track more convincing contact with the bed. They separated clear glass, faded paint, rubber and metal. They differed in damage and light shafts. Pixel differences against either redraw would confound surface changes with reframing.
+
+At the time of the study, [the exporter](../tools/relics.py) grouped finishes into Patina and Glimmer and [the runtime](../src/relics.js) gave most vehicle parts one patina. If the sled is selected, check that path again before remodeling. The pilot tested capture handoff and comparison only. No asset was selected or upgraded by the pilot.

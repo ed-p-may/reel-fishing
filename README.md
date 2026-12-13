@@ -59,7 +59,7 @@ Start with **Life below the surface** to see how a summer trout layer meets the 
 
 ### Boats
 
-Press **E** to board the green rowboat at the starting dock. Use **W** to row forward, **S** to reverse, **A/D** to steer, and **Shift** to pull harder (or engage the outboard on motor rowboats). Right-drag to look from the side.
+Press **E** to board the green rowboat with wooden benches at the starting dock. Use **W** to row forward, **S** to reverse, **A/D** to steer, and **Shift** to pull harder (or engage the outboard on motor rowboats). Right-drag to look from the side.
 
 On the chart (**M**), hover or tap white dots to see each boat's drive, stance, and draft. Gold squares mark docks. Boat locations shuffle on reload, with the single fast fish/ski boat moored at least 580 m from the starting dock.
 
@@ -115,7 +115,7 @@ Lure tips draw on [MassWildlife trout tips](https://www.mass.gov/info-details/tr
 
 ## Development
 
-Use Node 24 and pnpm 10. Run `pnpm install --frozen-lockfile`, `pnpm test` and `pnpm build`. The build embeds Three.js, its license, the game code, compressed local terrain, shore textures, Lincoln's rigged model and the boat library into the HTML. Optional `pnpm start` serves only that build on 127.0.0.1 port 4173. The data files are already included.
+Use Node 24 and pnpm 10. Run `pnpm install --frozen-lockfile`, `pnpm test` and `pnpm build`. The build embeds Three.js, its license, the game code, compressed local terrain, shore textures, the [rowboat’s ash grain](context/BOATS.md#wooden-rowboat), Lincoln's rigged model and the boat library into the HTML. Optional `pnpm start` serves only that build on 127.0.0.1 port 4173. The data files are already included.
 
 The level uses EPSG 26986 meters centered at E 50200, N 899900. Game X increases east and Z south. Y is relative to the 3DEP lake surface of 277.97 m. Local terrain transitions to the mapped waterline. Bilinear interpolation of the 2 m grid drives fishing and movement. Rendering uses a 4 m local mesh and 64 m hills. The two access areas use a 0.5 m mesh. The game blends the steep transition at the edge of the DEM into local ramp and lawn grades after interpolation. This leaves zero and negative heights unchanged. This adds no new survey measurements. The playable bounds extend about 1.38 km each way from the origin.
 
@@ -143,6 +143,7 @@ A stride is the distance from one footfall to the next landing of that same foot
 
 #### Deferred character refinements
 
+- Check boarding from the fishing dock. Lincoln dips below the dock edge before reaching the rowboat. Compare the transition from dry land with climbing in from the water.
 - Revisit the crank close-up. The fingers can still look cylindrical and overlap the handle internally. Try a lighter thumb-and-index grip and verify contact through a full crank revolution.
 - Check the low bend of the left elbow during the fish hold. Preserve contact with the fish's mouth throughout pickup and release.
 - Refine the fixed right fist when the rod is stowed, particularly when climbing. Swimming mirrors the open left hand. Check oar and paddle contact before changing the wrist.

@@ -5,6 +5,7 @@ This private project is a local, third-person fishing game for Lincoln. Stockbri
 ## Start here
 
 - Read the [context index](context/README.md) and the page relevant to the change. The [player guide](README.md) owns the controls, source references and asset rebuild recipes.
+- For one-model graphics reviews and upgrades, use [`$reel-asset-upgrade`](.agents/skills/reel-asset-upgrade/SKILL.md) and the [graphics notes](context/GRAPHICS.md).
 - Check `git status --short` and inspect the affected code and tests. Preserve unrelated local work. A proposed next topic in the notes is not an assignment.
 - Keep edits focused. Follow the surrounding ES module style, two spaces and single quotes. Prefer the existing Three.js and browser APIs.
 

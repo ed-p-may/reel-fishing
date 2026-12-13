@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { landFish } from '../src/landing.js'
-import { Box3, Group, PerspectiveCamera, Scene, Vector3 } from 'three'
+import { Box3, Group, PerspectiveCamera, Raycaster, Scene, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { boats } from '../src/models.js'
 import { fleetTypes, placements, canSail } from '../src/fleet.js'
@@ -18,7 +18,8 @@ const bytes = readFileSync('data/boats.glb')
 const { scene } = await new GLTFLoader().parseAsync(
   bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '',
 )
-const fleet = boats(new Scene(), scene)
+const ash = new Texture()
+const fleet = boats(new Scene(), scene, ash)
 const open = { x: -150, z: -110 }
 const get = kind => fleet.find(b => b.name === kind)
 
@@ -33,6 +34,99 @@ test('each editable hull exports at game scale, with paint and a waterline', () 
     hull.traverse(m => {
       if (m.isMesh) assert.ok(m.geometry.attributes.color)
     })
+  }
+})
+
+test('the wood finish is shared by the six rowboats and follows each board', () => {
+  const wood = []
+  for (const boat of fleet) {
+    boat.traverse(part => {
+      if (part.material?.map !== ash) return
+      assert.equal(boat.name, 'Row')
+      wood.push(part)
+      const { uv, position } = part.geometry.attributes
+      assert.equal(uv.count, position.count)
+      assert.ok(uv.array.every(Number.isFinite))
+    })
+  }
+  assert.equal(wood.length, 6 * 3) // hull and two oars each
+  assert.equal(new Set(wood.map(part => part.material)).size, 1)
+  assert.equal(new Set(wood.map(part => part.geometry)).size, 2) // one hull and one shared oar
+  const boards = get('Row').getObjectByName('RowHull').children
+    .find(part => part.material.map === ash).geometry.attributes
+  // A point on either end of the same thwart should advance along U, not across the grain.
+  const ends = []
+  for (let i = 0; i < boards.position.count; i++) {
+    const p = new Vector3().fromBufferAttribute(boards.position, i)
+    if (Math.abs(p.y - 0.4) < 1e-5 && Math.abs(p.z - 0.045) < 1e-5)
+      ends.push([boards.uv.getX(i), boards.uv.getY(i)])
+  }
+  assert.ok(ends.length >= 2)
+  assert.ok(Math.max(...ends.map(x => x[0])) - Math.min(...ends.map(x => x[0])) > 2)
+  assert.ok(ends.every(x => Math.abs(x[1] - ends[0][1]) < 1e-4))
+})
+
+test('painted hull encloses floorboards and bench ends on both sides', () => {
+  const hull = scene.getObjectByName('RowHull')
+  for (const side of [-1, 1]) {
+    for (const [height, z] of [[0.09, -1.47], [0.09, -1.35], [0.37, -1.19], [0.37, 1.19]]) {
+      const ray = new Raycaster(new Vector3(side * 2, height, z), new Vector3(-side, 0, 0))
+      assert.equal(ray.intersectObject(hull)[0]?.object.material.name, 'Enamel')
+    }
+  }
+})
+
+test('wooden oars clear the knees, deploy at the sockets and return for casting', () => {
+  const row = get('Row')
+  const { details, rig } = row.userData
+  const oars = details.children.filter(part => part.isGroup)
+  assert.equal(oars.length, 2)
+  const hull = scene.getObjectByName('RowHull')
+  const sweep = new Raycaster()
+  const checkSweep = () => {
+    for (const oar of oars) {
+      oar.updateMatrix()
+      for (const edge of [-0.07, 0, 0.07]) {
+        const from = new Vector3(edge, 1.42, 0).applyMatrix4(oar.matrix)
+        const to = new Vector3(edge, 1.82, 0).applyMatrix4(oar.matrix)
+        sweep.far = from.distanceTo(to)
+        sweep.set(from, to.sub(from).normalize())
+        assert.equal(sweep.intersectObject(hull).length, 0, 'blade crossed hull during swing')
+      }
+    }
+  }
+  const start = row.position.clone()
+  row.position.set(open.x, 0, open.z)
+  try {
+    const checkStow = () => {
+      for (const oar of oars) {
+        oar.updateMatrix()
+        const blade = new Vector3(0, 1.65, 0).applyMatrix4(oar.matrix)
+        assert.ok(Math.abs(blade.x) + 0.078 < 0.51)
+        assert.ok(blade.y > 0.4 && blade.y < 0.45)
+      }
+    }
+    checkStow()
+    const wet = new Set()
+    for (let i = 0; i < 170; i++) {
+      rig.update(1 / 60, true, 1, 0, false, j => wet.add(j))
+      if (i < 35) checkSweep()
+      if (i <= 45) continue
+      for (const oar of oars) {
+        const { x, y, z } = oar.position
+        assert.ok(Math.abs(Math.abs(x) - 0.713) < 1e-5 && y === 0.59 && z === 0.34)
+      }
+    }
+    assert.equal(wet.size, 2)
+    for (let i = 0; i < 20; i++) {
+      rig.update(1 / 60, false)
+      checkSweep()
+    }
+    checkStow()
+    assert.equal(rig.pose.seat, 1)
+  } finally {
+    row.position.copy(start)
+    rig.stow()
   }
 })
 

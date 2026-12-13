@@ -8,7 +8,7 @@ The runtime uses JavaScript ES modules bundled for ES2022, Three.js and WebGL 2,
 
 ## Build and data layout
 
-[build.mjs](../tools/build.mjs) bundles game.js with esbuild and [WebP materials](../data/land/README.md) as data URLs, inserts CSS, JavaScript, four gzip/base64 payloads and a separate base64 MP3 into game.html, and includes the Three.js and Astronomy Engine licenses. The output `Stockbridge Bowl.html` is ignored. The inputs below are tracked so a clone can build offline after dependency installation.
+[build.mjs](../tools/build.mjs) bundles game.js with esbuild and WebP materials for [land](../data/land/README.md) and [timber](BOATS.md#wooden-rowboat) as data URLs, inserts CSS, JavaScript, four gzip/base64 payloads and a separate base64 MP3 into game.html, and includes the Three.js and Astronomy Engine licenses. The output `Stockbridge Bowl.html` is ignored. The inputs below are tracked so a clone can build offline after dependency installation.
 
 The terrain payload concatenates four raw files **in this order**, without a header. Keep the producer, build order and `initLake` offsets in sync.
 
@@ -52,6 +52,6 @@ Run a focused file with e.g. `node --test test/motion.test.js`. The full `pnpm t
 | [motion](../test/motion.test.js) | Stride, stamina, foot contact and strokes | Watch side and rear views through jog, sprint, recovery and wading. Check rowing near the pier. |
 | [audio](../test/audio.test.js) | Heel strikes, line transitions, blade contacts, hulls, engines and bird locations | Enable sound from disk. Cast, reel, row away from the pier, change power, then mute and reopen the chart. Listen for stuck or repeated effects. |
 | [lincoln](../test/lincoln.test.js) | GLB, joints, expressions, clothing and grip | Check both hats, casting, reeling, handoff and seated fishing poses. |
-| [fleet](../test/fleet.test.js) and [docks](../test/docks.test.js) | Hull scale, moorings, clearance, stroke, stance and landing | Board each type, steer, use Shift, cast and release, jump out, reboard and land. Check both dual-console stances and map hints. |
+| [fleet](../test/fleet.test.js) and [docks](../test/docks.test.js) | Hull scale, timber UVs, blade and plank clearance, stroke, stance and landing | Board each type, steer, use Shift, cast and release, jump out, reboard and land. Check both dual-console stances and map hints. |
 
 A passing build confirms packaging. Use a browser for shader compilation, appearance, focus and touch behavior. Keep review captures private.

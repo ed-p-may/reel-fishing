@@ -1,0 +1,4 @@
+interface:
+  display_name: "Reel Fishing Asset Upgrade"
+  short_description: "Review and upgrade one Reel Fishing asset at a time"
+  default_prompt: "Use $reel-asset-upgrade to review one Reel Fishing asset against a fixed visual reference and identify the highest-impact changes."
