@@ -4,7 +4,7 @@ The editable file keeps individual fittings. Join by finish for the runtime expo
 """
 
 from pathlib import Path
-from math import sin, cos, tau
+from math import sin, cos, tau, copysign
 import sys
 import bpy
 from mathutils import Vector
@@ -35,6 +35,60 @@ def cleat(x, y, z):
     for d in [-0.035, 0.035]:
         rod(alloy, (x, y + d, z), (x, y + d, z + 0.035), 0.011)
     rod(alloy, (x, y - 0.084, z + 0.034), (x, y + 0.084, z + 0.034), 0.012)
+
+
+def outboard(y, z, scale):
+    """Stack rounded cowling sections around a tapered leg and transom bracket."""
+    def point(x, d, h):
+        return x * scale, y + d * scale, z + h * scale
+
+    def corner(value):
+        return copysign(abs(value) ** 0.58, value)
+
+    def casing(color, rings, name):
+        part = loft(name, color, [
+            [point(w * corner(cos(a)), d + length * corner(sin(a)), h)
+             for a in (tau * i / 40 for i in range(40))]
+            for h, d, w, length in rings
+        ], True)
+        # Keep the caps flat without pinching the sides.
+        for face in list(part.data.polygons)[:2]:
+            face.use_smooth = False
+
+    box("303941", *point(0, -0.13, -0.08), 0.24 * scale, 0.26 * scale, 0.17 * scale, 0.03, "Swivel")
+    rod(rubber, point(0.11, 0, 0.049), point(0.23, 0.48, 0.148), 0.023 * scale, 12, "Tiller")
+    rod(black, point(0.23, 0.48, 0.148), point(0.267, 0.63, 0.181), 0.033 * scale, 12, "Grip")
+    casing("192128", [(-0.91, -0.32, 0.043, 0.11), (-0.6, -0.31, 0.065, 0.135),
+                       (-0.21, -0.27, 0.093, 0.16), (-0.08, -0.27, 0.14, 0.19)], "Leg")
+    casing(black, [(-0.65, -0.34, 0.158, 0.24), (-0.63, -0.34, 0.158, 0.24)], "Plate")
+    rod(black, point(0, -0.12, -0.76), point(0, -0.53, -0.76), 0.066 * scale, 16)
+    for a in (0, tau / 3, 2 * tau / 3):
+        rod(black, point(0, -0.48, -0.76), point(0.147 * cos(a), -0.53, -0.76 + 0.147 * sin(a)), 0.033 * scale)
+    casing("303941", [(-0.38, -0.28, 0.092, 0.166), (-0.35, -0.28, 0.105, 0.181),
+                       (-0.21, -0.27, 0.122, 0.2), (-0.11, -0.27, 0.154, 0.208)], "Lower housing")
+    casing(rubber, [(-0.395, -0.29, 0.129, 0.226), (-0.373, -0.29, 0.13, 0.226)], "Spray plate")
+    casing("27333b", [(-1.01, -0.36, 0.009, 0.034), (-0.8, -0.3, 0.015, 0.112)], "Skeg")
+    sections = [
+        (-0.14, -0.28, 0.137, 0.205), (-0.07, -0.28, 0.195, 0.268),
+        (0.053, -0.29, 0.218, 0.316), (0.075, -0.29, 0.223, 0.321),
+        (0.11, -0.29, 0.226, 0.324), (0.14, -0.29, 0.227, 0.325),
+        (0.29, -0.26, 0.206, 0.286), (0.335, -0.235, 0.177, 0.247),
+        (0.35, -0.226, 0.138, 0.211),
+    ]
+    sections = [(h, d, w * 0.91, length * 0.92) for h, d, w, length in sections]
+    for j, color in enumerate(("202933", "202933", rubber, "2f3941", "ad2521",
+                               "303941", "37414a", "404b56")):
+        casing(color, sections[j:j + 2], "Cowl")
+    for side in (-1, 1):
+        x = side * 0.108
+        box(rubber, *point(x, -0.045, -0.025), 0.06 * scale, 0.15 * scale, 0.26 * scale, 0.012, "Clamp")
+        rod(alloy, point(x, 0.1, -0.04), point(x, -0.16, -0.04), 0.015 * scale)
+        rod(black, point(x, 0.105, -0.1), point(x, 0.105, 0.02), 0.015 * scale)
+        for j in range(4):
+            box(black, *point(side * (0.21 - j * 0.005), -0.29, 0.25 + j * 0.018),
+                0.016 * scale, 0.14 * scale, 0.009 * scale, 0.002, "Louvre")
+    # Cable boot at the bracket. The tank line is routed by the hull.
+    rod(rubber, point(0, -0.18, 0.09), point(0.1, 0.04, 0.07), 0.024 * scale)
 
 
 def engine(y, z, scale):
@@ -151,7 +205,7 @@ def shell(kind, half, beam, rim, c, accent, solid=False):
             c,
             accent,
             c,
-            orange if kind == "Kayak" else black if narrow else deck if kind == "Bass" else cream,
+            orange if kind == "Kayak" else black if narrow else deck if kind == "Bass" else alloy if kind == "Utility" else cream,
         ]
     ):
         a, b = levels[i : i + 2]
@@ -179,6 +233,8 @@ def shell(kind, half, beam, rim, c, accent, solid=False):
                         for t in (t, t * 0.98)
                     ],
                 )
+    if kind == "Utility":
+        return point
     for s in (-1, 1):
         for d in (0, 0.06):
             path(
@@ -254,30 +310,81 @@ def small(kind, c, half, beam, rim, trim):
         box(black, 0, 0, 0.41, 0.52, 0.336, 0.036, 0.014, "Webbing")
         for i in range(-7, 8):
             box(deck, 0.033 * i, 0, 0.431, 0.018, 0.327, 0.006)
-    else:
-        for s in [-1, 1]:
-            rod(brass, (s * 0.713, -0.34, rim), (s * 0.713, -0.34, 0.58), 0.02)
-            path(
-                brass,
-                [
-                    (s * 0.713 + j, -0.34, h)
-                    for j, h in [(-0.04, 0.637), (-0.04, 0.57), (0, 0.553), (0.04, 0.57), (0.04, 0.637)]
-                ],
-                0.01,
-            )
-    if kind == "Utility":
-        engine(-half, 0.4, 0.88)
-        box(red, 0.24, -1.48, 0.168, 0.36, 0.46, 0.22, 0.04, "Fuel")
-        disc(black, 0.24, -1.48, 0.278, 0.041, 0.03)
     for t in (-0.85, 0.85):
         box(black, 0, t * half, p(t, 1, 1, rim)[2], p(t, 1, 0.86, 0)[0] * 2, 0.12, 0.03)
         cleat(0, t * half, p(t, 1, 1, rim)[2] + 0.015)
 
 
+def utility():
+    half = 2.12
+    begin("Utility")
+    p = shell("Utility", half, 0.754, 0.45, "426587", "436487")
+    stations = [i / 32 for i in range(-32, 33)]
+    loft("Sole", deck, [[p(t, side, k, h) for side, k, h in
+         [(-1, 0.72, 0.042), (1, 0.72, 0.042), (1, 0.72, 0.06), (-1, 0.72, 0.06)]]
+         for t in stations])
+    for side in (-1, 1):
+        loft("Rolled rail", alloy, [
+            [p(t, side, k, h) for k, h in [(0.933, 0.432), (1.008, 0.432),
+             (1.008, 0.46), (1, 0.47), (0.941, 0.47), (0.933, 0.46)]]
+            for t in stations])
+        for color, k, h in [(alloy, 0.84, 0.12), ("41607b", 0.908, 0.221)]:
+            loft("Pressed chine", color, [
+                [p(t, side, k + dk, h + dh) for dk, dh in
+                 [(-0.015, -0.009), (0.008, -0.009), (0.014, 0), (0.008, 0.009), (-0.015, 0.009)]]
+                for t in stations])
+        for t in stations[2:-2:2]:
+            x, y, z = p(t, side, 0.98, 0.344)
+            rod(alloy, (x, y, z), (x + side * 0.006, y, z), 0.004, 6, "Rivet")
+        for i in range(-6, 7):
+            t = i * 0.134
+            loft("Stamped rib", alloy, [
+                [p(t + dy / half, side, k - dk, h + dz)
+                 for dy, dk, dz in [(-0.018, 0, 0), (0.018, 0, 0), (0.018, 0.03, 0.01), (-0.018, 0.03, 0.01)]]
+                for k, h in [(0, 0.058), (0.67, 0.058), (0.79, 0.123), (0.92, 0.325), (0.949, 0.441)]
+            ])
+        x = side * 0.713
+        box(alloy, x, -0.34, 0.449, 0.086, 0.14, 0.022, 0.008, "Socket")
+        rod(brass, (x, -0.34, 0.45), (x, -0.34, 0.56), 0.014)
+        path(brass, [(x + d, -0.34, h) for d, h in
+             [(-0.04, 0.637), (-0.04, 0.57), (0, 0.553), (0.04, 0.57), (0.04, 0.637)]], 0.009)
+        loft("Gusset", alloy, [[(side * x, y, h) for x, y in
+            [(0.49, -2.11), (0.69, -2.11), (0.69, -1.9)]] for h in (0.48, 0.497)])
+    for t in (-0.51, 0, 0.51):
+        for j in (-1, 0, 1):
+            y = t * half + 0.104 * j
+            width = 2 * min(p((y + d) / half, 1, 0.925, 0)[0] for d in (-0.052, 0.052))
+            loft("Thwart", rowboat.ASH if j else rowboat.HONEY, [
+                [(x, y + d, h) for d, h in [(-0.051, 0.356), (0.051, 0.356),
+                 (0.051, 0.396), (0.047, 0.4), (-0.047, 0.4), (-0.051, 0.396)]]
+                for x in (-width / 2, -0.51, -0.45, -0.42, -0.39, -0.21, 0,
+                          0.21, 0.39, 0.42, 0.45, 0.51, width / 2)])
+            for side in (-1, 1):
+                disc(brass, side * (width / 2 - 0.045), y, 0.399, 0.006, 0.003)
+                box(alloy, side * (width / 2 - 0.014), y, 0.337, 0.056, 0.1, 0.04, 0.004, "Bracket")
+    for t in (-0.85, 0.85):
+        h = p(t, 1, 1, 0.45)[2]
+        box(deck, 0, t * half, h, p(t, 1, 0.87, 0)[0] * 2, 0.12, 0.03)
+        cleat(0, t * half, h + 0.015)
+    outboard(-half, 0.48, 0.88)
+    # Lead a loop past the end of the cross-brace and back up to the fuel cap.
+    path(rubber, [(0.088, -2.085, 0.542), (0.15, -2.03, 0.51), (0.22, -2, 0.394),
+        (0.25, -1.972, 0.221), (0.225, -1.95, 0.14), (0.145, -1.93, 0.103),
+        (0.059, -1.9, 0.111), (0.034, -1.856, 0.17), (0.033, -1.84, 0.25),
+        (0.062, -1.817, 0.311), (0.12, -1.79, 0.345), (0.184, -1.732, 0.349),
+        (0.19, -1.59, 0.313)], 0.011)
+    disc(alloy, 0.19, -1.59, 0.297, 0.017, 0.023)
+    box("ae241d", 0.24, -1.48, 0.19, 0.36, 0.46, 0.22, 0.04, "Fuel")
+    disc(black, 0.33, -1.58, 0.3, 0.041, 0.03)
+    box(red, 0.19, -1.45, 0.313, 0.044, 0.176, 0.035, 0.014, "Tank grip")
+    box(black, 0.24, -1.41, 0.302, 0.362, 0.028, 0.009, 0.002, "Strap")
+    rowboat.prepare_wood(parent, root / "data/materials/ash.webp")
+
+
 begin("Row")
 rowboat.build(cleat)
 rowboat.prepare_wood(parent, root / "data/materials/ash.webp")
-small("Utility", "457396", 2.12, 0.754, 0.45, alloy)
+utility()
 small("Canoe", red, 2.24, 0.464, 0.435, pine)
 small("Kayak", orange, 1.66, 0.422, 0.26, black)
 
@@ -433,6 +540,7 @@ finishes = {}
 for name, rough, metal in [
     ("Varnish", 0.43, 0),
     ("Enamel", 0.405, 0.08),
+    ("Lacquer", 0.23, 0.14),
     ("Hardware", 0.28, 0.45),
     ("Matte", 0.81, 0),
     ("Glass", 0.18, 0.07),
@@ -459,10 +567,10 @@ for craft in crafts:
             else "Hardware"
             if c in (silver, brass, alloy)
             else "Matte"
-            if c in (rubber, foam, deck, black)
+            if c in (rubber, foam, deck, black) and not ob.name.startswith("Sole")
             else "Glass"
             if c == "497787"
-            else "Enamel"
+            else "Lacquer" if craft.name == "Utility" else "Enamel"
         ]
         tint = data.color_attributes.new(name="Paint", type="BYTE_COLOR", domain="POINT")
         data.color_attributes.active_color = tint
@@ -471,6 +579,28 @@ for craft in crafts:
                 shade = rowboat.shade(ob, v)
             else:
                 shade = min(1, max(0.32, 0.64 + v.co.z * 1.16)) * (0.9 + 0.1 * v.normal.z)
+                if craft.name == "Utility" and ob.name.startswith("Thwart"):
+                    x = abs(v.co.x)
+                    shade *= 0.49 if x > 0.52 else 1.13 - 0.66 * max(0, 1 - abs(x - 0.42) / 0.043)
+                    if v.co.z < 0.399:
+                        shade *= 0.57
+                if ob.name.startswith("Rivet"):
+                    shade *= 0.28
+                if ob.name.startswith("Cowl"):
+                    shade *= 0.55 + 0.33 * v.normal.z
+                if craft.name == "Utility" and c in (alloy, silver, brass):
+                    shade *= 0.58 + 0.026 * sin(14 * v.co.y)
+                if craft.name == "Utility" and ob.name.startswith(("Stamped rib", "Sole", "Strake")):
+                    seat = min(abs(v.co.y - y) for y in (-1.081, 0, 1.081))
+                    if v.co.z < 0.35:
+                        shade *= 0.19 + 0.81 * min(1, seat / 0.4)
+                    if ob.name.startswith("Sole"):
+                        rib = abs(v.co.y / 0.284 - round(v.co.y / 0.284))
+                        shade *= 0.54 + min(0.65, 2.2 * rib)
+                    if ob.name.startswith("Strake"):
+                        shade *= 0.84 + 0.21 * sin(v.co.y * 15) ** 4 + 0.24 * v.co.z
+                        if v.normal.x * v.co.x < 0:
+                            shade *= 0.61
                 if c in (teak, pine):
                     shade *= 0.93 + 0.07 * sin(v.co.y * 318 + v.co.x * 8)
             tint.data[v.index].color = (*(shade * a for a in base.diffuse_color[:3]), 1)

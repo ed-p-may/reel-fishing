@@ -1213,6 +1213,12 @@ function marineFinish(shader) {
         float aboveWater = smoothstep(0.1, 0.33, boatHeight);
         // Keep saturated paint visible at grazing angles.
         vec3 tint = mix(clamp(6.0 * vColor.rgb, 0.06, 1.0), diffuseColor.rgb, 2.0 * metalnessFactor);
+        #ifdef LACQUER
+          // A glossy shell picks up the sky even over dark paint.
+          tint = 0.46 * tint + vec3(0.085, 0.092, 0.112);
+          reflection += hemisphereLights[0].skyColor * (0.45 + 0.57 * glaze)
+            * (1.0 - smoothstep(0.0, 0.085, abs(elevation - 0.29)));
+        #endif
         reflection *= aboveWater * tint;
         outgoingLight = mix(reflectedLight.indirectDiffuse, outgoingLight, 0.65 + 0.35 * aboveWater);
       #endif
@@ -1224,14 +1230,15 @@ function marineFinish(shader) {
 export function boats(scene, library, ash) {
   let varnish
   const finishes = new Map()
-  for (const kind of ['Row']) library.getObjectByName(kind).traverse(part => {
-    if (!['Varnish', 'Hardware', 'Enamel'].includes(part.material?.name)) return
+  for (const kind of ['Row', 'Utility']) library.getObjectByName(kind).traverse(part => {
+    if (!['Varnish', 'Hardware', 'Enamel', 'Lacquer'].includes(part.material?.name)) return
     const source = part.material
     if (!finishes.has(source)) finishes.set(source, source.clone())
     const material = part.material = finishes.get(source)
     if (material.name !== 'Hardware') {
       material.userData.wetTint = true
-      material.roughness = material.name === 'Varnish' ? 0.265 : 0.31
+      if (material.name === 'Lacquer') material.defines.LACQUER = 1
+      else material.roughness = material.name === 'Varnish' ? 0.265 : 0.31
     }
     material.onBeforeCompile = marineFinish
     if (material.name === 'Varnish') {
@@ -1241,7 +1248,7 @@ export function boats(scene, library, ash) {
       varnish.bumpScale = 0.017
     }
   })
-  const oars = new Map()
+  const oar = blade(false, varnish)
   // Clone transforms only. All copies share the embedded hull meshes and finishes.
   return placements().map(({ kind, dock, side }) => {
     const spec = fleetTypes[kind]
@@ -1259,8 +1266,8 @@ export function boats(scene, library, ash) {
     const details = group(boat)
     const edge = -side * spec.beam * 0.43
     const tie = [-side * 1.43, 0.57, -1.6]
-    const mooring = kind === 'Row'
-      ? piping(details, 0xc7a779, 0.013, [0, 0.54, -1.87], [-side * 0.29, 0.54, -1.81],
+    const mooring = kind === 'Row' || kind === 'Utility'
+      ? piping(details, 0xc7a779, 0.013, [0, 0.54, kind === 'Row' ? -1.87 : -1.80], [-side * 0.29, 0.54, -1.81],
           [-side * 0.83, 0.46, -1.7], tie)
       : piping(details, 0xc7a779, 0.013, [edge, spec.deck, -0.29 * spec.length],
           [(edge - side * 1.43) / 2, 0.35, -1.56], tie)
@@ -1268,8 +1275,6 @@ export function boats(scene, library, ash) {
     if (kind === 'Kayak') shafts.push(doubleBlade())
     if (kind === 'Canoe') shafts.push(blade(true))
     if (kind === 'Row' || kind === 'Utility') {
-      if (!oars.has(kind)) oars.set(kind, blade(false, kind === 'Row' ? varnish : null))
-      const oar = oars.get(kind)
       shafts.push(oar.clone(), oar.clone())
     }
     if (shafts.length) details.add(...shafts)

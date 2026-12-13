@@ -287,8 +287,9 @@ def build(cleat):
 
 def prepare_wood(boat, texture):
     """Pack the editable material. Runtime uses the same UVs with one shared WebP."""
-    image = bpy.data.images.load(str(texture))
-    image.pack()
+    image = bpy.data.images.load(str(texture), check_existing=True)
+    if not image.packed_file:
+        image.pack()
     materials = {}
     for i, ob in enumerate(sorted(boat.children, key=lambda obj: obj.name)):
         data = ob.data

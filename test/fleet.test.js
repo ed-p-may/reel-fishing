@@ -53,21 +53,21 @@ test('the marine finishes use the installed standard shader and share the ash bu
   assert.deepEqual(finishes, new Set(['Varnish', 'Hardware', 'Enamel']))
 })
 
-test('the wood finish is shared by the six rowboats and follows each board', () => {
+test('the wood finish is shared by both types of rowboat and follows each board', () => {
   const wood = []
   for (const boat of fleet) {
     boat.traverse(part => {
       if (part.material?.map !== ash) return
-      assert.equal(boat.name, 'Row')
+      assert.ok(['Row', 'Utility'].includes(boat.name))
       wood.push(part)
       const { uv, position } = part.geometry.attributes
       assert.equal(uv.count, position.count)
       assert.ok(uv.array.every(Number.isFinite))
     })
   }
-  assert.equal(wood.length, 6 * 3) // hull and two oars each
+  assert.equal(wood.length, 12 * 3) // hull and two oars each
   assert.equal(new Set(wood.map(part => part.material)).size, 1)
-  assert.equal(new Set(wood.map(part => part.geometry)).size, 2) // one hull and one shared oar
+  assert.equal(new Set(wood.map(part => part.geometry)).size, 3) // two hulls and one shared oar
   const boards = get('Row').getObjectByName('RowHull').children
     .find(part => part.material.map === ash).geometry.attributes
   // A point on either end of the same thwart should advance along U, not across the grain.
@@ -92,12 +92,12 @@ test('painted hull encloses floorboards and bench ends on both sides', () => {
   }
 })
 
-test('wooden oars clear the knees, deploy at the sockets and return for casting', () => {
-  const row = get('Row')
+for (const kind of ['Row', 'Utility']) test(kind + ' oars clear the hull, deploy and stow', () => {
+  const row = get(kind)
   const { details, rig } = row.userData
   const oars = details.children.filter(part => part.isGroup)
   assert.equal(oars.length, 2)
-  const hull = scene.getObjectByName('RowHull')
+  const hull = scene.getObjectByName(kind + 'Hull')
   const sweep = new Raycaster()
   const checkSweep = () => {
     for (const oar of oars) {
@@ -134,6 +134,16 @@ test('wooden oars clear the knees, deploy at the sockets and return for casting'
       }
     }
     assert.equal(wet.size, 2)
+    if (kind === 'Utility') {
+      for (const boost of [true, false]) {
+        for (let frame = 0; frame < 30; frame++) {
+          rig.update(1 / 60, true, 1, 0, boost)
+          checkSweep()
+        }
+        if (boost) checkStow()
+        assert.equal(rig.pose.seat, 1)
+      }
+    }
     for (let i = 0; i < 20; i++) {
       rig.update(1 / 60, false)
       checkSweep()
