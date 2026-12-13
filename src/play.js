@@ -155,6 +155,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
   clearance.renderOrder = -1
   scene.add(line, float, clearance)
   function nearest() {
+    if (swimmer.depth) return
     let nearestBoat,
       reach = 4.35
     for (const boat of fleet) {
@@ -189,6 +190,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
   }
   function switchBoat() {
     if (transfer || runner.resting) return
+    if (swimmer.depth) return ui.notice('Surface first to board')
     if (sim.state !== 'idle') {
       ui.notice('Bring in your line first')
       return
@@ -413,9 +415,12 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
     const speed = Math.hypot(forward, sideways)
     const input = { travel: f, turn: x, boost: boost && !!f, sprinting }
     if (speed < 0.025 || !dt) return input
+    const angle = forward > 0 ? swimmer.angle(pitch) : 0
+    const heading = swimmer.swimming ? yaw + orbit : yaw
     const n = Math.ceil((speed * dt) / 0.22)
     for (let i = 0; i < n; i++) {
-      const p = offset(pos, (forward * dt) / n, (sideways * dt) / n, yaw)
+      const p = offset(pos, (forward * Math.cos(angle) * dt) / n, (sideways * dt) / n, heading)
+      if (swimmer.depth && pier(p.x, p.z)) break
       if (Math.abs(p.x) > 1380 || Math.abs(p.z) > 1390) break
       if (ride) {
         if (!canSail(p, yaw, ride, fleet, weather.month)) {
@@ -599,11 +604,11 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       const full = dryLand ? clamp((speed - jogging) / (swimmer.speed(true, true) - jogging)) : 0
       run = T.MathUtils.damp(run, running, 13, dt)
       sprint = T.MathUtils.damp(sprint, full, 13, dt)
-      pace = T.MathUtils.damp(pace, ride ? 0 : clamp(speed / Math.min(walking, 1.7)), 17, dt)
+      pace = T.MathUtils.damp(pace, ride ? 0 : clamp(speed / Math.max(0.1, Math.min(walking, 1.7))), 17, dt)
       if (onFoot) stride += (travelled * 2 * Math.PI) / strideLength(run, swimmer.water, sprint)
       // Hold the last foot heading when coming to rest. Ease back to
       // the aim direction on casting, boarding or entering a swim.
-      const angle = onFoot
+      const angle = travelled && !ride && !transfer && !landing
         ? -Math.atan2(sideways, forward)
         : sim.state === 'idle' && !transfer && !ride && !swimmer.swimming
           ? facing
@@ -634,44 +639,49 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
         }
       }
       const prior = swimmer.swimming
-      if (!transfer) swimmer.tick(dt, immersion(pos, ride))
+      const previousDepth = swimmer.depth
+      if (!transfer) {
+        swimmer.tick(dt, immersion(pos, ride), forward, pitch, Math.hypot(forward, sideways))
+        if (swimmer.rising) pitch = T.MathUtils.damp(pitch, 0.15, 6, dt)
+        if (previousDepth && !swimmer.depth && swimmer.recovering) pitch = 0.15
+      }
       if (jumping || (swimmer.swimming && !prior)) {
         sky.splash(pos.x, pos.z)
-        audio.swim(true)
+        audio.swim('entry')
       }
       if (swimmer.swimming && !prior) sim.reset()
       if (swimmer.stamina <= 0) {
         ui.gameOver()
         return
       }
+      const swimYaw = yaw + orbit - facing
       sky.wake(
         pos,
-        yaw,
+        swimmer.swimming ? swimYaw : yaw,
         dt && (ride || swimmer.water) ? distance(pos, old) / (dt * (ride ? 5 : 1.5)) : 0,
         ride?.userData.spec,
         swimmer.swimming && !transfer,
       )
       sim.snap = sim.state === 'idle' ? Math.max(0, (sim.snap || 0) - dt / 0.72) : 0
-      if (swimmer.water && pace > 0.35 && !transfer && t > wakeAt) {
-        const splashPoint = offset(
-          pos,
-          swimmer.swimming ? 1.13 : 0.36,
-          swimmer.swimming
-            ? 0.42 * Math.sign(Math.sin(t * 4.1))
-            : 0.14 * Math.sign(Math.sin(stride)),
-          yaw,
-        )
-        sky.splash(splashPoint.x, splashPoint.z, swimmer.swimming ? 0.56 : 0.37)
-        if (swimmer.swimming) audio.swim(false, 0.32 * Math.sign(Math.sin(t * 4.1)))
-        wakeAt = t + (swimmer.swimming ? 0.74 : 0.57)
+      if (swimmer.water && !swimmer.swimming && pace > 0.35 && !transfer && t > wakeAt) {
+        const p = offset(pos, 0.36, 0.14 * Math.sign(Math.sin(stride)), yaw)
+        sky.splash(p.x, p.z, 0.37)
+        wakeAt = t + 0.57
       }
+      const submerged = swimmer.depth > 0.38
+      if ((previousDepth > 0.38) !== submerged) {
+        sky.splash(pos.x, pos.z, submerged ? 0.67 : 0.93)
+        audio.swim(submerged ? 'dive' : 'surface')
+      }
+      if (!transfer && swimmer.beat && swimmer.effort > 0.3) audio.swim(swimmer.beat, submerged)
+      audio.underwater(submerged)
       sim.tick(dt, pos, held('KeyF'))
       sim.reeling = sim.reel && (sim.state === 'fish' || sim.state === 'fight')
       if (landing && !landing.advance(dt)) {
         worldFocus()
         landing = null
       }
-      swim(sim.population, pos, ui.topo && !landing)
+      swim(sim.population, pos, ui.topo && !landing, swimmer.depth)
       sky.topo(ui.topo && !landing, sim.population.lake.plume)
       sky.lineWake()
       const y = transfer
@@ -679,9 +689,9 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
         : ride
           ? ride.userData.spec.deck + ride.position.y
           : swimmer.swimming
-            ? 0
+            ? -swimmer.depth
             : floorAt(pos.x, pos.z)
-      feet = ride || transfer || prior !== swimmer.swimming ? y : feet + (y - feet) * clamp(dt * 15)
+      feet = ride || transfer || swimmer.swimming || prior ? y : feet + (y - feet) * clamp(dt * 15)
       if (landing?.step) {
         const next = offset(pos, landing.step, 0, sim.yaw)
         stride += landing.step * 3.75
@@ -694,6 +704,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       player.root.rotation.y = -(
         landing?.heading ?? (['idle', 'charge'].includes(sim.state) ? yaw : sim.yaw)
       )
+      if (swimmer.swimming && !transfer) player.root.rotation.y = -yaw - orbit
       const lift = held('KeyF') && sim.state === 'fish'
       const cast =
         sim.state === 'charge'
@@ -740,6 +751,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
           footLevel,
         },
       )
+      if (!transfer) sky.stroke(player, swimmer, dt)
       sky.feet(
         player.shoes,
         feet,
@@ -776,26 +788,55 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       const bearing = yaw + orbit - 0.39 * fightView * clamp(camera.aspect - 0.6)
       const reelSpeed = sim.reeling && dt ? Math.max(0, oldRange - sim.range) / dt : 0
       audio.update(dt, pos, bearing, sim, reelSpeed, ride?.userData, speed, motion)
-      const eye = offset(pos, -back, side * (1 - 0.88 * seat) + viewLift * 0.8, bearing)
-      const gaze = transfer?.boat && swimmer.swimming
-        ? 0.44 + 1.4 * T.MathUtils.smoothstep(transfer.progress, 0.12, 0.92)
-        : swimmer.swimming
-          ? 0.44
+      if (swimmer.swimming && !transfer) {
+        // Pivot around the hips. Shorten the vertical boom near the waterline
+        // so the camera follows through the surface even on a steep dive.
+        const depth = swimmer.depth
+        const follow = T.MathUtils.smoothstep(depth, 0, 0.95)
+        const radius = Math.max(2.95, zoom) + narrow * 1.35
+        const target = 0.05 - depth - 0.19 * follow
+        const offsetAngle = swimmer.rising ? 0.22 : 0.16
+        const elevation = Math.sin(pitch + offsetAngle) * radius
+        const rise = T.MathUtils.lerp(
+          Math.max(0.52, elevation),
+          Math.min(depth - 0.05, elevation),
+          follow,
+        )
+        const behind = Math.sqrt(Math.max(0.5, radius ** 2 - rise ** 2))
+        const shoulder = Math.min(0.94, camera.aspect * 0.68, radius * 0.3)
+        // Ease out of the raised contour view as the swimmer dives.
+        const survey = viewLift * (1 - follow)
+        const eye = offset(pos, -behind - survey * 3, shoulder, bearing)
+        const look = offset(pos, survey * 3.7, shoulder, bearing)
+        const eyeY = Math.max(height(eye.x, eye.z) + 0.36, target + rise + survey * 5.3)
+        camera.position.set(eye.x, eyeY, eye.z)
+        camera.lookAt(look.x, target, look.z)
+        // Keep travel aligned with the view, with Lincoln below the center
+        // of the frame. Limit the correction at the bed and waterline.
+        const elevationAngle = Math.atan2(camera.position.y - target, behind)
+        const aim = clamp(elevationAngle - pitch, -0.12, offsetAngle)
+        if (swimmer.rising) camera.rotateX(0.14 * narrow * follow)
+        else camera.rotateX(aim * follow * clamp(1 - Math.abs(swimmer.tilt - pitch)))
+      } else {
+        const eye = offset(pos, -back, side * (1 - 0.88 * seat) + viewLift * 0.8, bearing)
+        const gaze = transfer?.boat && swimmer.swimming
+          ? 0.44 + 1.4 * T.MathUtils.smoothstep(transfer.progress, 0.12, 0.92)
           : Math.max(0.44, feet + 1.475 - (0.65 - (rowing?.seatRise || 0)) * seat)
-      const eyeY = Math.max(
-        0.91,
-        height(eye.x, eye.z) + 0.52,
-        gaze + Math.tan(Math.max(-0.22, pitch)) * zoom + 0.21 * craftView + viewLift * 5.3,
-      )
-      camera.position.set(eye.x, eyeY, eye.z)
-      const view = offset(eye, back + viewLift * 3.7, 0, bearing)
-      camera.lookAt(
-        view.x,
-        gaze + 0.56 * sim.snap - 0.19 * run + castView * 0.71 - 1.15 * narrow,
-        view.z,
-      )
-      // Beyond the usual fishing view, tilt in place instead of lowering the camera into the lake.
-      if (pitch < -0.22) camera.rotateX(-0.22 - pitch)
+        const eyeY = Math.max(
+          0.91,
+          height(eye.x, eye.z) + 0.52,
+          gaze + Math.tan(Math.max(-0.22, pitch)) * zoom + 0.21 * craftView + viewLift * 5.3,
+        )
+        camera.position.set(eye.x, eyeY, eye.z)
+        const view = offset(eye, back + viewLift * 3.7, 0, bearing)
+        camera.lookAt(
+          view.x,
+          gaze + 0.56 * sim.snap - 0.19 * run + castView * 0.71 - 1.15 * narrow,
+          view.z,
+        )
+        // Beyond the usual fishing view, tilt in place instead of lowering the camera into the lake.
+        if (pitch < -0.22) camera.rotateX(-0.22 - pitch)
+      }
       if (landing) {
         const mouth = landing.update(camera, t)
         tackleBox.show()

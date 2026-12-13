@@ -179,6 +179,10 @@ const shading = `
   float close=1.-smoothstep(7.,32.,length(vViewPosition));
   normal=normalize(normal+grit*2.75*close*smoothstep(-.1,.12,site.y));
   groundColor*=1.-.35*length(slopes)*close;
+  if(cameraPosition.y<0. && site.y<0.){
+    vec3 silt=mix(grains,gravel,.32+.46*patchiness)*vec3(.45,.61,.51);
+    diffuseColor.rgb=silt*(.75+.38*broad+.14*ripples);
+  }
   diffuseColor.rgb=mix(diffuseColor.rgb,groundColor,(1.-farBank)*smoothstep(-.18,.01,site.y));
 `
 

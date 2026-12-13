@@ -317,3 +317,58 @@ test('Lincoln’s arm lengths stay consistent as the elbows change direction', a
   }
   assert.ok(flex.size >= 3, 'the fabric should bunch as the arm bends')
 })
+
+test('breaststroke mirrors the sweep, lifts to breathe, tucks both heels and glides', async () => {
+  const { player, part } = await character(7)
+  const point = name => part(name).getWorldPosition(new Vector3())
+  function stroke(phase, effort = 1) {
+    player.animate(phase * 1.8, 0, 0, 0,
+      { swimming: true, wet: 1, water: 6, depth: 0, phase, effort },
+      { state: 'idle', elapsed: 1 }, 1 / 60, null, 0)
+    return { head: point('Head'), wrist: point('WristL'), foot: point('BootL'), hip: point('Pelvis') }
+  }
+  let elbow
+  for (let i = 0; i <= 180; i++) {
+    const { wrist, foot } = stroke(i / 180)
+    for (const [left, right] of [[wrist, point('WristR')], [foot, point('BootR')]]) {
+      assert.ok(left.distanceTo(right.setX(-right.x)) < 0.01)
+    }
+    const next = point('ForeL')
+    if (elbow) assert.ok(next.distanceTo(elbow) < 0.08, 'elbow jump at ' + i)
+    elbow = next
+    assert.ok(Math.abs(next.distanceTo(wrist) - 0.299) < 0.003, 'stretch at ' + i)
+    assert.ok(foot.y < -0.2, 'ankle rises too far at ' + i)
+    if (i >= 75 && i <= 130) {
+      player.root.updateMatrixWorld(true)
+      const vertex = new Vector3()
+      for (const name of ['LeatherL', 'LeatherR']) {
+        const boot = part(name)
+        for (let j = 0; j < boot.geometry.attributes.position.count; j++) {
+          boot.getVertexPosition(j, vertex).applyMatrix4(boot.matrixWorld)
+          assert.ok(vertex.y < -0.14, 'boot breaks the submerged recovery at ' + i)
+        }
+      }
+    }
+  }
+  const glide = stroke(0.9)
+  assert.ok(glide.wrist.z < glide.head.z - 0.3)
+  // The boot toes point back along the shins on the glide.
+  for (const ankle of player.shoes) {
+    const toe = ankle.localToWorld(new Vector3(0, 0, -0.18))
+    const shin = ankle.parent.getWorldPosition(new Vector3())
+    const at = ankle.getWorldPosition(new Vector3())
+    assert.ok(toe.sub(at).normalize().dot(at.sub(shin).normalize()) > 0.93)
+  }
+  assert.ok(stroke(0.22).wrist.x < -0.48)
+  assert.ok(stroke(0.36).head.y > glide.head.y + 0.18)
+  const tuck = stroke(0.54)
+  assert.ok(tuck.foot.distanceTo(tuck.hip) < glide.foot.distanceTo(glide.hip) - 0.24)
+  assert.ok(stroke(0.61).foot.x < glide.foot.x - 0.16)
+  const idle = stroke(0, 0)
+  assert.ok(idle.head.y > 0.1 && idle.wrist.y > -0.24 && idle.wrist.y < 0)
+  assert.ok(idle.foot.distanceTo(idle.hip) < 0.7)
+  assert.ok(stroke(0.25, 0).wrist.x < idle.wrist.x - 0.08)
+  assert.ok(part('SwimHand').visible && !part('HandR').visible)
+  pose(player, 0, { pace: 0 })
+  assert.ok(!part('SwimHand').visible && part('HandR').visible)
+})

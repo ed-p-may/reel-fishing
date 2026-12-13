@@ -58,11 +58,17 @@ The successful path in `Fishing` is `idle → charge → flight → fish → bit
 
 On hook set, play.js creates the specimen. On catch, it clears movement and passes that same fish to `landFish`. The hand takes over from the line and the camera stays in the scene. A catch survives repeated Space inputs. Release with E or the on-screen action. Check that one record appears in the log and that the survey view resumes if enabled.
 
+## Swimming and diving
+
+[Swimmer](../src/swimming.js) tracks water depth at the player and dive depth separately, both positive metres. The player root follows negative dive depth. The rig rotates around the submerged hips. Forward motion uses the camera bearing and pitch, with a small neutral range and a steeper entry threshold so the usual chase view stays at the surface. The boom shortens vertically near the bed and waterline. Air exhaustion overrides dive input through ascent and refill. Only swim stamina can end the outing.
+
+One phase drives the bilateral arm targets, kick, speed pulses and sound cues. [sky.js](../src/sky.js) samples the animated hands and ankles after the pose update and leaves wave sources in world space. Only swimming uses a fine surface mesh near the player. With the camera below water, [underwater.js](../src/underwater.js) reuses the catch camera’s color and depth target in place of the reflection pass. It reconstructs the ray to the bed, swimmer, fish or surface and applies attenuation, moving caustics and light shafts. Bubbles and suspended particles test against that depth. These lighting effects are illustrative and leave the ecology calculations unchanged.
+
 ## Sound timing
 
 [soundscape.js](../src/soundscape.js) maps game events and positions to clips. [audio.js](../src/audio.js) owns Web Audio, the wind and water bed, looping voices, mute and tab visibility.
 
-The speaker unlocks one audio context and decodes the embedded [bank](../data/sounds.md). Steps use the same support interval as the legs. Rowing uses the two blade-wash contacts, including the dock clearance check. Line payout lasts through flight, winding follows range change, and the two fish sounds share the visual splash thresholds in landing.js.
+The speaker unlocks one audio context and decodes the embedded [bank](../data/sounds.md). Steps use the same support interval as the legs. Each breaststroke triggers a pull and a kick. Submersion filters the mix and adds a low wash until surfacing. Rowing uses the two blade-wash contacts, including the dock clearance check. Line payout lasts through flight, winding follows range change, and the two fish sounds share the visual splash thresholds in landing.js.
 
 Sound follows Lincoln’s position and camera bearing. The closest visible goose represents the flock. Woodland calls require dry, elevated terrain with mapped tree cover outside the access clearings. Boat timbres are illustrative. Each hull emphasizes a different frequency of the same recorded water slap. Player engine speed follows travel, with the motor rowboat switching from oars under boost. The active visitor can contribute a distant motor.
 
