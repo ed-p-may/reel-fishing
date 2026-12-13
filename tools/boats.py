@@ -136,54 +136,11 @@ def outboard(y, z, scale, tiller=True):
     rod(rubber, point(0, -0.18, 0.09), point(0.1, 0.04, 0.07), 0.024 * scale)
 
 
-def engine(y, z, scale):
-    def part(c, d, h, w, length, t, b):
-        box(
-            c,
-            0,
-            y + d * scale,
-            z + h * scale,
-            w * scale,
-            length * scale,
-            t * scale,
-            b * scale,
-            "Outboard",
-        )
-
-    part(alloy, 0, -0.034, 0.3, 0.22, 0.19, 0.023)
-    part(black, -0.22, -0.38, 0.145, 0.25, 1, 0.04)
-    part(rubber, -0.26, -0.66, 0.32, 0.5, 0.032, 0.012)
-    part(black, -0.26, 0.12, 0.43, 0.58, 0.55, 0.107)
-    part("374757", -0.26, 0.31, 0.434, 0.59, 0.22, 0.085)
-    part(red, -0.26, 0.245, 0.44, 0.592, 0.032, 0.014)
-    part(silver, -0.26, 0.204, 0.44, 0.59, 0.014, 0.005)
-    for j in range(4):
-        part(black, -0.545, 0.32 - j * 0.018, 0.19, 0.019, 0.009, 0.003)
-    for s in [-1, 1]:
-        path(
-            rubber,
-            [(s * 0.09, y + 0.18, z - 0.14), (s * 0.21, y, z + 0.05), (s * 0.12, y - 0.1, z + 0.04)],
-            0.022,
-        )
-
-
-def chair(x, y, z, w=0.48):
-    box(black, x, y, z - 0.095, w, 0.41, 0.09, 0.04, "Seat base")
-    box(foam, x, y, z - 0.04, w, 0.46, 0.112, 0.049, "Vinyl")
-    box(foam, x, y - 0.245, z + 0.18, w, 0.105, 0.43, 0.05, "Bolster", 0.14)
-    box(navy, x, y - 0.195, z + 0.18, w * 0.72, 0.041, 0.26, 0.018, "Piping", 0.14)
-    for side in [-1, 1]:
-        box("a09c91", x + side * w * 0.43, y, z + 0.009, 0.065, 0.39, 0.043, 0.02, "Seam")
-
-
-def console(x, y, z, w, body=box):
-    body(navy, x, y, z + 0.245, w, 0.39, 0.49, 0.069, "Helm")
-    if body == molded:
-        molded(cream, x, y, z + 0.455, w + 0.04, 0.426, 0.116, 0.022, "Dash")
-        molded("c3ae84", x, y, z + 0.407, w + 0.054, 0.434, 0.019, 0.008, "Dash lip")
-    else:
-        box(cream, x, y, z + 0.458, w + 0.045, 0.42, 0.14, 0.05, "Dash")
-    body(black, x, y - 0.218, z + 0.418, w * 0.87, 0.046, 0.16, 0.02, "Instruments")
+def console(x, y, z, w):
+    molded(navy, x, y, z + 0.245, w, 0.39, 0.49, 0.069, "Helm")
+    molded(cream, x, y, z + 0.455, w + 0.04, 0.426, 0.116, 0.022, "Dash")
+    molded("c3ae84", x, y, z + 0.407, w + 0.054, 0.434, 0.019, 0.008, "Dash lip")
+    molded(black, x, y - 0.218, z + 0.418, w * 0.87, 0.046, 0.16, 0.02, "Instruments")
     for i in [-1, 0, 1]:
         rod(
             alloy,
@@ -205,6 +162,10 @@ def console(x, y, z, w, body=box):
             (x + i * 0.132 + 0.015, y - 0.265, z + 0.46),
             0.003,
         )
+    wheel(x, y, z)
+
+
+def wheel(x, y, z):
     hub = Vector((x, y - 0.39, z + 0.26))
     rod(alloy, (x, y - 0.17, z + 0.22), hub, 0.04)
     ring = [
@@ -814,7 +775,7 @@ for s in (-1, 1):
 locker(0, 1.239, 0.485, 1.312, 0.312)
 locker(0.155, 1.682, 0.485, 0.819, 0.476)
 locker(0.164, 2.164, 0.485, 0.503, 0.37)
-console(0.68, -0.475, 0.485, 0.48, molded)
+console(0.68, -0.475, 0.485, 0.48)
 molded(rubber, 0.68, -0.475, 0.502, 0.528, 0.421, 0.046, 0.018, "Plinth")
 rod(black, (0.68, -0.795, 0.745), (0.68, -0.898, 0.745), 0.053)
 molded(alloy, 0.68, -0.475, 0.856, 0.491, 0.39, 0.021, 0.009, "Dash trim")
@@ -891,7 +852,7 @@ for s in (-1, 1):
     path(rubber, [d, b, a], 0.024)
     path(alloy, [a, e, f, d], 0.019)
     rod(alloy, b, f, 0.014)
-    molded(cream,s*1.016,0.849,0.589,0.212,0.732,0.136,0.065,"Fairing")
+    molded(cream, s * 1.016, 0.849, 0.589, 0.212, 0.732, 0.136, 0.065, "Fairing")
     rod(alloy, (s * 1.065, 0.545, 0.647), b, 0.015)
     molded(cream, s * 0.391, 1.705, 0.554, 0.446, 0.791, 0.093, 0.041, "Cushion base")
     molded(foam, s * 0.391, 1.705, 0.628, 0.414, 0.771, 0.154, 0.071, "Bow cushion")
@@ -957,90 +918,197 @@ for i in range(3):
     )
 
 begin("Pontoon")
-for s in [-1, 1]:
+for s in (-1, 1):
     x = s * 0.906
+    # Rounded aft head and tapered bow. Intermediate sections carry weld and waterline tints.
+    rings = [
+        (-3.265, 0.041, 0.034),
+        (-3.25, 0.041, 0.169),
+        (-3.217, 0.041, 0.253),
+        (-3.177, 0.041, 0.283),
+    ]
+    rings.extend([(-3.15 + 0.1 * j, 0.041, 0.286) for j in range(55)])
+    rings.extend(
+        [
+            (2.53, 0.056, 0.277),
+            (2.76, 0.089, 0.249),
+            (3.04, 0.154, 0.194),
+            (3.22, 0.221, 0.134),
+            (3.34, 0.28, 0.067),
+            (3.38, 0.292, 0.025),
+        ]
+    )
     loft(
         "Float",
         alloy,
         [
-            [(x + r * cos(tau * i / 24), y, h + r * sin(tau * i / 24)) for i in range(24)]
-            for y, h, r in [
-                (-3.24, 0.041, 0.196),
-                (-3.17, 0.041, 0.286),
-                (2.3, 0.041, 0.286),
-                (2.76, 0.089, 0.249),
-                (3.22, 0.221, 0.148),
-                (3.38, 0.292, 0.025),
-            ]
+            [(x + r * cos(tau * i / 40), y, h + r * sin(tau * i / 40)) for i in range(40)]
+            for y, h, r in rings
         ],
         True,
     )
-    for j in range(6):
-        y = -2.8 + j
-        rod("859398", (x, y, 0.041), (x, y + 0.032, 0.041), 0.291, 24)
-        box(alloy, x, y, 0.347, 0.376, 0.144, 0.24)
-box(alloy, 0, 0, 0.46, 2.49, 6.21, 0.134, 0.047, "Skirt")
+    for y in (-3.138, -2.15, -1.05, 0.05, 1.15, 2.25):
+        rod("859398", (x, y - 0.008, 0.041), (x, y + 0.008, 0.041), 0.288, 40, "Weld")
+        rod(alloy, (x, y - 0.004, 0.041), (x, y + 0.004, 0.041), 0.29, 40, "Bead")
+    for j in range(8):
+        y = -2.845 + j * 0.81
+        for side in (-1, 1):
+            box(alloy, x + side * 0.156, y, 0.341, 0.032, 0.222, 0.183, 0.006, "Saddle")
+        box(rubber, x, y, 0.422, 0.482, 0.213, 0.033, 0.006, "Isolator")
+    box(alloy, x, 2.945, 0.383, 0.121, 0.192, 0.161, 0.011, "Bow support")
+    box(alloy, s * 1.211, 0, 0.487, 0.067, 6.182, 0.143, 0.011, "Edge")
+    box(black, s * 1.246, 0, 0.489, 0.013, 6.184, 0.027, 0.005, "Rub strip")
+    box(alloy, s * 1.249, 0, 0.552, 0.012, 6.19, 0.023, 0.005, "Edging")
+    for j in range(14):
+        yy = -2.99 + 0.46 * j
+        rod(black, (s * 1.238, yy, 0.523), (s * 1.248, yy, 0.523), 0.009, 8, "Rivet")
+    molded(alloy, 0, s * 3.08, 0.493, 2.498, 0.062, 0.139, 0.026, "Threshold")
+box("52636c", 0, 0, 0.472, 2.398, 6.136, 0.108, 0.017, "Underdeck")
 for i in range(22):
-    box(
-        "c19e76" if i % 2 else "c6a881",
-        0.11 * (i - 10.5),
-        0,
-        0.545,
-        0.106,
-        6.14,
-        0.04,
-        0.005,
-        "Decking",
+    x = 0.108 * (i - 10.5)
+    loft(
+        "Floorboard",
+        rowboat.ASH,
+        [
+            [
+                (x + u, y * 3.052 / 20, h)
+                for u, h in [
+                    (-0.05, 0.523),
+                    (0.05, 0.523),
+                    (0.05, 0.562),
+                    (0.047, 0.566),
+                    (-0.047, 0.566),
+                    (-0.05, 0.562),
+                ]
+            ]
+            for y in range(-20, 21)
+        ],
     )
-for s in [-1, 1]:
-    for x in [-1.19, 1.19]:
-        y = s * 1.83
-        box(navy, x, y, 0.898, 0.044, 2.256, 0.607, 0.018, "Side panel")
-        for h in [0.61, 1.214, 1.31]:
-            rod(alloy, (x, y - 1.142, h), (x, y + 1.142, h), 0.022)
+for s in (-1, 1):
+    x = s * 1.187
+    for end in (-1, 1):
+        y = end * 1.83
+        box(navy, x, y, 0.906, 0.033, 2.256, 0.604, 0.009, "Fence")
+        for h in (0.607, 1.214, 1.31):
+            box(alloy, x, y, h, 0.059, 2.298, 0.049, 0.009, "Extrusion")
         for j in range(4):
             yy = y + (j - 1.5) * 0.754
-            rod(alloy, (x, yy, 0.571), (x, yy, 1.312), 0.021)
-        for j in range(18):
-            yy = y - 1.05 + j * 0.123
-            rod(
-                "244761",
-                (x + 0.024 * (1 if x > 0 else -1), yy, 0.68),
-                (x + 0.024 * (1 if x > 0 else -1), yy, 1.17),
+            box(
+                alloy,
+                x if j in (0, 3) else s * 1.161,
+                yy,
+                0.943,
+                0.05,
+                0.024 if j in (1, 2) else 0.042,
+                0.764,
                 0.006,
-                6,
+                "Post",
             )
-        path(
-            brass,
-            [(x * 1.024, y - 1.09, 0.77), (x * 1.024, y + 0.56, 0.93), (x * 1.024, y + 1.09, 1.092)],
-            0.019,
+            box(alloy, x, yy, 1.33, 0.061, 0.054, 0.018, 0.006, "Post cap")
+            box(alloy, x, yy, 0.575, 0.082, 0.087, 0.026, 0.005, "Foot")
+            for h in (0.607, 1.214):
+                rod(black, (s * 1.212, yy, h), (s * 1.22, yy, h), 0.009, 8, "Rivet")
+        for j in range(12):
+            h = 0.66 + j * 0.046
+            rod("0e2335", (s * 1.203, y - 1.103, h), (s * 1.203, y + 1.103, h), 0.002, 6, "Flute")
+        mesh(
+            "Stripe",
+            "e4bd74",
+            [
+                (s * 1.21, y + dy, h + dz)
+                for dy, h in [(-1.09, 0.753), (0.55, 0.945), (1.09, 1.109)]
+                for dz in (-0.017, 0.017)
+            ],
+            [(0, 1, 3, 2), (2, 3, 5, 4)],
         )
-        cleat(x * 0.94, y + s * 1.16, 0.566)
+        cleat(s * 1.089, y + end * 1.115, 0.566)
     x = s * 0.758
-    chair(x, 1.968, 1.06)
-    rod(alloy, (x, 1.968, 0.567), (x, 1.968, 0.985), 0.056)
-    disc(black, x, 1.968, 0.566, 0.143)
-    chair(x * 0.68, -2.415, 0.996, 0.959)
-    box(cream, x * 0.68, -2.412, 0.72, 0.97, 0.49, 0.34, 0.066)
-    for y in [-2.2, -1.26]:
-        path(alloy, [(s * 1.132, y, 1.19), (s * 1.079, -2.69, 1.73), (0, -2.69, 1.73)], 0.021)
-    box(black, x * 0.6, -2.95, 0.92, 1.12, 0.06, 0.67)
-    for h in [0.62, 1.26]:
-        rod(alloy, (s * 1.16, -2.947, h), (0, -2.947, h), 0.021)
-rod("284b62", (-1.152, -2.69, 1.73), (1.152, -2.69, 1.73), 0.105, 16, "Stowed Bimini")
-for i in range(-2, 3):
-    rod(black, (i * 0.43, -2.69, 1.73), (i * 0.43 + 0.042, -2.69, 1.73), 0.11)
-console(0.692, -0.984, 0.565, 0.71)
-engine(-3.17, 0.57, 1.118)
+    bucket(x, 1.968, 1.06, 0.519, navy)
+    rod(alloy, (x, 1.968, 0.566), (x, 1.968, 0.985), 0.054, 20)
+    disc(alloy, x, 1.968, 0.566, 0.143, 0.017)
+    disc(rubber, x, 1.968, 0.582, 0.078, 0.033)
+    disc(rubber, x, 1.968, 0.865, 0.087, 0.061)
+    bucket(s * 0.511, -2.415, 0.996, 0.959, navy)
+    molded(cream, s * 0.511, -2.412, 0.72, 0.947, 0.489, 0.317, 0.061, "Bench")
+    for y in (-2.208, -1.221):
+        box(alloy, s * 1.143, y, 1.216, 0.084, 0.102, 0.065, 0.013, "Pivot")
+        rod(alloy, (s * 1.136, y, 1.216), (s * 1.074, -2.69, 1.73), 0.018)
+        rod(black, (s * 1.093, y, 1.216), (s * 1.113, y, 1.216), 0.012)
+box(navy, 0, -2.95, 0.917, 2.36, 0.041, 0.632, 0.011, "Stern fence")
+for h in (0.61, 1.231, 1.31):
+    box(alloy, 0, -2.947, h, 2.388, 0.055, 0.046, 0.006, "Aft rail")
+
+
+# Loose folds gather at each webbing strap.
+def canvas(x, a):
+    r = (
+        0.102
+        + 0.009 * cos(8 * a + 5 * sin(11 * x))
+        + 0.004 * sin(41 * x + 5 * a)
+        - 0.012 * cos(x * tau / 0.431)
+    )
+    return (x, -2.69 + r * cos(a), 1.73 + r * sin(a))
+
+
+loft(
+    "Bimini",
+    "304865",
+    [[canvas(j * 1.15 / 68, i * tau / 24) for i in range(24)] for j in range(-68, 69)],
+    True,
+)
+for j in range(-2, 3):
+    x = j * 0.431
+    rod(black, (x - 0.019, -2.69, 1.73), (x + 0.019, -2.69, 1.73), 0.106, 24, "Strap")
+    box("69767c", x, -2.778, 1.788, 0.05, 0.01, 0.032, 0.004, "Buckle")
+helm = molded(cream, 0.63, -0.984, 0.955, 0.648, 0.504, 0.804, 0.083, "Helm")
+for v in helm.data.vertices:
+    rise = v.co.z - 1.29
+    v.co.x += (v.co.x - 0.63) * 0.33 * rise
+    v.co.y += 0.19 * rise - 0.14 * max(0, 1.0 - v.co.z) ** 2
+helm.data.update()
+molded(black, 0.63, -1.057, 0.582, 0.557, 0.515, 0.044, 0.019, "Helm base")
+molded(cream, 0.63, -1.009, 1.329, 0.683, 0.431, 0.184, 0.085, "Cowl top")
+mesh(
+    "Visor",
+    "497787",
+    [(0.359, -0.879, 1.395), (0.901, -0.879, 1.395), (0.856, -0.946, 1.53), (0.404, -0.946, 1.53)],
+    [(0, 1, 2, 3)],
+)
+path(
+    black,
+    [(0.359, -0.879, 1.395), (0.404, -0.946, 1.53), (0.856, -0.946, 1.53), (0.901, -0.879, 1.395)],
+    0.009,
+)
+wheel(0.63, -0.984, 0.875)
+molded(navy, 0.63, -1.042, 1.353, 0.61, 0.289, 0.114, 0.056, "Hood", -0.29)
+molded(black, 0.63, -1.22, 1.372, 0.556, 0.069, 0.163, 0.034, "Instrument panel", -0.36)
+for i in (-1, 0, 1):
+    x = 0.63 + i * 0.138
+    rod(alloy, (x, -1.249, 1.382), (x, -1.266, 1.39), 0.047, 16)
+    rod(black, (x, -1.266, 1.39), (x, -1.271, 1.392), 0.038, 16)
+    rod(foam, (x, -1.275, 1.392), (x + 0.02 * i, -1.261, 1.426), 0.006)
+rod(rubber, (0.63, -1.354, 1.135), (0.63, -1.415, 1.135), 0.054, 16)
+
+
+box(black, 0, -3.118, 0.41, 0.517, 0.23, 0.248, 0.018, "Transom")
+outboard(-3.17, 0.57, 1.118, False)
+for s in (-1, 1):
+    path(
+        black, [(s * 0.111, -3.38, 0.648), (s * 0.19, -3.143, 0.687), (s * 0.293, -3.035, 0.57)], 0.019
+    )
+rowboat.prepare_wood(parent, root / "data/materials/ash.webp")
+
 
 bpy.ops.wm.save_as_mainfile(filepath=str(root / "assets/Boats.blend"), compress=True)
 # Bake individual paint colours and edge shading into a glTF vertex attribute.
-# Each hull has at most four draw batches, independent of fitting count.
+# Batch by finish, keeping the sliding seat separate.
 finishes = {}
 for name, rough, metal in [
+    ("Decking", 0.83, 0),
     ("Varnish", 0.43, 0),
     ("Enamel", 0.405, 0.08),
     ("Lacquer", 0.23, 0.14),
+    ("Aluminum", 0.38, 0.58),
     ("Hardware", 0.28, 0.45),
     ("Gelcoat", 0.32, 0.085),
     ("Fiberglass", 0.305, 0.068),
@@ -1061,6 +1129,44 @@ for name, rough, metal in [
     if name == "Glass":
         bs.inputs["Alpha"].default_value = 0.52
     finishes[name] = m
+
+
+def finish(kind, name, color):
+    if color.startswith("Ash "):
+        return "Decking" if kind == "Pontoon" else "Varnish"
+    if kind == "Pontoon" and name.startswith(("Flute", "Stripe")):
+        return "Fabric"
+    if kind == "Pontoon" and name.startswith(
+        ("Float", "Bead", "Weld", "Edge", "Extrusion", "Post", "Aft rail")
+    ):
+        return "Aluminum"
+    if color in (silver, brass, alloy):
+        return "Hardware"
+    if name.startswith("Carpet"):
+        return "Carpet"
+    if kind in ("Dual", "Pontoon") and (color in (navy, cream) or name.startswith("Cowl")):
+        return "Fiberglass"
+    if kind in ("Bass", "Dual", "Pontoon"):
+        if color in (cream, navy, "aa2232"):
+            return "Gelcoat"
+        if color in (foam, "c6bba7", "e3d7c0", "b5a992"):
+            return "Vinyl" if kind == "Bass" else "Upholstery"
+        if color in (black, rubber) or name.startswith("Bimini"):
+            return "Fabric"
+    if kind == "Kayak":
+        if name.startswith(("Polyethylene", "Molded", "Channel")):
+            return "Polymer"
+        if color in (rubber, deck, black):
+            return "Fabric"
+    if kind == "Canoe" and (color in (rubber, black) or name.startswith("Liner")):
+        return "Fabric"
+    if color in (rubber, foam, deck, black) and not name.startswith("Sole"):
+        return "Matte"
+    if color == "497787":
+        return "Glass"
+    return "Enamel" if kind == "Row" else "Lacquer"
+
+
 for craft in crafts:
     craft.location.x = 0
     parts = list(craft.children)
@@ -1068,35 +1174,7 @@ for craft in crafts:
         data = ob.data
         base = data.materials[0]
         c = base.name
-        data.materials[0] = finishes[
-            "Varnish"
-            if c.startswith("Ash ")
-            else "Hardware"
-            if c in (silver, brass, alloy)
-            else "Carpet"
-            if ob.name.startswith("Carpet")
-            else "Fiberglass"
-            if craft.name == "Dual" and (c in (navy, cream) or ob.name.startswith("Cowl"))
-            else "Gelcoat"
-            if craft.name in ("Bass", "Dual") and c in (cream, navy, "aa2232")
-            else ("Vinyl" if craft.name == "Bass" else "Upholstery")
-            if craft.name in ("Bass", "Dual") and c in (foam, "c6bba7", "e3d7c0", "b5a992")
-            else "Fabric"
-            if craft.name in ("Bass", "Dual") and c in (black, rubber)
-            else "Polymer"
-            if craft.name == "Kayak" and ob.name.startswith(("Polyethylene", "Molded", "Channel"))
-            else "Fabric"
-            if craft.name == "Kayak" and c in (rubber, deck, black)
-            else "Fabric"
-            if (craft.name == "Canoe" and (c in (rubber, black) or ob.name.startswith("Liner")))
-            else "Matte"
-            if c in (rubber, foam, deck, black) and not ob.name.startswith("Sole")
-            else "Glass"
-            if c == "497787"
-            else "Lacquer"
-            if craft.name in ("Utility", "Canoe", "Kayak", "Bass", "Dual")
-            else "Enamel"
-        ]
+        data.materials[0] = finishes[finish(craft.name, ob.name, c)]
         tint = data.color_attributes.new(name="Paint", type="BYTE_COLOR", domain="POINT")
         data.color_attributes.active_color = tint
         for v in data.vertices:
@@ -1104,6 +1182,32 @@ for craft in crafts:
                 shade = rowboat.shade(ob, v)
             else:
                 shade = min(1, max(0.32, 0.64 + v.co.z * 1.16)) * (0.9 + 0.1 * v.normal.z)
+                if craft.name == "Pontoon":
+                    x, y, z = v.co
+                    if ob.name.startswith("Floorboard"):
+                        seat = min(
+                            abs(y + 2.415) - 0.23,
+                            abs(y - 1.968) + abs(abs(x) - 0.758) - 0.131,
+                            max(abs(x - 0.63) - 0.346, abs(y + 0.984) - 0.21),
+                        )
+                        shade *= (
+                            (0.22 + min(0.85, max(0, seat) * 2.8))
+                            * (0.984 - 0.29 * abs(x))
+                            * (0.915 + 0.074 * sin(x * 21.3 + 0.3 * y))
+                        )
+                        if abs(y) < 0.7 and abs(x) > 0.86:
+                            shade *= 1.16 + 0.14 * cos(14 * x + 17 * y)
+                    if c == alloy:
+                        shade *= 0.65 if z > 0.39 else 1.04
+                    if ob.name.startswith("Float"):
+                        shade *= 1.14 + 0.113 * sin(y * 6.41 + 0.23 * sin(19 * z + y * 4))
+                        shade *= (0.56 + min(0.59, max(0, z - 0.019) * 6.5)) * (
+                            0.86 + 0.122 * cos(14 * y + 21 * z)
+                        )
+                    if ob.name.startswith("Bimini"):
+                        shade *= 0.66 + 0.42 * v.normal.z + 0.116 * cos(18 * x + 66 * z)
+                    if ob.name.startswith("Fence"):
+                        shade *= 0.67 + 0.196 * v.normal.z
                 if craft.name == "Dual":
                     x, y, z = v.co
                     if ob.name.startswith("Carpet mat"):
@@ -1116,7 +1220,7 @@ for craft in crafts:
                             max(abs(y - 1.705) - 0.394, abs(abs(x) - 0.391) - 0.229),
                         )
                         shade *= (0.18 + min(0.82, max(0, seat) * 2.68)) * (
-                            0.93 + 0.037 * sin(x * 8 + y * 6) * cos(y*11-x*5)
+                            0.93 + 0.037 * sin(x * 8 + y * 6) * cos(y * 11 - x * 5)
                         )
                     if ob.name.startswith(("Vinyl", "Bolster", "Seat shell")):
                         shade *= 0.84 + 0.29 * v.normal.z + 0.098 * sin(28 * x + 7 * y)

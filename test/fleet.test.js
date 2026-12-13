@@ -37,37 +37,68 @@ test('each editable hull exports at game scale, with paint and a waterline', () 
   }
 })
 
-test('the marine finishes use the installed standard shader and share the ash bump map', () => {
+test('the installed shader accepts each fleet finish and wet settings stay shared', () => {
   const finishes = new Set()
-  get('Row').getObjectByName('RowHull').traverse(({ material }) => {
-    if (!material || material.name === 'Matte') return
+  scene.traverse(({ material }) => {
+    if (!material || ['Matte', 'Glass', 'Fabric'].includes(material.name)) return
     finishes.add(material.name)
     const shader = { ...ShaderLib.standard }
     material.onBeforeCompile(shader)
-    assert.match(shader.vertexShader, /boatPoint = position/)
-    assert.match(shader.fragmentShader, /outgoingLight \+= reflection/)
-    assert.match(shader.fragmentShader, /sampledDiffuseColor\.g/)
-    assert.equal(!!material.userData.wetTint, material.name !== 'Hardware')
-    if (material.name === 'Varnish') assert.equal(material.bumpMap, ash)
+    if (material.name === 'Carpet') {
+      assert.match(shader.fragmentShader, /float pile =/)
+      assert.match(shader.vertexShader, /floorPoint = position.xz/)
+    } else {
+      assert.match(shader.vertexShader, /boatPoint = position/)
+      assert.match(shader.fragmentShader, /outgoingLight \+= reflection/)
+      if (material.map) assert.match(shader.fragmentShader, /sampledDiffuseColor\.g/)
+    }
+    assert.ok(material.userData.wetRoughness < material.roughness)
   })
-  assert.deepEqual(finishes, new Set(['Varnish', 'Hardware', 'Enamel']))
+  assert.deepEqual(finishes, new Set([
+    'Varnish', 'Hardware', 'Enamel', 'Lacquer', 'Gelcoat', 'Polymer', 'Carpet',
+    'Fiberglass', 'Vinyl', 'Upholstery', 'Decking', 'Aluminum',
+  ]))
+  for (const boat of fleet) {
+    const name = boat.name + 'Hull'
+    const source = scene.getObjectByName(name)
+    const clone = boat.getObjectByName(name)
+    source.children.forEach((mesh, i) => {
+      assert.equal(clone.children[i].material, mesh.material)
+      assert.equal(clone.children[i].geometry, mesh.geometry)
+    })
+  }
 })
 
-test('the wood finish is shared by the rowboats and canoes and follows each board', () => {
+test('the pontoon has continuous deck support on both boarding paths', () => {
+  const hull = scene.getObjectByName('PontoonHull')
+  for (const side of [-1, 1]) {
+    const ray = new Raycaster(new Vector3(side * 2, 0.89, 0), new Vector3(-side, 0, 0))
+    assert.equal(ray.intersectObject(hull).length, 0)
+    for (let i = 0; i < 11; i++) {
+      ray.set(new Vector3(side * (i + 0.5) * 0.108, 2, 0), new Vector3(0, -1, 0))
+      const [hit] = ray.intersectObject(hull)
+      assert.equal(hit.object.material.name, 'Decking')
+      assert.ok(Math.abs(hit.point.y - fleetTypes.Pontoon.deck) < 0.001)
+    }
+  }
+})
+
+test('the wood finish is shared across wooden parts and follows each board', () => {
   const wood = []
   for (const boat of fleet) {
     boat.traverse(part => {
       if (part.material?.map !== ash) return
-      assert.ok(['Row', 'Utility', 'Canoe'].includes(boat.name))
+      assert.ok(['Row', 'Utility', 'Canoe', 'Pontoon'].includes(boat.name))
       wood.push(part)
       const { uv, position } = part.geometry.attributes
       assert.equal(uv.count, position.count)
       assert.ok(uv.array.every(Number.isFinite))
     })
   }
-  assert.equal(wood.length, 12 * 3 + 6 * 2) // hull and two oars each
-  assert.equal(new Set(wood.map(part => part.material)).size, 1)
-  assert.equal(new Set(wood.map(part => part.geometry)).size, 5) // three hulls, oars and paddle
+  assert.equal(wood.length, 12 * 3 + 6 * 2 + 3) // rowboats, canoes and pontoon decks
+  assert.equal(new Set(wood.map(part => part.material)).size, 2) // worn deck and varnished members
+  assert.ok(wood.every(part => part.material.bumpMap === ash))
+  assert.equal(new Set(wood.map(part => part.geometry)).size, 6) // four hulls, oars and paddle
   const boards = get('Row').getObjectByName('RowHull').children
     .find(part => part.material.map === ash).geometry.attributes
   // A point on either end of the same thwart should advance along U, not across the grain.
