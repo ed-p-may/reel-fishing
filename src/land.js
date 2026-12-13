@@ -849,7 +849,7 @@ function piers(scene, map, rain) {
 export function landscape(scene, month, survey, maps) {
   const terrain = ground(scene, survey, month >= 11 || month < 4, maps)
   const shade = new Float32Array(terrain.userData.firstDetail)
-  const { occupied, sets } = forestMeshes(scene, month, shade, maps, grade, rng)
+  const { occupied, sets } = forestMeshes(scene, month, shade, maps, grade, rng, survey.rain)
   streets(scene, maps.pavement)
   const entries = cottages(scene, shade, survey.day, maps, grade, rng, month)
   const marks = groundMarks(entries, grade)

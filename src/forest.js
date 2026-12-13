@@ -35,27 +35,37 @@ function clearings() {
 
 // Overlap the tree and its silhouette briefly, using multisample coverage
 // for the transition. Horizontal distance stays the same in the reflection.
-function vegetation(options, far = false) {
+function vegetation(options, rain, far = false, lichen = null) {
   const foliage = !options.normalMap
+  const stem = !foliage && !options.vertexColors
   const mat = new T.MeshLambertMaterial({
     ...options,
     alphaToCoverage: true,
     ...(foliage ? { alphaTest: far ? 0.28 : 0.29, side: T.DoubleSide } : {}),
   })
-  mat.customProgramCacheKey = () => (far ? 'treeline' : foliage ? 'sprays' : 'bark')
+  mat.customProgramCacheKey = () => (far ? 'treeline' : foliage ? 'sprays' : stem ? 'bole' : 'bark')
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.rain = rain
+    if (stem) shader.uniforms.lichen = { value: lichen }
     shader.vertexShader =
-      'varying float treeFade;\n' +
+      'varying float treeFade, crownY;\n' +
       shader.vertexShader.replace(
         '#include <project_vertex>',
         `#include <project_vertex>
       vec2 eye = cameraPosition.xz - instanceMatrix[3].xz;
+      crownY = position.y;
       treeFade = smoothstep(56., 62., length(eye));
-      ${far ? 'treeFade *= smoothstep(.12, .48, abs(dot(eye, instanceMatrix[2].xz)) / max(length(eye), .01));' : ''}
+      ${far ? `
+      // Keep the tree vertical in both the main view and its water reflection.
+      vec2 right = vec2(eye.y, -eye.x) / max(.01,length(eye));
+      vec3 offset = instanceMatrix[1].xyz * position.y;
+      offset.xz += right * position.x * length(instanceMatrix[0].xz) * sign(instanceMatrix[0].x);
+      mvPosition=modelViewMatrix*vec4(instanceMatrix[3].xyz+offset,1.);
+      gl_Position=projectionMatrix*mvPosition;` : ''}
       if (treeFade == ${far ? '0.' : '1.'}) gl_Position = vec4(2., 2., 2., 1.);`,
       )
     shader.fragmentShader =
-      'varying float treeFade;\n' +
+      'uniform float rain; uniform sampler2D lichen; varying float treeFade, crownY;\n' +
       shader.fragmentShader.replace(
         '#include <alphatest_fragment>',
         `float coverage = ${far ? 'treeFade' : '(1. - treeFade)'};
@@ -64,12 +74,55 @@ function vegetation(options, far = false) {
       ${
         foliage
           ? `float cutoff = mix(1., alphaTest, smoothstep(0., .72, coverage));
-      float feather = min(.19, fwidth(diffuseColor.a)*.38);
-      diffuseColor.a = smoothstep(cutoff-feather-.001,cutoff+feather+.001,diffuseColor.a);
-      if (diffuseColor.a < .08) discard;`
+      ${far ? '' : `
+      // The lighting normal follows the crown. Use the actual triangle
+      // plane to suppress a folded spray seen edge-on.
+      vec3 face=cross(dFdx(vViewPosition), dFdy(vViewPosition));
+      float facing=abs(dot(normalize(vViewPosition),face))/max(length(face),1e-10);
+      cutoff+=.85*(1.-smoothstep(.06,.38,facing));`}
+      if (diffuseColor.a < cutoff-.04) discard;
+      // Correct the dark fringe from averaging unassociated black texels.
+      diffuseColor.rgb*=1.0+.43*(1.-diffuseColor.a);
+      diffuseColor.a=smoothstep(cutoff-.04,cutoff+.06,diffuseColor.a);`
           : 'if (coverage < .16) discard;'
       }`,
       )
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      (foliage ? `
+      float light=smoothstep(.43,.94,crownY);
+      outgoingLight*=mix(.53,1.47,light)*(1.-rain*.17);
+      outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.32,.56,.12))),.14+.12*rain);
+      #if NUM_DIR_LIGHTS > 0
+        vec3 sun=directionalLights[0].direction;
+        float low=1.-smoothstep(.13,.48,dot(sun,viewMatrix[1].xyz));
+        float back=max(0.,dot(-normalize(vViewPosition),sun));
+        float shoots=smoothstep(.61,.95,vMapUv.y);
+        float rim=1.-abs(dot(normal,normalize(vViewPosition)));
+        outgoingLight+=reflectedLight.indirectDiffuse*directionalLights[0].color*
+          vec3(.89,.76,.44)*(.11+shoots)*(.27+low*(.57+.73*rim*rim)+back*back*.64)*(1.-rain);
+        float direct=max(0.,dot(normal,sun));
+        outgoingLight+=rain*irradiance*vec3(.0026,.0029,.0022)*pow(rim,8.)*shoots;
+        outgoingLight+=direct*directionalLights[0].color*vec3(.028,.032,.023)
+          *(.35+.65*light)*shoots*(1.-rain);
+      #endif
+      ${far ? `
+      float haze=.22*smoothstep(56.,110.,length(vViewPosition))*(.3+.7*smoothstep(.14,.56,crownY));
+      outgoingLight=mix(outgoingLight,(reflectedLight.indirectDiffuse*.46+.078*ambientLightColor+vec3(.019,.023,.032)*length(irradiance)),haze);` : ''}
+      ` : `
+      float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+      outgoingLight*=vec3(.84,1.04,1.16)*(1.-.58*rain);
+      ${stem ? `
+      float grain=texture2D(map,vMapUv*vec2(2.,1.6)+.34).r;
+      float growth=texture2D(lichen,vMapUv*1.34+.76).g;
+      float moss=smoothstep(.093,.23,growth+.15*grain);
+      outgoingLight*=clamp(-.18+9.34*grain,.19,2.86);
+      outgoingLight=mix(outgoingLight,reflectedLight.indirectDiffuse*vec3(3.8,4.4,3.03)*(1.-rain*.53),moss*.83);
+      outgoingLight*=.47+.53*smoothstep(.04,.28,crownY);
+      ` : ''}
+      outgoingLight+=irradiance*vec3(.024,.032,.044)*rain*pow(edge,3.6);
+      `) + '#include <opaque_fragment>',
+    )
     if (foliage)
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <normal_fragment_begin>',
@@ -89,26 +142,26 @@ function trunkGeometry() {
     const h = position.getY(i),
       a = uv.getX(i) * 2 * Math.PI
     const flute = Math.sin(a * 2.5) ** 4
-    const f = 1 + 0.07 * flute + (0.51 + 3.1 * flute) * (1 - h) ** 9
-    position.setXYZ(i, position.getX(i) * f, h, position.getZ(i) * f)
-    uv.setY(i, h * 3.2)
+    const f = 1 + 0.07 * flute + (0.49 + 0.17 * flute) * (1 - h) ** 9
+    position.setXYZ(i, position.getX(i) * f + 0.14 * Math.sin(h * 5.9), h, position.getZ(i) * f)
+    uv.setXY(i, uv.getX(i) + 0.063 * Math.sin(h * 5), h * 2.07)
   }
   g.computeVertexNormals()
   const parts = [g]
   // Buttress roots share the stem draw and taper back into the soil.
   for (let i = 0; i < 7; i++) {
-    const root = new T.CylinderGeometry(0.13, 0.64, 1, 7, 4, true)
+    const root = new T.CylinderGeometry(0.19, 0.58 + 0.17 * Math.sin(i * 4), 1, 8, 4, true)
     const attr = root.attributes.position
     const angle = i * 2.4,
-      reach = 4.1 + 1.9 * Math.cos(2 * i) ** 2
+      reach = 3.16 + 1.78 * Math.cos(2 * i) ** 2
     for (let n = 0; n < attr.count; n++) {
       const t = attr.getY(n) + 0.5,
         span = 0.58 + reach * t
-      const side = attr.getX(n) + Math.sin(t * 6 + i) * 0.28
+      const side = attr.getX(n) + Math.sin(t * 6 + i) * 0.52
       attr.setXYZ(
         n,
         span * Math.cos(angle) + side * Math.sin(angle),
-        0.058 + 0.17 * (1 - t) ** 3 - 0.079 * t * t + attr.getZ(n) * 0.086,
+        0.055 + 0.079 * (1 - t) ** 2 - 0.116 * t * t + attr.getZ(n) * 0.069,
         span * Math.sin(angle) - side * Math.cos(angle),
       )
     }
@@ -118,7 +171,7 @@ function trunkGeometry() {
   return mergeGeometries(parts)
 }
 
-function localTrees(scene, sets, shapes, maps, grade) {
+function localTrees(scene, sets, shapes, maps, grade, rain) {
   const cells = new Map()
   const key = (x, z) => Math.floor(x / 36) + 128 * Math.floor(z / 36)
   const bark = {
@@ -134,8 +187,8 @@ function localTrees(scene, sets, shapes, maps, grade) {
     scene.add(mesh)
     return mesh
   }
-  const stems = instances(trunkGeometry(), vegetation(bark), 384)
-  const wood = vegetation({ ...bark, vertexColors: true })
+  const stems = instances(trunkGeometry(), vegetation(bark, rain, false, maps.lichen), 384)
+  const wood = vegetation({ ...bark, vertexColors: true }, rain)
   const branches = shapes.map(({ bark, tips, map }, i) => {
     for (const tree of sets[i]) {
       const id = key(tree[0], tree[2])
@@ -144,7 +197,7 @@ function localTrees(scene, sets, shapes, maps, grade) {
     }
     return [
       instances(bark, wood, 128),
-      instances(tips, vegetation({ map, vertexColors: true }), 128),
+      instances(tips, vegetation({ map, vertexColors: true }, rain), 128),
     ]
   })
   const all = [stems, ...branches.flat()]
@@ -189,6 +242,17 @@ function localTrees(scene, sets, shapes, maps, grade) {
           o.position.set(X, foot, Z)
           o.scale.set(size * radius, y + h * trunk - foot + 0.04, size * radius)
           o.updateMatrix()
+          // Shear each horizontal ring along the bank. Its centre stays
+          // vertical and the shared root tips follow the local grade.
+          const reach = 4 * size * radius
+          const dx = (grade(X + reach, Z) - grade(X - reach, Z)) / (2 * reach)
+          const dz = (grade(X, Z + reach) - grade(X, Z - reach)) / (2 * reach)
+          const e = o.matrix.elements
+          e[1] = dx * e[0] + dz * e[2]
+          e[9] = dx * e[8] + dz * e[10]
+          // Keep the downhill edge of the sheared top ring inside the crown.
+          // One radius includes its fluting and the bend in the centreline.
+          e[5] += size * radius * Math.hypot(dx, dz)
           place(stems, tint)
           o.position.set(X, y, Z)
           o.scale.set(size, h, size)
@@ -204,7 +268,7 @@ function localTrees(scene, sets, shapes, maps, grade) {
   }
 }
 
-export function forestMeshes(scene, month, shade, maps, grade, rng) {
+export function forestMeshes(scene, month, shade, maps, grade, rng, rain) {
   const winter = month >= 11 || month < 4
   // Soft contact under the trees is baked into the native four-metre ground grid.
   const sets = Array.from({ length: 6 }, () => [])
@@ -243,8 +307,8 @@ export function forestMeshes(scene, month, shade, maps, grade, rng) {
   const shapes = sets.map((_, i) => crown(i, winter, month === 10))
   const base = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0)
   sets.forEach((trees, i) => {
-    const mat = vegetation({ map: shapes[i].atlas }, true)
-    const m = new T.InstancedMesh(base, mat, trees.length * 2)
+    const mat = vegetation({ map: shapes[i].atlas }, rain, true)
+    const m = new T.InstancedMesh(base, mat, trees.length)
     trees.forEach(([x, y, z, size, rot], j) => {
       const u = (x + 1500) / 4,
         v = (z + 1500) / 4,
@@ -259,19 +323,17 @@ export function forestMeshes(scene, month, shade, maps, grade, rng) {
       const color = new T.Color(0xfaf6eb).multiplyScalar(0.53 + rng() * 0.58)
       trees[j].push(scale, color)
       // The far crown receives full sky light without the shadows between its limbs.
-      const distant = color.clone().multiplyScalar(i < 3 ? 0.7 : 0.85)
-      for (let n = 0; n < 2; n++) {
-        position.position.set(x, y, z)
-        position.scale.set(width, size, 1)
-        position.rotation.y = rot + (n * Math.PI) / 2
-        position.updateMatrix()
-        m.setMatrixAt(2 * j + n, position.matrix)
-        m.setColorAt(2 * j + n, distant)
-      }
+      const distant = color.clone().multiplyScalar(i < 3 ? 0.79 : 0.73)
+      position.position.set(x, y, z)
+      position.scale.set(width, size, 1)
+      position.rotation.y = rot
+      position.updateMatrix()
+      m.setMatrixAt(j, position.matrix)
+      m.setColorAt(j, distant)
     })
     scene.add(m)
   })
-  localTrees(scene, sets, shapes, maps, grade)
+  localTrees(scene, sets, shapes, maps, grade, rain)
   for (let i = 0; i < shade.length; i++) {
     const k = 0.32 + 0.68 / (1 + shade[i])
     shade[i] = k

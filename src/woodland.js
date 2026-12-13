@@ -42,7 +42,7 @@ function leaf(ctx, x, y, size, angle, color) {
 function spray(pine, winter, fall, variant, shrub = false) {
   const ctx = paint(512, 512)
   const r = random(3945 + variant)
-  const hue = pine ? [112, 132, 148][variant] : fall ? [15, 32, 44][variant] : 79 + variant * 9
+  const hue = pine ? [110, 126, 138][variant] : fall ? [15, 32, 44][variant] : shrub ? 79 + variant * 9 : 84 + variant * 5
   function fork(x, y, a, len, n) {
     const X = x + Math.sin(a) * len,
       Y = y - Math.cos(a) * len
@@ -68,42 +68,54 @@ function spray(pine, winter, fall, variant, shrub = false) {
         )
       }
     }
-    if (pine && n < 2) {
-      for (let i = 0; i < 37; i++) {
-        const t = r(),
-          u = x + (X - x) * t,
-          v = y + (Y - y) * t
-        const b = a + (r() - 0.5) * 2.9,
-          d = 6 + r() * 24
-        const lit = 11 + 16 * t + 18 * r() + (430 - v) * 0.036
-        line(
-          ctx,
-          u,
-          v,
-          u + d * Math.sin(b),
-          v - d * Math.cos(b),
-          1.05 + r() * 2.4,
-          `hsl(${hue + r() * 15 - 10},26%,${lit}%)`,
-        )
-      }
-    } else if (!pine && n < 2 && (!winter || r() < (shrub ? 0.27 : 0.012))) {
-      for (let j = 0; j < (winter ? 3 : 14); j++) {
+    if (n < 2 && (!winter || r() < (shrub ? 0.27 : 0.012))) {
+      for (let j = 0; j < (winter ? 3 : shrub ? 14 : 8); j++) {
         const b = r() * tau,
           d = r() * (winter ? 9 : 35)
-        const lit = 18 + (500 - Y) * 0.036 + 21 * r()
+        const lit = shrub || winter ? 18 + (500 - Y) * 0.036 + 21 * r()
+          : 15 + (500 - Y) * 0.036 + 21 * r() + 7 * Math.cos(0.069 * X + 0.012 * Y)
         leaf(
           ctx,
           X + d * Math.sin(b),
           Y + d * Math.cos(b),
-          6 + r() * 11,
+          shrub || winter ? 6 + r() * 11 : 6.2 + r() * 9.6,
           b,
           `hsl(${winter ? 29 : hue + r() * 14 - 7},${fall ? 65 : 39}%,${lit}%)`,
         )
       }
     }
   }
-  if (winter && !pine && !shrub) fork(256, 512, 0, 153, 3)
-  else for (const side of [-1, 0, 1]) fork(256, 512, side * 0.58, side ? 108 : 133, 4)
+  if (pine) {
+    // Separate ranks of needles along short lateral shoots. The gaps
+    // between shoots must survive downsampling on the offshore view.
+    function needles(x, y, a, length) {
+      const dx = length * Math.sin(a), dy = -length * Math.cos(a)
+      line(ctx, x, y, x + dx, y + dy, 4, '#544537')
+      for (let j = 0; j < 65; j++) {
+        const t = r(), u = x + t * dx, v = y + t * dy
+        const b = a + (j % 2 ? -1 : 1) * (0.31 + r() * 1.17)
+        const len = (12 + r() * 23) * (1.18 - 0.41 * t)
+        const lit = 14 + 13 * r() + t * 14 + (448 - y) * 0.022
+        line(ctx, u, v, u + len * Math.sin(b), v - len * Math.cos(b),
+          1.6 + r() * 2, 'hsl(' + hue + ',27%,' + lit + '%)')
+      }
+    }
+    line(ctx, 256, 512, 256, 50, 6, '#524238')
+    needles(256, 161, 0, 122)
+    for (let j = 0; j < 13; j++) {
+      const y = 477 - j * 29 + r() * 12
+      const side = j % 2 ? 1 : -1
+      const len = (95 + 80 * r()) * (1 - j * 0.041)
+      needles(256, y, side * (0.59 + r() * 0.83), len)
+    }
+  } else if (winter && !shrub) fork(256, 512, 0, 153, 3)
+  else if (shrub) {
+    for (const side of [-1, 0, 1]) fork(256, 512, side * 0.58, side ? 108 : 133, 4)
+  } else {
+    fork(256, 512, -0.14, 152, 4)
+    fork(256, 474, 0.73, 124, 3)
+    fork(256, 448, -0.81, 103, 3)
+  }
   return texture(ctx)
 }
 
@@ -146,7 +158,7 @@ export function crown(i, winter, fall) {
   const map = spray(pine, winter, fall, variant)
   const layers = []
   // Project sunlit ends and shaded undersides from the same spray texture.
-  const shades = [0.07, 0.26, 0.46].map((shade) => {
+  const shades = [0, 0.25, 0.52].map((shade) => {
     const stamp = paint(512, 512)
     stamp.drawImage(map.image, 0, 0)
     stamp.globalCompositeOperation = 'source-atop'
@@ -159,9 +171,17 @@ export function crown(i, winter, fall) {
   const radius = pine ? 0.009 : 0.013
   const px = (p) => 384 + (p.x * 768) / width
   const py = (p) => 768 * (1 - p.y)
-  const foot = new T.Vector3()
   const base = new T.Vector3(0, trunk, 0)
-  line(atlas, px(foot), py(foot), px(base), py(base), (2 * radius * 768) / width, '#564b3f')
+  // Carry the root flare and bark colour into the distant silhouette.
+  const grain = random(174 + i)
+  const half = (radius * 768) / width
+  for (let j = -9; j <= 9; j++) {
+    const offset = j * half / 9
+    const tone = ['#594d44', '#423937', '#73665a', '#857866'][Math.floor(4 * grain())]
+    line(atlas, 384 + offset, 730, 384 + offset * 0.85, py(base), 2.3, tone)
+    if (j % 3 === 0) line(atlas, 384 + offset, 722, 384 + offset * 0.9, 635 + grain() * 51, 3, '#32281f')
+    line(atlas, 384 + offset, 729, 384 + offset * (2.7 + grain()), 768, 4.5, tone)
+  }
 
   function limb(a, b, start, end, sides = 5) {
     const axis = b.clone().sub(a)
@@ -208,15 +228,17 @@ export function crown(i, winter, fall) {
         for (const s of [-1, 0, 1]) {
           const pos = a
             .clone()
-            .addScaledVector(delta, t)
+            .addScaledVector(delta, angle === roll ? t : t * 0.83 + 0.04)
+            .addScaledVector(fold, angle === roll ? 0 : size * 0.056)
             .addScaledVector(cross, s * size * (0.36 + 0.2 * t))
-            .addScaledVector(fold, Math.abs(s) * size * -0.14)
+            .addScaledVector(fold, Math.abs(s) * size * (pine ? -0.14 : -0.044))
           if (bent) pos.y += curve * size * t * (1 - t)
+          if (!pine && !winter) pos.y -= Math.abs(s) * t * size * 0.064
           if (pine) {
             pos.y -= size * (angle === roll ? 0.14 : 0.06) * t * Math.abs(s)
-            if (angle !== roll) pos.lerp(a, 0.8)
+            if (angle !== roll) pos.lerp(a, 0.13)
           }
-          const k = tips.vertex(pos, (s + 1) * 0.5, t, light * (0.32 + 0.78 * t))
+          const k = tips.vertex(pos, (s + 1) * 0.5, t, light * (0.23 + 1.01 * t))
           if (t && s !== -1) tips.join(k, 3)
         }
       }
@@ -249,7 +271,7 @@ export function crown(i, winter, fall) {
     layers.push([
       a.z + delta.z / 2,
       () => {
-        const w = ((size * 768) / width) * (pine ? 0.42 : 1),
+        const w = ((size * 768) / width) * (pine ? 1.05 : 1),
           h = 768 * Math.hypot(delta.x / width, delta.y)
         // Avoid stamping broad round tufts for boughs seen end-on.
         if (pine && h < w * 0.54 && a.y < 0.91) return
@@ -260,9 +282,9 @@ export function crown(i, winter, fall) {
         atlas.drawImage(
           shades[lit > 0.77 ? 0 : lit > 0.58 ? 1 : 2],
           -w * 0.5,
-          -Math.max(w * 0.54, h * (pine ? 1.08 : 1)),
+          -Math.max(w * 0.54, h * (pine ? 1.17 : 1)),
           w,
-          Math.max(w * 0.54, h * (pine ? 1.08 : 1)),
+          Math.max(w * 0.54, h * (pine ? 1.17 : 1)),
         )
         atlas.restore()
       },
@@ -272,7 +294,7 @@ export function crown(i, winter, fall) {
   if (pine) {
     // Irregular whorls with a bare inner crotch and curved, upturned tips.
     // Some mature trees have shed several of their lowest tiers.
-    const tiers = [13, 12, 10][variant]
+    const tiers = [14, 13, 11][variant]
     const first = trunk + [0, 0.115, 0.245][variant]
     limb(base, new T.Vector3(0, 0.96, 0), radius, 0.001, 9)
     for (let j = 0; j < tiers; j++) {
@@ -284,7 +306,7 @@ export function crown(i, winter, fall) {
         const a = j * 2.4 + (tau * (k + r() * 0.53)) / arms
         const len = spread * (0.52 + r() * 0.5)
         const root = new T.Vector3(0, Math.max(trunk, y + r() * 0.034), 0)
-        const drop = 0.19 + r() * 0.38 - 0.45 * t - variant * 0.07
+        const drop = 0.25 + r() * 0.46 - 0.4 * t - variant * 0.07
         const mid = root.clone().add(radial(a, len * 0.45, -len * drop * 0.45))
         const axis = a + r() * 0.47 - 0.235
         const tip = radial(axis, len * 0.56, len * (0.17 - drop * 0.37))
@@ -295,59 +317,83 @@ export function crown(i, winter, fall) {
         const exposure = 0.1 + 0.45 * t + 0.26 * r()
         for (let q = 0; q < 4; q++) {
           const right = q % 2 ? 1 : -1
-          const start = root.clone().lerp(mid, 0.48 + q * 0.17)
+          const start = root.clone().lerp(mid, 0.37 + q * 0.205)
           const angle = a + right * (0.52 + r() * 0.94)
-          const reach = len * (0.26 + r() * 0.23)
-          const hang = (0.22 + 0.69 * r()) * (1 - t) - t * 0.14
+          const reach = len * (0.31 + r() * 0.29)
+          const hang = (0.23 + 0.83 * r()) * (1 - t) + t * 0.19
           tuft(
             start,
             radial(angle, reach, -reach * hang),
-            reach * (0.69 + r() * 0.36),
+            reach * (0.38 + r() * 0.26),
             right * (r() - 0.28) * 1.32,
             exposure + 0.12 * q + 0.13 * r(),
-            0.35 + hang * 0.57,
+            0.47 + hang * 1.43,
           )
         }
-        tuft(mid, tip, len * 0.45, r() - 0.5, 0.69 + exposure, -0.32 - drop)
+        tuft(mid, tip, len * 0.41, r() - 0.5, 0.43 + exposure, -0.32 - drop)
       }
+    }
+    // Small upward-facing shoots overlap the last whorls. They also
+    // keep the leader legible in the lowest mip levels of the atlas.
+    for (let j = 0; j < 24; j++) {
+      const t = j / 24
+      const a = j * 2.4 + variant
+      const start = new T.Vector3(0, 0.72 + 0.22 * t, 0)
+      const len = (0.091 + 0.023 * Math.sin(a * 2.4)) * (1 - 0.62 * t)
+      tuft(start, radial(a, len, len * (0.78 * t - 0.37)), len * 0.99, a, 0.87 + 0.27 * t, -0.68)
     }
     tuft(new T.Vector3(0, 0.9, 0), radial(0, 0.004, 0.1), 0.073, 0, 1.1)
   } else {
     function fork(start, angle, pitch, len, thickness, n) {
       const delta = radial(angle, len * Math.sin(pitch), len * Math.cos(pitch))
       const end = start.clone().add(delta)
-      limb(start, end, thickness, thickness * 0.57, n > 1 ? 8 : 4)
+      let bend
+      if (n > 1) {
+        bend = start.clone().lerp(end, 0.42)
+        bend.add(radial(angle + 1.24, len * 0.159 * Math.sin(21 * angle), len * 0.082))
+        limb(start, bend, thickness * 1.24, thickness * 0.81, 6)
+        limb(bend, end, thickness * 0.81, thickness * 0.57, 6)
+      } else limb(start, end, thickness, thickness * 0.57, 4)
+      if (!winter && n === 1 && end.y > 0.58) {
+        const side = angle + 1.1 + 0.32 * Math.sin(107 * end.y)
+        tuft(start.clone().lerp(end, 0.44), radial(side, 0.097, 0.042), 0.119, side * 0.5, 0.83)
+      }
       if (!n) {
-        const size = (0.123 + r() * 0.063) * (winter ? 0.74 : 1)
-        const light = 0.39 + 0.66 * end.y + 0.14 * r()
+        const size = (0.096 + r() * 0.051) * (winter ? 0.74 : 1)
+        const light = 0.18 + 0.78 * end.y + 0.82 * r()
         tuft(
-          start.clone().lerp(end, 0.45),
-          delta.normalize().multiplyScalar(size),
+          start.clone().lerp(end, 0.24),
+          delta.normalize().multiplyScalar(size).addScaledVector(up, winter ? 0 : 0.003),
           size,
           r() * 3,
           light,
         )
         return
       }
-      fork(end, angle + r() - 0.5, pitch * 0.75 + r() * 0.23, len * 0.73, thickness * 0.65, n - 1)
+      fork(end, angle + r() - 0.5, pitch * 0.69 + r() * 0.28, len * 0.68, thickness * 0.65, n - 1)
       for (const sign of [-1, 1]) {
+        const t = 0.48 + r() * 0.5
+        // Both side shoots start beyond the bend at 42% of limb length.
+        const joint = bend ? bend.clone().lerp(end, (t - 0.42) / 0.58) : start.clone().lerp(end, t)
         fork(
-          start.clone().lerp(end, 0.48 + r() * 0.5),
+          joint,
           angle + sign * (0.55 + r() * 1.37),
-          pitch * 0.53 + 0.34 + r() * 0.82,
+          pitch * 0.51 + 0.41 + r() * 0.96,
           len * (0.57 + r() * 0.2),
           thickness * 0.51,
           n - 1,
         )
       }
     }
-    for (let j = 0; j < 7; j++) {
-      const pitch = j === 0 ? 0.06 : 0.32 + variant * 0.065 + j * 0.093 + r() * 0.22
+    const leader = base.clone().add(radial(2.4 * variant, 0.014, 0.077))
+    limb(base, leader, radius, radius * 0.74, 9)
+    for (let j = 0; j < 6; j++) {
+      const pitch = j === 0 ? 0.26 : 0.31 + variant * 0.05 + j * 0.079 + r() * 0.21
       fork(
-        base,
+        base.clone().lerp(leader, [1, 0.73, 0.49, 0.96, 0.24, 0.01][j]),
         j * 2.4 + r() * 0.5,
         pitch,
-        0.212 + r() * 0.028 - pitch * 0.033,
+        0.179 + r() * 0.029 - pitch * 0.003,
         j === 0 ? radius : radius * (0.45 + r() * 0.29),
         3,
       )

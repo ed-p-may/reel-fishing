@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Scene } from 'three'
-import { initLake, siteDocks, docks, height, pier } from '../src/lake.js'
+import { Matrix4, Scene, Texture, Vector3 } from 'three'
+import { forestMeshes } from '../src/forest.js'
+import { initLake, siteDocks, docks, height, pier, random } from '../src/lake.js'
 import { trailSteps } from '../src/land.js'
 import { groundMarks } from '../src/ground.js'
 import { understory } from '../src/understory.js'
@@ -82,4 +83,63 @@ test('trail construction gives steep sections level fill and finite timber trans
     i += 10
   }
   assert.ok(level > 0)
+})
+
+test('distant trees keep their locations and the near roots follow a sloping bank', (t) => {
+  const noop = () => {}
+  const ctx = new Proxy({ createLinearGradient: () => ({ addColorStop: noop }) }, {
+    get: (target, key) => target[key] ?? noop,
+  })
+  const doc = globalThis.document
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+  t.after(() => {
+    if (doc === undefined) delete globalThis.document
+    else globalThis.document = doc
+  })
+  const scene = new Scene()
+  let tilt = 0
+  const grade = (x, z) => 2 + tilt * (0.21 * (x + 434) - 0.14 * (z + 190))
+  const { sets } = forestMeshes(scene, 7, new Float32Array(751 ** 2), {
+    bark: new Texture(), barkNormal: new Texture(), lichen: new Texture(),
+  }, grade, random(709), { value: 0 })
+  const far = scene.children.filter((m) => m.geometry.type === 'PlaneGeometry')
+  const matrix = new Matrix4()
+  assert.equal(far.length, sets.length)
+  for (const [i, trees] of sets.entries()) {
+    assert.equal(far[i].count, trees.length)
+    for (const j of [0, trees.length - 1]) {
+      far[i].getMatrixAt(j, matrix)
+      assert.ok(new Vector3().setFromMatrixPosition(matrix).distanceTo(new Vector3(...trees[j])) < 0.001)
+    }
+  }
+  scene.onBeforeRender(null, scene, { position: new Vector3(-434, 3, -190) })
+  const stems = scene.children.find((m) => m.material.normalMap && !m.material.vertexColors)
+  assert.ok(stems.count > 0)
+  const flat = Array.from({ length: stems.count }, (_, i) => {
+    stems.getMatrixAt(i, matrix)
+    return new Vector3(0, 1, 0).applyMatrix4(matrix)
+  })
+  const pos = stems.geometry.attributes.position
+  const rim = []
+  for (let j = 0; j < pos.count; j++) {
+    if (pos.getY(j) === 1) rim.push(new Vector3().fromBufferAttribute(pos, j))
+  }
+  assert.ok(rim.length > 0)
+  tilt = 1
+  scene.onBeforeRender(null, scene, { position: new Vector3(0, 3, 0) })
+  scene.onBeforeRender(null, scene, { position: new Vector3(-434, 3, -190) })
+  assert.equal(stems.count, flat.length)
+  for (let i = 0; i < stems.count; i++) {
+    stems.getMatrixAt(i, matrix)
+    const foot = new Vector3().setFromMatrixPosition(matrix)
+    const top = new Vector3(0, 1, 0).applyMatrix4(matrix)
+    assert.equal(top.x, foot.x)
+    assert.equal(top.z, foot.z)
+    for (const p of rim)
+      assert.ok(p.clone().applyMatrix4(matrix).y >= flat[i].y - 0.001, 'downhill rim reaches the crown')
+    for (const p of [new Vector3(4, 0, 0), new Vector3(0, 0, 4)]) {
+      p.applyMatrix4(matrix)
+      assert.ok(Math.abs(p.y - foot.y - (grade(p.x, p.z) - grade(foot.x, foot.z))) < 0.001)
+    }
+  }
 })
