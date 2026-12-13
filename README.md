@@ -14,14 +14,15 @@ Face across the lake from the starting dock. Hold Space for about half a second,
 | Shift + WASD | Jog or increase boat speed. Double-tap W and hold the second press to jog forward. |
 | Option + W (Alt + W) | Sprint on land. Release Option to slow down or keep Shift held to ease into a jog. |
 | Drag, right-drag, wheel | Aim, look around Lincoln, zoom |
-| Arrows | Turn or tilt the camera |
+| Arrows | Turn or tilt the camera. Hold ↑ or drag upward to look high into the sky. |
 | Space or the cast prompt | Charge and cast, reel, set hook |
 | T, R, F | Open tackle box, cycle retrieve, lift rod |
 | E | Release a landed fish. Otherwise board the nearest boat, climb back aboard from the water or step ashore |
 | C | Switch between sitting and standing on the dual-console with the line in |
 | J | Jump into the water from a boat after retrieving your line |
-| B or the contour icon | Toggle 5 ft contours and the live cast cross-section |
+| B or the contour icon | Toggle 5 ft contours, fishing notes and the live cast cross-section |
 | G, M, L | Field guide, depth chart, catch log |
+| I | Open or close Lake Ecology |
 | Esc | Close a panel, bring line in, restore hidden controls |
 | V | Take off or put on Lincoln’s hat, including while holding a fish |
 | H, ? | Hide controls, open help |
@@ -32,7 +33,27 @@ Open **T** to see the six lures. Hover or move keyboard focus over a lure to tur
 
 ### Reading the water
 
-Press **B**, then cast. The camera rises and the water clears to show the lakebed. Solid lines mark 10 ft intervals. Dashed lines mark the 5 ft steps in between. These contours use the same depth grid as the simulation, draped over the terrain mesh. The gold marker moves to the simulated lure depth with a dashed line down to the bed. The cross-section runs from Lincoln along the cast. The gold dot follows the lure as it sinks and returns. The dashed segment shows clearance, green strokes indicate estimated vegetation, and the horizontal and vertical axes use different scales. This is a diagram of the line, without a physical simulation of slack, current or drag. Turn it off at any time with B.
+Press **B**, then cast. The camera rises and the water clears to show the lakebed. Solid lines mark 10 ft intervals. Dashed lines mark the 5 ft steps in between. These contours use the same depth grid as the simulation, draped over the terrain mesh. Pale arches mark nearby fish in the cross-section. The gold marker moves to the simulated lure depth with a dashed line down to the bed. The cross-section runs from Lincoln along the cast. The gold dot follows the lure as it sinks and returns. The dashed segment shows clearance, green strokes indicate estimated vegetation, and the horizontal and vertical axes use different scales. This is a diagram of the line, without a physical simulation of slack, current or drag. Turn it off at any time with B.
+
+### Fishing notes
+
+At the opening dock, press **B** before casting. Tap the mint book over the drop-off. Compare the suggested fish and watch the gold dot change depth. The diagram cuts across the slope at the book. Green marks show plants. The depth is measured down from the surface. For a sinking lure, start counting when it splashes down and check the gold dot on the live profile.
+
+Choose **Use this lure and retrieve** to set both controls. You still aim, cast, lift, pause and reel. The books disappear during a cast. Open **M** to read a lesson with the line out, then close it to resume. Changing tackle from a lesson requires bringing the line in first.
+
+The chart has five lessons. Look for the dock drop-off, deep basin, Lily Brook inlet, island weed edge and south flat. Outside contour mode, choose **Show fishing notes** on the chart. Hide the books to inspect a boat or depth underneath. Reading a note keeps Lincoln where he is.
+
+The suggestions use the season, light, available weather and simulated habitat when you open the note. Try another depth or move along the same contour if a spot is quiet. A book marks a place to learn from. It can be empty.
+
+### Lake Ecology
+
+Press **I** or choose **Lake Ecology** at the top of the Field Guide (**G**). Each fish in the guide also links to its illustrated account. On a small screen, tap **Contents** to browse or search. Follow links between articles or turn the page at the bottom. Close the book to return to your cast.
+
+Start with **Life below the surface** to see how a summer trout layer meets the two sides of the Bowl. Then open **Temperature & oxygen** to compare that historical example with the simulated basin when you opened the book. The other chapters explain the seasons, runoff, plants, schools, spawning, the five Fishing Notes and how a fish decides whether to strike. **Evidence & limits** explains which observations informed the game. The book works offline.
+
+On each species page, **Through the year** pairs four north-up lake maps with depth bars. Gold shows where that species concentrates within each season. The bars cover the middle half of simulated fish depths below the surface, across the whole main basin. A trout over a 40 ft bottom might be swimming only 20 ft down.
+
+The book compares three midday samples per season under a light breeze and dry skies. Spring starts in March, summer in June, fall in September and winter in December. Use the Field Guide for today's conditions.
 
 ### Boats
 
@@ -61,16 +82,21 @@ On the development machine, open `reference_images/View references.html` to comp
 ## What corresponds to the lake
 
 - [MassWildlife's Stockbridge Bowl profile, launch photographs and species](https://www.mass.gov/info-details/stockbridge-bowl) and [survey map](https://www.mass.gov/doc/stockbridge-bowl/download) locate the Route 183 launch and eastern access. The model uses the lake in Stockbridge near Lenox. The opening dock is a gameplay float at the end of the concrete fishing walk north of the launch. It remains available year-round. No Street View imagery was incorporated.
-- [MassGIS Inland Water Bathymetry](https://www.mass.gov/info-details/massgis-data-masswildlife-inland-water-bathymetry) supplies interpolated depths and shoreline, including the island. The source survey map reports 12,050 sonar soundings. The game's two-metre samples yield about 392 acres, mean 25.14 ft, maximum 51.48 ft. MassWildlife describes 398 acres, 25 ft and 52 ft. This difference is retained. There is no seasonal water-level or ice model. Do not use the game for navigation, ice conditions or access decisions.
+- [MassGIS Inland Water Bathymetry](https://www.mass.gov/info-details/massgis-data-masswildlife-inland-water-bathymetry) supplies interpolated depths and shoreline, including the island. The source survey map reports 12,050 sonar soundings. The game's two-metre samples yield about 392 acres, mean 25.14 ft, maximum 51.48 ft. MassWildlife describes 398 acres, 25 ft and 52 ft. This difference is retained. Water level stays fixed and the surface remains playable year-round. Winter light and mixing are estimates. Do not use the game for navigation, ice conditions or access decisions.
 - [USGS 3DEP](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer) supplies elevations. [MassGIS building structures](https://www.mass.gov/info-details/massgis-data-building-structures-2-d) and [MassDOT roads](https://www.mass.gov/info-details/massgis-data-massachusetts-department-of-transportation-massdot-roads) supply simplified building locations and road alignments. Heights, architecture, local ramp details, vegetation, banks and distant forest are stylized. Buildings use oriented rectangles. NAIP aerial texture guides tree density. Distant tonal variation contains modified Copernicus Sentinel-2 data (2025).
 - [Stockbridge Bowl Association](https://www.thesba.org/explore) documents the island, woods and Canada geese. Trees and reeds are procedural. Individual plants, flock behavior and game docks are illustrative.
 - The [Association’s 2026 report](https://www.thesba.org/presidents-report-2026) includes GEI’s June milfoil study, water chestnut removal observations and white water lilies. The game approximates several dense milfoil patches and major observation clusters from that map. See the local coordinates in `src/habitat.js`. It combines these with slope, depth, the sheltered southern outlet, procedural variation and seasonal growth. The water lilies are representative. The game does not infer a current water chestnut bed from removal records. No live plant inventory is available in the game.
 - [Stockbridge Town Beach](https://www.thesba.org/getting-to-the-bowl) is at the southeastern end. The game approximates the swimming enclosure from NAIP aerial imagery. June through August, buoy lines mark a boat exclusion area. Swimmers appear only in fair, warm daylight. Occasional anglers, paddlers and boaters use routes sampled against the depth grid. Their timing, weather cutoffs and routes are fictional. Winter has no visitor boats or swimmers.
-- [Open-Meteo forecast API](https://open-meteo.com/en/docs) supplies modeled near-surface air conditions every 15 minutes and seven previous local days. The guide compares the first three and last three daily means. A failed refresh uses the labeled cached reading for up to 24 hours. Without a usable reading the sky is neutral, the guide uses season and sun angle, and weather shows as unavailable. There is no time or weather selector.
+- [Astronomy Engine](https://github.com/cosinekitty/astronomy) calculates the sun and moon at Stockbridge Bowl (42.335° N, 73.318° W) every second, even offline. Both follow the date and time on your computer. The moon can appear in daylight or be below the horizon at night. Its lit side faces the sun. The hills, trees and simulated clouds can hide either disk. The stars turn with the sky, but the patterns are illustrative.
+- [Open-Meteo forecast API](https://open-meteo.com/en/docs) supplies modeled near-surface air conditions every 15 minutes and seven previous local days. The guide compares the first three and last three daily means. A failed refresh uses the labeled cached reading for up to 24 hours. Without a usable reading the game uses moderate cloud cover, the guide uses season and sun angle, and weather shows as unavailable. There is no time or weather selector.
 
 ## Fishing assumptions
 
-The game selects encounters along the retrieve from six species documented at the Bowl. It weights lure, action, time, light, season, recent air temperatures, weather, location, lure depth, plant cover and distance from bottom. Pickerel and bluegill favor cover, bass and crappie respond to weed edges, and trout favor open water. The guide shares these species profiles. Feeding depths, weights, fish sizes, timing, line tension, sink rates and boat speeds are gameplay estimates. The model does not track individual fish, actual water temperature, dissolved oxygen or real-time vegetation. With contours off, a surface marker tracks the lure. Rod flex responds to the strike, tension and runs. It approximates the curve along the rod with fixed-length segments.
+Open **G** to compare estimated temperatures and oxygen in the deep basin. The depths beside each species are starting points. On a hot day, a trout may be squeezed between warm water overhead and a cold bottom with little oxygen. Count a spoon down into the cooler layer, then retrieve before it sinks through. With **B** on, the profile estimates conditions at your lure. Pale arches show fish within two metres of the cast line. You can miss a suspended school by fishing underneath it.
+
+Six species move through the lake even with your line in. Perch and crappie can arrive together and leave a spot quiet. Pickerel hold near cover. Bass may work up a slope on a mild fall afternoon. Small bluegill often stay in weeds. Runoff can cloud an inlet after rain stops. Vary the location, depth and retrieve. A short pause after a twitch can work. A lure left motionless loses appeal, and a fish that has already inspected it may ignore it. Some casts never come near a fish.
+
+[Ecology notes](context/ecology/simulation.md) separate observations from estimates. Water temperature, oxygen, visibility, winter light, prey, fish numbers, behaviour and lure response are simulated. There are no live water readings or actual stocking records in play. The model does not predict real fishing conditions.
 
 The fight, landing, release and log use six original 3D models with markings guided by [MassWildlife’s fish identification guide](https://www.mass.gov/info-details/freshwater-fishes-of-massachusetts). Each catch’s species and simulated total length determine its shape and markings, including when reopened from an older log. During play the fish is scaled in inches relative to Lincoln. The log fits each fish to the window, with a scale bar for the broadside view. Estimated girth comes from the largest elliptical body section, excluding fins. Proportions and swimming motions are illustrative.
 

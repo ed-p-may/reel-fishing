@@ -1,4 +1,7 @@
+import { bookReader } from './book-reader.js'
+import { water, lakeState } from './water.js'
 import { rampStart, beachStart, roads } from './access.js'
+import { chartMarkers, lesson } from './lessons.js'
 import { profile } from './profile.js'
 import { restSeconds, sprintSeconds } from './motion.js'
 import { swimSeconds } from './swimming.js'
@@ -123,7 +126,7 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
  <div id="hud">
  <button id="place" title="Lake conditions and fishing guide (G)">
  <span id="title">Stockbridge Bowl</span><span id="weather"></span></button>
- <nav>${button('topo', 'Depth contours and cast profile (B)', 'topo')}${button('sound', 'Lake sounds', 'muted')}${button('guide', 'Field guide (G)', 'book')}${button('log', 'Catch log (L)', 'fish')}${button('help', 'Controls (?)', 'help')}</nav>
+ <nav>${button('topo', 'Contours, fishing notes and cast profile (B)', 'topo')}${button('sound', 'Lake sounds', 'muted')}${button('guide', 'Field guide (G)', 'book')}${button('log', 'Catch log (L)', 'fish')}${button('help', 'Controls (?)', 'help')}</nav>
  <button id="chart" aria-label="Depth chart" title="Depth chart (M)"><canvas id="mini" width="360" height="360"></canvas><b>N</b><span>${key('M')} Map</span></button>
  <button class="touch" id="stick" aria-label="Move or steer"><i></i></button><section id="gear"><button id="tackle"></button><button id="action" title="Change retrieve (R)"></button></section>
  <canvas id="profile" hidden width="632" height="364" aria-label="Cast cross-section"></canvas>
@@ -210,23 +213,27 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
       viewer.outerHTML = '<p>3D view unavailable. You can try again from the catch log.</p>'
     }
   }
-  function open(name) {
+  function open(name, spot) {
     if (mode === 'over') return
     if (mode === name) {
       close()
       return
     }
+    disposeDetail?.()
+    disposeDetail = null
     if (sim.state === 'charge') sim.reset()
     sim.reel = false
+    const showNotes = ui.topo || mode === 'lesson'
     mode = name
     const titles = {
       tackle: 'Tackle box',
       chart: 'Stockbridge Bowl',
       guide: 'Field guide',
+      reference: 'Lake Ecology',
       help: 'On the lake',
       log: 'Catch log',
     }
-    heading.textContent = titles[name]
+    heading.textContent = spot?.name ?? titles[name]
     panel.className = name
     if (name === 'tackle') {
       content.innerHTML =
@@ -259,42 +266,69 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
         content.querySelector('.examining')?.classList.remove('examining')
       }
     }
+    if (name === 'reference') {
+      if (!panel.open) panel.showModal()
+      disposeDetail = bookReader(content, w, spot, () => open('guide'))
+    }
     if (name === 'guide') {
+      const lake = lakeState(w)
+      const samples = [1, 10, 20, 25, 30, 45].map(d => {
+        const env = water(lake, { silt: 0, exposure: lake.light, warming: 0 }, d)
+        return '<tr><td>' + d + ' ft</td><td>' + Math.round(32 + 1.8 * env.temp) +
+          '°F</td><td>' + env.oxygen.toFixed(1) + ' mg/L</td></tr>'
+      }).join('')
       const trend = w.temps.length
         ? w.trend === 0
           ? 'steady'
           : (w.trend < 0 ? 'down ' : 'up ') + Math.abs(w.trend) + '°F'
         : ''
       content.innerHTML =
+        `<button class="openBook">${icon('book')}<span>Lake Ecology<small>Explore the lake and its six fish species</small></span>${key('I')}</button>` +
         `<h2>${w.summary} · ${w.time}</h2>` +
         (trend
           ? `<p>Air now ${w.temp}°F · Wind ${w.wind} mph. The seven-day air average is ${Math.round(w.mean)}°F, ${trend === 'steady' ? 'with a steady trend' : 'trending ' + trend} between the first and last three days. Precipitation totaled ${w.wet.toFixed(2)} in.</p><div class="days">${w.temps.map((t) => '<span style="--h:' + Math.max(4, 9 + t - Math.min(...w.temps)) + 'px">' + Math.round(t) + '°</span>').join('')}</div>`
           : '<p>Weather unavailable. Estimates use local time and season.</p>') +
-        '<p>Suggested lure depths for these conditions. Activity is simulated. Temperature trends refer to the air.</p>' +
+        '<h2>Deep basin · simulated</h2><table class="column"><thead><tr><th>Depth</th><th>Water</th><th>Oxygen</th></tr></thead><tbody>' + samples + '</tbody></table>' +
+        '<p>Inferred from season and available weather. No live water or ice readings. Low oxygen can push fish off the bottom. ' +
+        (lake.plume > 0.25 ? 'Runoff may cloud the Lily Brook inlet. Try the clearer margin. ' : '') +
+        'Press B during a cast for estimates at the lure.</p><h2>Where to start</h2><p>Suggested search depths. Schools move, and a good spot can be empty.</p>' +
         activity(w)
           .sort((a, b) => b.score - a.score)
           .map(
             (s) =>
-              `<div class="species"><h2>${s.name}<small>${s.score > 0.95 ? 'Active' : s.score > 0.56 ? 'Fair' : 'Slow'}</small></h2><b>${s.lo}–${s.hi} ft · ${s.lure}</b><p>${s.tip}</p></div>`,
+              `<div class="species"><h2>${s.name}<small>${s.score > 0.95 ? 'Active' : s.score > 0.56 ? 'Fair' : 'Slow'}</small></h2><b>${s.hi ? Math.round(s.lo) + '–' + Math.round(s.hi) + ' ft · ' + s.lure : 'No cool, oxygenated layer'}</b><p>${s.tip}</p><button class="readFish" data-fish="${s.id}">Read about ${s.name.toLowerCase()} ›</button></div>`,
           )
           .join('') +
         '<h2>Reading the weed beds</h2><p>Try the milfoil edges east of the island and across the eastern shelf. White water lilies favor the sheltered outlet. Expect less cover on steep banks and in winter. Green in the cast profile estimates growth from the June 2026 survey, slope, depth and season.</p>' +
         '<footer>Species and habitat · MassWildlife<br>Forecast and recent history · <a target="_blank" rel="noopener" href="https://open-meteo.com/">Open-Meteo</a> · ' +
         w.status +
         '</footer>'
+      content.querySelector('.openBook').onclick = () => open('reference')
+      for (const button of content.querySelectorAll('.readFish'))
+        button.onclick = () => open('reference', Number(button.dataset.fish))
+    }
+    if (name === 'lesson') {
+      function equip(lure, action) {
+        sim.lure = lure
+        sim.action = action
+        gear()
+        close()
+        notice(lures[lure].name + ' · ' + actions[action])
+      }
+      lesson(content, spot, w, bait, sim.state === 'idle' ? equip : null, () => open('chart'))
     }
     if (name === 'chart')
       content.innerHTML =
-        '<div class="destinations"><button class="primary" id="ramp">Boat ramp</button><button class="primary" id="beach">Town Beach</button><button class="primary" id="home">Fishing dock</button></div><canvas id="map" width="900" height="1250"></canvas><p id="probe">Point or tap to check depth or identify a boat.</p><p>North up · 5 ft contours · Gold circles mark the two starts. Gold squares mark docks. White dots mark boats.</p><footer>MassWildlife survey depths. Winter drawdown and ice are not modeled. For play only.</footer>'
+        '<div class="destinations"><button class="primary" id="ramp">Boat ramp</button><button class="primary" id="beach">Town Beach</button><button class="primary" id="home">Fishing dock</button></div><div class="mapArea"><canvas id="map" width="900" height="1250"></canvas></div><button id="notesToggle"></button><p id="probe">Point or tap to check depth or identify a boat.</p><p>Show fishing notes, then tap a book. Hide notes to check the water underneath.<br>North up · 5 ft contours · Gold circles mark the two starts. Gold squares mark docks. White dots mark boats.</p><footer>MassWildlife survey depths. Winter drawdown and ice are not modeled. For play only.</footer>'
     if (name === 'help')
       content.innerHTML = `<p>For Lincoln · Merry Christmas!</p><h2>Explore</h2>
    <p>${key('W A S D')} Walk or steer &nbsp; Hold ${key('Shift')} to jog or increase boat speed. Double-tap and hold ${key('W')} to jog forward.<br>Hold ${key('Option / Alt')} + ${key('W')} to sprint for up to ${sprintSeconds} seconds. Ease off to refill the bar. Empty it and Lincoln stops for ${restSeconds} seconds to catch his breath.<br>Drag to aim, right-drag to look around, scroll to zoom. Arrow keys turn and tilt. ${key('V')} Take off or put on Lincoln’s hat. ${key('E')} Board, climb back in or step ashore. ${key('J')} Jump into the water with your line in. Use the map to visit the boat ramp, Town Beach or the starting dock.</p>
    <p class="touch">Drag the round control to move. Push to the edge to jog or speed up a boat. Drag farther forward to sprint. Tap the boat prompt to board or land. Hold the cast prompt to cast or reel.</p><h2>Boats</h2><p>Find white dots on the map. Point at one to check its draft and fishing stance. The starting rowboat has oars only. Hold ${key('Shift')} to pull harder or engage the motor on a motor rowboat.</p>
    <p>For shallow coves take a kayak. The canoe has a single paddle. Both fish seated, with 28% less casting distance. Stand on the bass boat or pontoon. One fast fish/ski boat is out on the lake. Use ${key('C')} aboard it to sit or stand.</p><h2>Water</h2><p>Wade to cast from the shallows. In deeper water the rod stows and you have ${swimSeconds} seconds to swim. Reach shallow water, a dock or a boat to recover. Wet clothes slow you on foot until dry.</p>
-   <h2>Fish</h2><p>${key('B')} See the lakebed. Solid lines mark 10 ft intervals, dashes mark the 5 ft steps between them. Cast to see the bottom along your retrieve, your lure in gold and estimated plant cover in green.</p><p>Face open water. Hold ${key('Space')} or the cast button to build distance, then release. Let the lure settle. Hold again to retrieve and release to pause.</p>
+   <h2>Fish</h2><p>${key('B')} See the lakebed. With your line in, tap a book on the water or the map for a local lesson. Compare species and try the suggested lure and retrieve. Solid lines mark 10 ft intervals, dashes mark the 5 ft steps between them. Cast to see the bottom along your retrieve, your lure in gold and estimated plant cover in green.</p><p>Face open water. Hold ${key('Space')} or the cast button to build distance, then release. Let the lure settle. Hold again to retrieve and release to pause.</p>
    <p>${key('T')} Pick a lure &nbsp; ${key('R')} Cycle retrieves<br>${key('F')} Lift the rod &nbsp; ${key('Esc')} Bring in line</p>
    <h2>Land a fish</h2><p>Press again on the amber strike signal to set the hook. Mint means fish on. Reel when the fish rests and ease off as tension climbs. When Lincoln holds up the fish, drag to look around it or scroll to zoom. Press ${key('E')} or tap Release fish to let it go. Space won’t dismiss a catch. Select a fish in the log to inspect it again.</p>
-   <p>${key('G')} Field guide &nbsp; ${key('M')} Depth chart &nbsp; ${key('L')} Log<br>${key('H')} Hide controls &nbsp; ${key('?')} Help</p>
+   <p>${key('G')} Field guide &nbsp; ${key('I')} Lake Ecology<br>${key('M')} Depth chart &nbsp; ${key('L')} Log<br>${key('H')} Hide controls &nbsp; ${key('?')} Help</p>
    <footer>Local play · Stockbridge, Massachusetts<br>Time follows the lake. Weather updates every 15 minutes. Open water is simulated year-round.</footer>`
     if (name === 'log') {
       content.innerHTML = log.length
@@ -324,6 +358,14 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
     if (name === 'chart') {
       const chart = $('map')
       drawMap(chart, ui.pos, ui.yaw, true, fleet)
+      chartMarkers(chart, fullChart, spot => open('lesson', spot))
+      function notes(visible) {
+        chart.parentNode.classList.toggle('hideNotes', !visible)
+        $('notesToggle').setAttribute('aria-pressed', String(visible))
+        $('notesToggle').innerHTML = icon('book') + (visible ? ' Hide fishing notes' : ' Show fishing notes')
+      }
+      notes(showNotes)
+      $('notesToggle').onclick = () => notes(chart.parentNode.classList.contains('hideNotes'))
       chart.onpointermove = chart.onpointerdown = (e) => {
         const rect = chart.getBoundingClientRect(),
           scale = fullChart.span / rect.height
@@ -530,7 +572,7 @@ export function interfaceUI(sim, w, fleet, sound, { icon: bait, preview }) {
   $('topo').onclick = () => {
     ui.topo = !ui.topo
     $('topo').setAttribute('aria-pressed', String(ui.topo))
-    notice(ui.topo ? 'Lakebed · 10 ft solid / 5 ft dashed' : 'Contours off')
+    notice(ui.topo ? 'Lakebed · Tap a book for fishing notes' : 'Contours off')
   }
   $('place').onclick = () => open('guide')
   $('action').onclick = () => {

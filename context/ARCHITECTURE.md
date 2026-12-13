@@ -20,6 +20,12 @@ All module paths below are relative to [src/](../src/). The game runs in one bro
 | `sim.range`, `sim.length` | Horizontal cast range in metres and fish length in inches. Scale the fish into metres with `length * 0.0254`. |
 | `dt`, `t` | Simulation seconds. Use distance travelled to advance the stride. |
 
+## Sky and lake time
+
+[astronomy.js](../src/astronomy.js) uses the same lake coordinates as the weather feed and the lake surface elevation. Pass the actual instant to `skyAt`. Only the calendar and HUD use Eastern formatting. Angles are in radians. The clock's top-level altitude and azimuth are the sun's apparent elevation and true bearing. For the terrain use each body's grid bearing and direction. At the lake, a line of constant longitude toward true north runs 1.2212° clockwise from grid north (EPSG 26986).
+
+Compute the moon's illumination from the observer, moon and sun positions before atmospheric refraction. Rotate the light vector with the disk for rendering. The sky shader reconstructs its visible hemisphere. The same directions drive shadows and water highlights. A phase and elevation estimate scales moonlight above and below water. The procedural star field rotates around the celestial pole with local sidereal time.
+
 ## Module map
 
 | Concern | Where to work |
@@ -27,14 +33,28 @@ All module paths below are relative to [src/](../src/). The game runs in one bro
 | Lake and access | [lake.js](../src/lake.js) samples terrain, locates piers and packs depth pixels. [access.js](../src/access.js) defines local site geometry and grades. [sites.js](../src/sites.js) builds the ramp and beach and tests obstructions. |
 | Scenery | [land.js](../src/land.js) builds terrain, town, forest, shoreline, decks and survey materials. [woodland.js](../src/woodland.js) supplies spruce and shrub geometry. |
 | Atmosphere and survey | [sky.js](../src/sky.js) handles light, sky, reflection, water, weather effects and splashes. Its survey uniforms feed land.js. [profile.js](../src/profile.js) samples the cast section and positions depth labels. |
-| Ecology | [habitat.js](../src/habitat.js) estimates plant cover, species preferences and the swim zone. [aquatic.js](../src/aquatic.js) draws vegetation. [traffic.js](../src/traffic.js) schedules visitors and moves them along routes. |
+| Ecology | [water.js](../src/water.js) estimates local water conditions. [habitat.js](../src/habitat.js) estimates plant cover, cover preferences and the swim zone. [ecology.js](../src/ecology.js) defines species responses. [population.js](../src/population.js) owns resident groups, movements and strike eligibility. [shoals.js](../src/shoals.js) draws those residents. [aquatic.js](../src/aquatic.js) draws vegetation. [traffic.js](../src/traffic.js) schedules visitors and moves them along routes. |
 | Player | [models.js](../src/models.js) binds the rig, animates hands and clothing and builds the rod, boats, geese and visitors. [motion.js](../src/motion.js) supplies gait, sprint recovery and rowing. [swimming.js](../src/swimming.js) handles immersion, wetness, swim stamina and jump targets. |
 | Fishing | [fishing.js](../src/fishing.js) owns encounter rules and the cast state. [fish.js](../src/fish.js) creates and animates specimens. [lures.js](../src/lures.js) builds lure meshes and tackle previews. [landing.js](../src/landing.js) choreographs pickup, camera, hold and release. |
-| Interface | [ui.js](../src/ui.js) manages panels, prompts, guide, chart and log. [art.js](../src/art.js) supplies icons. [style.css](../src/style.css) styles the HTML overlay. [detail.js](../src/detail.js) shares the preview renderer between tackle and log. [audio.js](../src/audio.js) synthesizes lake sounds and cues. |
+| Fishing notes | [advice.js](../src/advice.js) owns five fixed sites and samples possible holding depths and presentations. [lessons.js](../src/lessons.js) projects the books, places chart buttons and draws a section through the site. [ui.js](../src/ui.js) pauses play in the existing panel and applies tackle only by request with the line in. |
+| Lake Ecology | [book-reader.js](../src/book-reader.js) handles search, navigation and species links from the guide. [ecology-book.js](../src/ecology-book.js) assembles the articles in species ID order. [ecology-figures.js](../src/ecology-figures.js) draws the surveyed bed under a historical example, a separate basin snapshot from the water model at opening, and two schematics. The reader never queries residents or sets tackle. |
+| Interface | [ui.js](../src/ui.js) manages panels, prompts, guide, chart and log. [art.js](../src/art.js) supplies icons. [style.css](../src/style.css) styles the HTML overlay. [detail.js](../src/detail.js) shares the preview renderer across tackle, log and the one-frame fish portraits in Lake Ecology. [audio.js](../src/audio.js) synthesizes lake sounds and cues. |
+
+## Seasonal diagrams
+
+[seasonal.mjs](../tools/seasonal.mjs) runs during the build after terrain and dock initialization. Each month uses a fresh Population with seasonal defaults, 25% cloud, a 3 mph breeze and the sun at Eastern noon on the 15th of that month in 2026. Advance by zero seconds in adjacent 228 m blocks so each home cell is counted once. Keep this spacing aligned with Population.advance. Only positions within the main Bowl map count.
+
+Pool individual fish from three months per season. Both the smoothed 40 m grid and the rounded depth quartiles use those same fish. Normalize colors separately per map. The bars share a depth scale. The book clips the grid to the survey shoreline and island and never reads the player's population. Review the short habitat labels against the maps after ecology changes.
+
+## How a fishing note chooses a cast
+
+Opening a book takes a snapshot of the clock and weather. The site supplies a short species list and a terrain lesson. The same habitat and water functions used for population placement sample bottom slope, seasonal plants, sunlight, inflow, temperature and oxygen. For each species, four sizes and five preferences produce hypothetical holding stations. At each reachable whole-foot depth, weight the encounter response to a pass at that point by the station quality. Compare one best presentation per species and show at most two. The order is a teaching heuristic. It omits population density, nearby residents, cast trajectory and randomness. A score is never shown as a catch probability.
+
+The diagram uses a 36 m section along the depth gradient through the book. The live cast profile follows the player's aim. Both use `sounding`. The notes share diving limits with the retrieve and infer sink times from the lure rates. Sampling happens on opening a lesson, outside the frame loop. Reopen after a weather change. The only persistent state remains weather and catches.
 
 ## One catch through the system
 
-The successful path in `Fishing` is `idle → charge → flight → fish → bite → fight → caught`. During `fish`, the lure can sink or move on retrieval. Missed strikes return to `fish`. The guide and encounter logic share `activity(weather)`. Species, lure and action IDs depend on array order. Check the model and habitat lookups before reordering them.
+The successful path in `Fishing` is `idle → charge → flight → fish → bite → fight → caught`. During `fish`, the lure can sink or move on retrieval. Missed strikes return to `fish`. The guide and population share species profiles. [Simulation notes](ecology/simulation.md) cover the water column, cell seeds and encounter boundaries. Resident `x,z` are metres and `feet` is depth. Water temperatures use °C and dissolved oxygen uses mg/L. Species, lure and action IDs depend on array order. Check the model and habitat lookups before reordering them.
 
 On hook set, play.js creates the specimen. On catch, it clears movement and passes that same fish to `landFish`. The hand takes over from the line and the camera stays in the scene. A catch survives repeated Space inputs. Release with E or the on-screen action. Check that one record appears in the log and that the survey view resumes if enabled.
 

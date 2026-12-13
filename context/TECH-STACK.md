@@ -2,13 +2,13 @@
 
 ## Local development
 
-The [root guide](../AGENTS.md#local-loop) has the commands. Use Node 24 and pnpm 10. [package.json](../package.json) pins Three.js 0.180.0 and esbuild 0.25.12. Keep [pnpm-lock.yaml](../pnpm-lock.yaml) and the [workspace policy](../pnpm-workspace.yaml) together. The policy sets a strict 24-hour release age, blocks exotic subdependencies and permits the esbuild install script.
+The [root guide](../AGENTS.md#local-loop) has the commands. Use Node 24 and pnpm 10. [package.json](../package.json) pins Three.js 0.180.0, Astronomy Engine 2.1.19 and esbuild 0.25.12. Keep [pnpm-lock.yaml](../pnpm-lock.yaml) and the [workspace policy](../pnpm-workspace.yaml) together. The policy sets a strict 24-hour release age, blocks exotic subdependencies and permits the esbuild install script.
 
 The runtime uses JavaScript ES modules bundled for ES2022, Three.js and WebGL 2, GLSL shaders, DOM controls, Canvas 2D and Web Audio. A recent desktop browser needs gzip support through `DecompressionStream`. [serve.mjs](../tools/serve.mjs) only serves the built file at the root URL on loopback port 4173. It does no compilation or live reload.
 
 ## Build and data layout
 
-[build.mjs](../tools/build.mjs) bundles game.js with esbuild, inserts CSS, JavaScript and three gzip/base64 payloads into game.html, and includes the Three.js license. The output `Stockbridge Bowl.html` is ignored. The inputs below are tracked so a clone can build offline after dependency installation.
+[build.mjs](../tools/build.mjs) bundles game.js with esbuild, inserts CSS, JavaScript and three gzip/base64 payloads into game.html, and includes the Three.js and Astronomy Engine licenses. The output `Stockbridge Bowl.html` is ignored. The inputs below are tracked so a clone can build offline after dependency installation.
 
 The terrain payload concatenates four raw files **in this order**, without a header. Keep the producer, build order and `initLake` offsets in sync.
 
@@ -27,7 +27,7 @@ The terrain payload concatenates four raw files **in this order**, without a hea
 
 ## Network and local state
 
-[weather.js](../src/weather.js) queries Open-Meteo for fixed lake coordinates at startup and every 15 minutes. It uses seven complete prior days for trends. The 15-second clock tick updates Eastern time and reading age. A failed refresh can use a labeled cached observation less than 24 hours old. With no usable reading, display unavailable weather and keep seasonal and solar cues.
+[weather.js](../src/weather.js) queries Open-Meteo for fixed lake coordinates at startup and every 15 minutes. It uses seven complete prior days for trends. Sky positions update locally every second. The 15-second clock tick updates Eastern time and reading age. A failed refresh can use a labeled cached observation less than 24 hours old. With no usable reading, display unavailable weather and keep seasonal and solar cues.
 
 Browser storage is local to the browser and origin. A file opened directly and a loopback URL can have separate logs. Preserve `bowl.log` in [ui.js](../src/ui.js) and `stockbridge.weather.v1` in weather.js. Older catches resolve species by name. Check existing records before renaming species or changing the log shape.
 
@@ -37,6 +37,10 @@ Run a focused file with e.g. `node --test test/motion.test.js`. The full `pnpm t
 
 | Test file | Automated checks | Browser follow-up for affected work |
 | --- | --- | --- |
+| [astronomy](../test/astronomy.test.js) | Solar and lunar arcs, sizes and lit fractions against [JPL Horizons](https://ssd-api.jpl.nasa.gov/doc/horizons.html), grid bearing, refraction, limb orientation and moonlight | Check rising, overhead and setting views, daylight and nighttime phases, water reflections and the return to fishing after looking up. |
+| [advice](../test/advice.test.js) | Reachable locations, seasonal water, recent rain, light, depth and presentation across six species | Open B at the dock, compare book targets and equip one. Cast and check that the book clears. In M test all five notes, depth probing, touch, keyboard and returning to an active cast. |
+| [Lake Ecology](../test/ecology-book.test.js) | Species links, portraits, article targets, historical section and seasonal basin chart, four maps and depth ranges per species | Compare map orientation and bar alignment in wide and narrow layouts. Open with I and from G. Search, follow a species link, compare the chart with the guide and return to a cast. Check narrow touch layout, offline reading and the log and tackle previews afterward. |
+| [ecology](../test/ecology.test.js) | Water profiles, runoff, daily and seasonal distribution, real encounters and blank casts | Check simulated basin readings in G, moving fish, estimated conditions and arches in B. See [acceptance cases](ecology/simulation.md). |
 | [game](../test/game.test.js) | Basin, weather decoding, fishing, landing, survey, swim and visitors | Load the standalone file offline. Cast with contours enabled. Land, release and reopen the catch. Check Space after closing a menu. |
 | [sites](../test/sites.test.js) | Shore grades, patch joins and paths to the water | Visit both map starts. Walk to the water and check shore continuity and obstructions. |
 | [motion](../test/motion.test.js) | Stride, stamina, foot contact and strokes | Watch side and rear views through jog, sprint, recovery and wading. Check rowing near the pier. |

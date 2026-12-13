@@ -1,9 +1,11 @@
+import { shoals } from './shoals.js'
 import { Runner, strideLength } from './motion.js'
 import { beachStart, rampStart } from './access.js'
 import { obstructed } from './sites.js'
 import { tackle } from './lures.js'
 import { anatomy, animatedFish } from './fish.js'
 import { landFish } from './landing.js'
+import { lakeMarkers } from './lessons.js'
 import { contourLabels } from './profile.js'
 import { Swimmer, immersion, jumpTarget } from './swimming.js'
 import { canSail } from './fleet.js'
@@ -48,6 +50,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
     drag
   const keys = new Set(),
     audio = lakeSounds()
+  const swim = shoals(scene)
   const tackleBox = tackle(renderer, scene)
   let hooked
   const sim = new Fishing(weather, (name) => {
@@ -96,6 +99,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
     renderer.domElement.focus({ preventScroll: true })
   }
   const labels = contourLabels(camera)
+  const showNotes = lakeMarkers(camera, spot => ui.open('lesson', spot))
   ui.home = (restart = false, location = 'dock') => {
     transfer = null
     if (restart) {
@@ -280,7 +284,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
     }
     if (drag[2]) orbit += (e.clientX - drag[0]) * 0.004
     else yaw += (e.clientX - drag[0]) * 0.004
-    pitch = clamp(pitch + (e.clientY - drag[1]) * 0.003, -0.22, 0.85)
+    pitch = clamp(pitch + (e.clientY - drag[1]) * 0.003, -1.38, 0.85)
     drag = [e.clientX, e.clientY, e.buttons === 2]
   }
   world.oncontextmenu = (e) => e.preventDefault()
@@ -293,6 +297,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
   }
   addEventListener('keydown', (e) => {
     const k = e.code
+    if (ui.paused && e.target instanceof HTMLInputElement) return
     if (
       k === 'KeyV' &&
       !e.repeat &&
@@ -323,7 +328,8 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
     }
     if (e.repeat) return
     if (ui.paused) {
-      if (k !== 'Escape' && ['KeyT', 'KeyG', 'KeyM', 'KeyL', 'Slash'].includes(k)) ui.close()
+      if (k === 'KeyI') ui.open('reference')
+      else if (['KeyT', 'KeyG', 'KeyM', 'KeyL', 'Slash'].includes(k)) ui.close()
       return
     }
     if (k === 'Space') worldFocus()
@@ -346,7 +352,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       const hud = document.getElementById('hud')
       hud.hidden = !hud.hidden
     }
-    const name = { KeyM: 'chart', KeyT: 'tackle', KeyG: 'guide', KeyL: 'log', Slash: 'help' }[k]
+    const name = { KeyM: 'chart', KeyT: 'tackle', KeyG: 'guide', KeyI: 'reference', KeyL: 'log', Slash: 'help' }[k]
     if (name) ui.open(name)
   })
   addEventListener('keyup', (e) => {
@@ -377,7 +383,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
   const held = (k) => +keys.has(k)
   function move(dt) {
     yaw += (held('ArrowRight') - held('ArrowLeft')) * dt * 1.52
-    pitch = clamp(pitch + (held('ArrowDown') - held('ArrowUp')) * dt * 0.62, -0.22, 0.85)
+    pitch = clamp(pitch + (held('ArrowDown') - held('ArrowUp')) * dt * 0.62, -1.38, 0.85)
     if (sim.state !== 'idle' || runner.resting) {
       forward = sideways = 0
       return
@@ -648,13 +654,14 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
         sky.splash(splashPoint.x, splashPoint.z, swimmer.swimming ? 0.56 : 0.37)
         wakeAt = t + (swimmer.swimming ? 0.74 : 0.57)
       }
-      sim.tick(dt, pos)
+      sim.tick(dt, pos, held('KeyF'))
       sim.reeling = sim.reel && (sim.state === 'fish' || sim.state === 'fight')
       if (landing && !landing.advance(dt)) {
         worldFocus()
         landing = null
       }
-      sky.topo(ui.topo && !landing)
+      swim(sim.population, pos, ui.topo && !landing)
+      sky.topo(ui.topo && !landing, sim.population.lake.plume)
       sky.lineWake()
       const y = transfer
         ? arc
@@ -676,7 +683,6 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
         landing?.heading ?? (['idle', 'charge'].includes(sim.state) ? yaw : sim.yaw)
       )
       const lift = held('KeyF') && sim.state === 'fish'
-      if (lift && sim.lure !== 4) sim.z = Math.max(0, sim.z - 5 * dt)
       const cast =
         sim.state === 'charge'
           ? sim.charge
@@ -765,7 +771,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       const eyeY = Math.max(
         0.91,
         height(eye.x, eye.z) + 0.52,
-        gaze + Math.tan(pitch) * zoom + 0.21 * craftView + viewLift * 5.3,
+        gaze + Math.tan(Math.max(-0.22, pitch)) * zoom + 0.21 * craftView + viewLift * 5.3,
       )
       camera.position.set(eye.x, eyeY, eye.z)
       const view = offset(eye, back + viewLift * 3.7, 0, bearing)
@@ -774,6 +780,8 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
         gaze + 0.56 * sim.snap - 0.19 * run + castView * 0.71 - 1.15 * narrow,
         view.z,
       )
+      // Beyond the usual fishing view, tilt in place instead of lowering the camera into the lake.
+      if (pitch < -0.22) camera.rotateX(-0.22 - pitch)
       if (landing) {
         const mouth = landing.update(camera, t)
         tackleBox.show()
@@ -785,6 +793,7 @@ export function play(scene, camera, renderer, player, fleet, sky, weather) {
       }
       drawLine(t)
       labels(ui.topo)
+      showNotes(ui.topo && sim.state === 'idle' && !swimmer.swimming && !transfer)
       ui.frame(pos, yaw, boatHint(), t, ride?.userData, swimmer, !!transfer, runner)
     },
   }

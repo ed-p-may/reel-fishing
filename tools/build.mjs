@@ -1,7 +1,16 @@
 import { build } from 'esbuild'
 import { readFile, writeFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
+import { initLake, siteDocks } from '../src/lake.js'
+import { seasonMaps } from './seasonal.mjs'
+
+const terrain = Buffer.concat(await Promise.all(
+  ['bowl.bin', 'hills.bin', 'cover.bin', 'sentinel.bin'].map(name => readFile('data/' + name)),
+))
+initLake(terrain.buffer)
+siteDocks()
 const js = await build({
+  define: { __SEASON_MAPS__: JSON.stringify(seasonMaps()) },
   bundle: true,
   entryPoints: ['src/game.js'],
   format: 'iife',
@@ -10,10 +19,7 @@ const js = await build({
   minify: true,
   legalComments: 'inline',
 })
-const bytes = await Promise.all(
-  ['bowl.bin', 'hills.bin', 'cover.bin', 'sentinel.bin'].map((name) => readFile('data/' + name)),
-)
-const data = gzipSync(Buffer.concat(bytes), { level: 9 }).toString('base64')
+const data = gzipSync(terrain, { level: 9 }).toString('base64')
 const angler = gzipSync(await readFile('data/lincoln.glb'), { level: 9 }).toString('base64')
 const boats = gzipSync(await readFile('data/boats.glb'), { level: 9 }).toString('base64')
 const css = await readFile('src/style.css', 'utf8')

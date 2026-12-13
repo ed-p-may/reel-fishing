@@ -1,3 +1,4 @@
+import { mouths } from './water.js'
 import { plants } from './habitat.js'
 import * as T from 'three'
 import { clamp, depthPixels } from './lake.js'
@@ -21,7 +22,8 @@ float fbm(vec2 p){
  return r;
 }
 uniform float time,day,cloud,wind,rain,dusk;
-uniform vec3 sun;
+uniform vec3 sun,moon;
+uniform float sunlight,moonlight;
 varying vec3 wp;
 `
 const vertexShader = `
@@ -33,6 +35,18 @@ void main(){
 const skyShader =
   noise +
   `
+uniform vec3 moonSun;
+uniform float sunRadius,moonRadius,fraction;
+uniform mat4 starsRotation;
+float starlight(vec3 ray){
+ // Sample a thin spherical shell in 3D so stars don't converge at a texture pole.
+ vec3 p=ray*94.;
+ vec3 cell=floor(p);
+ vec2 id=cell.xy+cell.z*vec2(17.13,43.71);
+ vec3 jitter=vec3(hash(id+1.),hash(id+2.),hash(id+3.))-.5;
+ vec3 r=fract(p)-.5-.52*jitter;
+ return pow(hash(id),6.)*exp(-61.*dot(r,r));
+}
 void main(){
  vec3 d=normalize(wp-cameraPosition);
  float h=max(0.,d.y);
@@ -43,23 +57,33 @@ void main(){
  base=mix(base,rim,exp(-h*(5.8-2.7*dusk)));
  base=mix(base,vec3(.85,.86,.847)-h*.255,cloud*.86);
  base=mix(vec3(.042,.096,.191)+vec3(.16,.19,.2)*exp(-h*6.),base,day);
- vec2 cell=vec2(atan(d.x,d.z),asin(clamp(h,0.,1.)))*194.;
- vec2 id=floor(cell);
- float stars=pow(hash(id),68.)*exp(-19.*dot(fract(cell)-.5,fract(cell)-.5));
- base+=stars*(1.-day)*(1.-cloud)*smoothstep(0.,.4,h);
+ float m=length(d-moon);
+ float aa=.55*length(fwidth(d));
+ float disk=1.-smoothstep(moonRadius-aa,moonRadius+aa,m);
+ float night=1.-smoothstep(-.23,-.055,sun.y);
+ if(night>0.) base+=starlight(mat3(starsRotation)*d)*(1.-disk)*night*(1.-cloud)*smoothstep(0.,.4,h);
  vec2 p=d.xz/(h+.075)*1.85+time*.004*wind;
  float n=fbm(p*vec2(.65,1.42)+fbm(p*1.3)*.72);
  float edge=fbm((p+.057*sun.xz)*vec2(.65,1.42)+fbm(p*1.3)*.72)-n;
  float puff=smoothstep(.65-cloud*.42,.83-cloud*.44,n)*smoothstep(.0,.14,h);
  vec3 shade=mix(vec3(1.,.98,.94),vec3(.36,.462,.56),clamp((n-.5)*1.1+cloud*.4,0.,1.));
  shade=mix(shade,gold,dusk*.28)+clamp(-edge*1.3,-.12,.21)*clear;
- base+=gold*.23*exp(-a*2.5)*day*(1.-cloud);
+ float halo=(.28*exp(-a*2.5)+.2*exp(-a*8.)+.32*exp(-a*36.))*clear*day;
+ base=mix(base,mix(vec3(1.,.84,.59),vec3(1.,.965,.92),smoothstep(.0,.5,h)),halo);
+ float above=smoothstep(-aa,aa,d.y);
+ base+=vec3(1.,.91,.71)*(1.-smoothstep(sunRadius-aa,sunRadius+aa,a))*clear*above;
+ vec3 silver=mix(vec3(1.,.73,.49),vec3(.87,.93,1.),smoothstep(.0,.18,h));
+ base+=silver*moonlight*(.14*exp(-m*9.)+.18*exp(-m*82.))*(1.-cloud);
+ if(disk>0.){
+   // Project the ray onto the lunar disk and recover the near-side surface normal.
+   vec3 tangent=(d-moon*dot(d,moon))/moonRadius;
+   vec3 normal=tangent-moon*sqrt(max(0.,1.-dot(tangent,tangent)));
+   float incidence=dot(normal,moonSun);
+   float lit=smoothstep(-.08,.08,incidence)*(.74+.26*max(0.,incidence));
+   float contrast=(1.-.54*day)*smoothstep(.001,.03,fraction);
+   base+=silver*lit*disk*contrast*above*(1.-cloud*cloud);
+ }
  base=mix(base,shade*mix(vec3(.15,.23,.36),vec3(1.),day),puff*.94);
- float halo=(.22*exp(-a*2.5)+.21*exp(-a*8.)+.45*exp(-a*36.))*clear;
- base+=mix(gold,vec3(1.),.35)*halo;
- base+=vec3(1.,.91,.71)*(1.-smoothstep(.014,.016,a))*clear;
- float moon=length(d+sun);
- base+=vec3(.8,.9,1.)*(1.-day)*(1.-cloud)*(.17*exp(-moon*7.)+1.-smoothstep(.013,.015,moon));
  gl_FragColor=vec4(base+(hash(gl_FragCoord.xy)-.5)*.006,1.);
 }`
 const waterShader =
@@ -67,6 +91,8 @@ const waterShader =
   `
 uniform sampler2D mirror, growth, bathy;
 uniform bool topo;
+uniform float runoff;
+uniform vec3 mouthA,mouthB;
 uniform vec2 size,hit,hull,heading;
 uniform float moving,propWash,hullLength;
 uniform bool swimming;
@@ -175,9 +201,8 @@ void main(){
  vec3 deep=mix(vec3(.013,.115,.176),vec3(.035,.337,.316),.18+.52*noise(p*.14));
  deep*=.27+day*.73;
  vec3 col=mix(deep,reflected*vec3(.895,.977,1.),.24+.694*fres);
- vec3 light=mix(-sun,sun,step(.2,day));
- float a=length(refl-light);
- float glitter=(pow(max(0.,1.-a*a*.5),680.)*2.7+exp(-a*13.)*.37)*(1.-.88*far);
+ float a=length(refl-(sunlight>0.?sun:moon));
+ float glitter=(pow(max(0.,1.-a*a*.5),680.)*2.7+exp(-a*13.)*.37)*(1.-.88*far)*(sunlight+moonlight);
  col+=mix(vec3(.5,.68,1.),vec3(1.,.819,.496),day)*glitter*(1.-cloud*.96);
  col+=.016*(b-.8)*(1.-far);
  float bubbles=noise(mat2(.86,.5,-.5,.86)*p*16.+time*1.3+3.*slope)*.6+.4*noise(p*34.-time);
@@ -190,12 +215,21 @@ void main(){
  float green=texture2D(growth,(wp.xz+1500.)/3000.).r;
  float tendrils=smoothstep(.32,.74,noise(p*1.48+slope)*.58+noise(p*.34)*.42);
  col=mix(col,vec3(.12,.255,.115)*(.25+day*.75),green*(.26+.53*tendrils)*(1.-smoothstep(14.,118.,dist)));
+ float plume=0.;
+ if(runoff>0.){
+   vec2 a=(p-mouthA.xy)/(30.+120.*runoff);
+   vec2 b=(p-mouthB.xy)/(30.+120.*runoff);
+   plume=runoff*max(mouthA.z*exp(-dot(a,a)),mouthB.z*exp(-dot(b,b)));
+   col=mix(col,vec3(.32,.248,.128)*(.26+.74*day),plume*(.68-.45*fres));
+ }
  float opacity=clamp(.56+.5*fres+.26*smoothstep(2.,13.,dist)+glitter+foam*.5,.44,1.);
+ opacity=mix(opacity,1.,.7*plume);
  if(topo) opacity=mix(.19+.08*fres,opacity,smoothstep(75.,180.,dist));
  gl_FragColor=vec4(col,opacity);
 }`
 export function lighting(scene, renderer, camera) {
   const sun = new T.Vector3(),
+    moon = new T.Vector3(),
     size = new T.Vector2()
   const u = {}
   for (const [k, value] of Object.entries({
@@ -205,9 +239,20 @@ export function lighting(scene, renderer, camera) {
     cloud: 0,
     day: 1,
     sun,
+    moon,
+    sunlight: 0,
+    moonlight: 0,
+    sunRadius: 0,
+    moonRadius: 0,
+    moonSun: null,
+    fraction: 0,
+    starsRotation: null,
     size,
     age: 99,
     impact: 1,
+    runoff: 0,
+    mouthA: new T.Vector3(...mouths[0]),
+    mouthB: new T.Vector3(...mouths[1]),
     beam: 0.62,
     dusk: 0,
     hit: new T.Vector2(),
@@ -267,12 +312,12 @@ export function lighting(scene, renderer, camera) {
   renderer.shadowMap.type = T.PCFSoftShadowMap
   light.castShadow = true
   Object.assign(light.shadow.camera, {
-    left: -24,
-    right: 24,
-    top: 24,
-    bottom: -24,
+    left: -42,
+    right: 42,
+    top: 42,
+    bottom: -42,
     near: 0.1,
-    far: 115,
+    far: 156,
   })
   light.shadow.camera.updateProjectionMatrix()
   light.shadow.mapSize.set(2048, 2048)
@@ -411,9 +456,18 @@ export function lighting(scene, renderer, camera) {
       }
       growth.needsUpdate = true
     }
-    const h = w.altitude,
-      a = w.azimuth
-    sun.set(Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h))
+    const h = w.altitude
+    sun.copy(w.sun.direction)
+    moon.copy(w.moon.direction)
+    u.sunRadius.value = w.sun.radius
+    u.moonRadius.value = w.moon.radius
+    u.moonSun.value = w.moon.light
+    u.fraction.value = w.moon.fraction
+    u.starsRotation.value = w.stars
+    const sunlight = T.MathUtils.smoothstep(h, 0, 0.065)
+    const moonlight = w.moon.strength * T.MathUtils.smoothstep(-h, 0, 0.12)
+    u.sunlight.value = sunlight
+    u.moonlight.value = moonlight
     const day = clamp((h + 0.145) / 0.24),
       dusk = clamp(1 - Math.abs(h) * 2.65)
     const cloud = w.cloud
@@ -425,10 +479,9 @@ export function lighting(scene, renderer, camera) {
     u.age.value += dt
     spray()
     u.rain.value = w.rain ? 1 : 0
-    light.position.copy(camera.position).addScaledVector(sun, h < 0 ? -48 : 48)
-    light.position.y = Math.max(9, light.position.y)
+    light.position.copy(camera.position).addScaledVector(h < 0 ? moon : sun, 72)
     light.target.position.copy(camera.position)
-    light.intensity = (0.5 + day * 2.15) * (1 - 0.89 * cloud)
+    light.intensity = ((0.5 + day * 2.15) * sunlight + 0.5 * moonlight) * (1 - 0.89 * cloud)
     light.color.set(h < 0 ? 0xabbefb : 0xfff2d9).lerp(new T.Color(0xffb16b), dusk * day)
     hemi.intensity = 1.03 + day * 0.96
     hemi.groundColor.set(0x598da7).lerp(new T.Color(0xc0a282), day)
@@ -475,7 +528,8 @@ export function lighting(scene, renderer, camera) {
         shade.rotation.set(-Math.PI / 2, -yaw + Math.PI / 2, 0, 'YXZ')
       })
     },
-    topo(enabled) {
+    topo(enabled, plume = 0) {
+      u.runoff.value = plume
       u.topo.value = enabled
     },
     wake(pos, yaw, speed, boat, swimming) {
