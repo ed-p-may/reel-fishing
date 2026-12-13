@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { landFish } from '../src/landing.js'
-import { Box3, Group, PerspectiveCamera, Raycaster, Scene, Texture, Vector3 } from 'three'
+import { Box3, Group, PerspectiveCamera, Raycaster, Scene, ShaderLib, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { boats } from '../src/models.js'
 import { fleetTypes, placements, canSail } from '../src/fleet.js'
@@ -35,6 +35,22 @@ test('each editable hull exports at game scale, with paint and a waterline', () 
       if (m.isMesh) assert.ok(m.geometry.attributes.color)
     })
   }
+})
+
+test('the marine finishes use the installed standard shader and share the ash bump map', () => {
+  const finishes = new Set()
+  get('Row').getObjectByName('RowHull').traverse(({ material }) => {
+    if (!material || material.name === 'Matte') return
+    finishes.add(material.name)
+    const shader = { ...ShaderLib.standard }
+    material.onBeforeCompile(shader)
+    assert.match(shader.vertexShader, /boatHeight = position.y/)
+    assert.match(shader.fragmentShader, /outgoingLight \+= reflection/)
+    assert.match(shader.fragmentShader, /sampledDiffuseColor\.g/)
+    assert.equal(!!material.userData.wetTint, material.name !== 'Hardware')
+    if (material.name === 'Varnish') assert.equal(material.bumpMap, ash)
+  })
+  assert.deepEqual(finishes, new Set(['Varnish', 'Hardware', 'Enamel']))
 })
 
 test('the wood finish is shared by the six rowboats and follows each board', () => {

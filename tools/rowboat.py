@@ -172,7 +172,7 @@ def build(cleat):
                     (0.049, 0.634),
                 ]
             ],
-            0.009,
+            0.007,
         )
 
     for end in (-1, 1):
@@ -192,7 +192,7 @@ def build(cleat):
         stations = [i / 32 for i in range(26, 33)] if end > 0 else [-0.925, -0.875, -0.825]
         loft(
             "End deck",
-            HONEY,
+            WALNUT,
             [
                 [
                     (s * breadth(t) * 0.948, HALF * t, z + sheer(t))
@@ -201,7 +201,12 @@ def build(cleat):
                 for t in stations
             ],
         )
-        cleat(0, end * 0.875 * HALF, 0.46 + sheer(0.875))
+        surface = 0.46 + sheer(0.875)
+        y = end * 0.875 * HALF
+        box("bccacf", 0, y, surface, 0.051, 0.146, 0.008, 0.003, "Cleat foot")
+        for offset in (-0.056, 0.056):
+            disc(BRASS, 0, y + offset, surface + 0.004, 0.006, 0.002)
+        cleat(0, y, surface + 0.004)
         if end < 0:
             for side in (-1, 1):
                 loft(
@@ -222,10 +227,10 @@ def build(cleat):
             # Follow the narrowing ends of the hull instead of poking through them.
             loft(
                 "Thwart",
-                ASH if i else HONEY,
+                HONEY if i else ASH,
                 [
                     [
-                        (s * breadth((center + d) / HALF) * 0.897, center + d, z)
+                        (breadth((center + d) / HALF) * scale, center + d, z)
                         for d, z in [
                             (-0.05, 0.35),
                             (0.05, 0.35),
@@ -235,7 +240,8 @@ def build(cleat):
                             (-0.05, 0.395),
                         ]
                     ]
-                    for s in (-1, 1)
+                    for scale in (-0.897, -0.79, -0.73, -0.66, -0.61, -0.55, -0.3, 0,
+                                  0.3, 0.55, 0.61, 0.66, 0.73, 0.79, 0.897)
                 ],
             )
             for side in (-1, 1):
@@ -261,7 +267,7 @@ def build(cleat):
         fits = [t for t in STATIONS if abs(x) + 0.045 < breadth(t) * 0.65 and sheer(t) < 0.04]
         loft(
             "Floorboard",
-            ASH if i % 2 else HONEY,
+            HONEY if i % 2 else WALNUT,
             [
                 [
                     (x + dx, HALF * t, z)
@@ -319,27 +325,43 @@ def prepare_wood(boat, texture):
 
 def shade(ob, v):
     """Soft occlusion underneath seats and gunwales, stable through the rocking cycle."""
-    _, y, z = v.co
+    x, y, z = v.co
     light = 0.81 + 0.19 * v.normal.z
     if ob.name.startswith(("Gunwale", "Inwale")):
         # Lighter worn edges on the narrow upper arris.
-        light *= 1.17 + 0.095 * sin(22 * y) + 0.04 * cos(71 * y)
+        light *= 0.98 + 0.15 * sin(22 * y) + 0.075 * cos(71 * y)
+        if v.index % 5 == 3:
+            light *= 2.15
+    if ob.name.startswith("Floorboard"):
+        # Heel wear along the open run between thwarts.
+        light *= 1.08 + 0.52 * cos(3.5 * x) ** 2 + 0.09 * sin(24 * y + 8 * x)
     if ob.name.startswith("Thwart"):
-        light *= 0.92 if z < 0.398 else 1.06
+        # Slightly polished middle, worn edges, dark joints and oar rests.
+        light *= 0.24 if z < 0.398 else 0.84 + 0.28 * cos(6 * x) ** 2
+        light *= 1 - 0.62 * max(0, 1 - abs(abs(x) - 0.42) / 0.055)
+        if abs(x) > 0.78 * breadth(y / HALF):
+            light *= 0.54
+    if ob.data.materials[0].name == "Hardware":
+        light *= 0.42 + 0.24 * v.normal.z
     if ob.name.startswith("Plank"):
         # Frames land on every fourth hull station. Darken the inner seam and its returns.
         if round(y / HALF * 32) % 4 == 0:
-            light *= 0.56
+            light *= 0.39
         if abs(v.normal.z) > 0.45:
-            light *= 0.58
+            light *= 0.4
     if ob.name.startswith(("Plank", "Frame", "Floorboard", "Transom")):
-        light *= min(1, 0.36 + z * 1.2)
+        light *= min(1, 0.36 + z * 1.14)
         distance = min(abs(y - seat) for seat in SEATS)
         if distance < 0.36 and z < 0.37:
-            light *= 0.64 - 0.36 * cos(pi * distance / 0.36)
+            light *= 0.58 - 0.34 * cos(pi * distance / 0.36)
     if ob.name.startswith("Lap"):
         light *= min(1, 0.38 + z * 3.5)
         # The previous lap shades a narrow strip just under its exposed lower edge.
         if v.index % 6 in (2, 3):
-            light *= 0.74 if v.index % 6 == 2 else 0.38
+            light *= 0.62 if v.index % 6 == 2 else 0.27
+        # Local rubbing at the dock and a damp lower edge.
+        if z > 0.29:
+            light *= 1 + (0.35 + 0.24 * sin(y * 36)) * sin(y * 7) ** 6
+        elif z < 0.09:
+            light *= 0.55
     return light

@@ -1167,12 +1167,78 @@ function doubleBlade() {
   return shaft
 }
 
+// The lake has no environment map. Approximate the sky and dark shoreline
+// reflected by the clear coat using the same lights as the rest of the lake.
+function marineFinish(shader) {
+  shader.vertexShader = 'varying float boatHeight;\n' + shader.vertexShader.replace(
+    '#include <begin_vertex>', '#include <begin_vertex>\nboatHeight = position.y;')
+  shader.fragmentShader = 'varying float boatHeight;\n' + shader.fragmentShader
+    .replace('#include <map_fragment>', `#include <map_fragment>
+      #ifdef USE_MAP
+        // Preserve ash grain after mip filtering.
+        diffuseColor.rgb *= vec3(0.73, 0.55, 0.42) * clamp(1.0 + 3.1 * (sampledDiffuseColor.g - 0.27), 0.38, 1.65);
+      #endif`)
+    .replace('#include <opaque_fragment>', `#if NUM_HEMI_LIGHTS > 0
+      vec3 eye = normalize(vViewPosition);
+      vec3 ray = reflect(-eye, normal);
+      float elevation = dot(ray, hemisphereLights[0].direction);
+      float sky = smoothstep(0.04, 0.23, elevation);
+      float glaze = 1.0 - smoothstep(0.18, 0.36, roughnessFactor);
+      float rim = pow(1.0 - clamp(dot(normal, eye), 0.0, 1.0), 4.0);
+      vec3 reflection = hemisphereLights[0].skyColor * mix(vec3(0.012, 0.021, 0.023), vec3(0.24, 0.32, 0.4), sky);
+      #if NUM_DIR_LIGHTS > 0
+        reflection += directionalLights[0].color * 0.32 * pow(max(0.0, dot(ray, directionalLights[0].direction)), 9.0);
+      #endif
+      // A thin bright line at the horizon is visible on curved, wet edges.
+      float horizon = 1.0 - smoothstep(0.0, 0.095, abs(elevation - 0.08));
+      reflection += hemisphereLights[0].skyColor * horizon * (0.07 + 0.12 * glaze);
+      // The vertex tint already includes shelter under seats and rails.
+      #ifdef USE_MAP
+        float grain = smoothstep(0.18, 0.48, sampledDiffuseColor.g);
+        float polish = 1.0 - smoothstep(0.0, 0.19, abs(elevation - 0.49));
+        // A broad satin lobe on the more exposed horizontal members.
+        float up = smoothstep(0.68, 0.95, dot(normal, hemisphereLights[0].direction));
+        float glint = (1.0 - smoothstep(0.0, 0.14, abs(elevation - 0.36))) * up;
+        outgoingLight += hemisphereLights[0].skyColor * vec3(1.0, 0.81, 0.58)
+          * glint * (0.017 + 0.047 * glaze) * smoothstep(0.12, 0.76, vColor.r);
+        // The wet film reflects a narrower patch of cool overcast sky.
+        float film = 1.0 - smoothstep(0.16, 0.25, roughnessFactor);
+        outgoingLight += hemisphereLights[0].skyColor * vec3(0.63, 0.78, 1.0)
+          * film * glint * glint * (0.018 + 0.045 * grain) * vColor.r;
+        reflection += hemisphereLights[0].skyColor * polish * grain * (0.16 + 0.24 * glaze);
+        reflection *= smoothstep(0.14, 0.9, vColor.r) * vec3(0.81, 0.47, 0.24);
+      #else
+        float sheen = smoothstep(0.1, 0.62, rim) * (1.0 - metalnessFactor);
+        reflection += hemisphereLights[0].skyColor * sheen * (0.10 + 0.41 * glaze);
+        float aboveWater = smoothstep(0.1, 0.33, boatHeight);
+        // Keep saturated paint visible at grazing angles.
+        vec3 tint = mix(clamp(6.0 * vColor.rgb, 0.06, 1.0), diffuseColor.rgb, 2.0 * metalnessFactor);
+        reflection *= aboveWater * tint;
+        outgoingLight = mix(reflectedLight.indirectDiffuse, outgoingLight, 0.65 + 0.35 * aboveWater);
+      #endif
+      outgoingLight += reflection * (0.043 + 0.105 * glaze + 0.28 * rim + 0.96 * metalnessFactor);
+      #endif
+      #include <opaque_fragment>`)
+}
+
 export function boats(scene, library, ash) {
   let varnish
-  library.getObjectByName('Row').traverse(part => {
-    if (part.material?.name === 'Varnish') {
-      varnish = part.material
+  const finishes = new Map()
+  for (const kind of ['Row']) library.getObjectByName(kind).traverse(part => {
+    if (!['Varnish', 'Hardware', 'Enamel'].includes(part.material?.name)) return
+    const source = part.material
+    if (!finishes.has(source)) finishes.set(source, source.clone())
+    const material = part.material = finishes.get(source)
+    if (material.name !== 'Hardware') {
+      material.userData.wetTint = true
+      material.roughness = material.name === 'Varnish' ? 0.265 : 0.31
+    }
+    material.onBeforeCompile = marineFinish
+    if (material.name === 'Varnish') {
+      varnish = material
       varnish.map = ash ?? null
+      varnish.bumpMap = varnish.map
+      varnish.bumpScale = 0.017
     }
   })
   const oars = new Map()
