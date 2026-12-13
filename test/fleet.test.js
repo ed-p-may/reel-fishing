@@ -345,6 +345,18 @@ test('same charge gives shorter seated casts, stays outside each bow and agrees 
 })
 
 
+test('fish/ski carpet meets the standing height and the side treads stay matte', () => {
+  const hull = scene.getObjectByName('DualHull')
+  for (const side of [-1, 1]) {
+    const down = new Vector3(0, -1, 0)
+    const [mat] = new Raycaster(new Vector3(side * 0.17, 2, 0), down).intersectObject(hull)
+    assert.equal(mat.object.material.name, 'Carpet')
+    assert.ok(Math.abs(mat.point.y - fleetTypes.Dual.deck) < 0.01)
+    const [tread] = new Raycaster(new Vector3(side * 0.803, 2, 1.237), down).intersectObject(hull)
+    assert.equal(tread.object.material.name, 'Fabric')
+  }
+})
+
 test('fish/ski swivel seat and catch camera track both fishing heights', () => {
   const boat = get('Dual')
   const rig = boat.userData.rig

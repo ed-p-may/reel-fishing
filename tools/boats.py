@@ -871,7 +871,7 @@ for s in (-1, 1):
     molded(navy, s * 0.803, -0.994, 0.524, 0.253, 1.41, 0.024, 0.01, "Grip mat")
     for j in range(17):
         box("445976", s * 0.803, -1.637 + j * 0.08, 0.537, 0.226, 0.067, 0.008, 0.003, "Tread")
-    box(alloy, s * 0.081, -0.31, 0.532, 0.028, 0.896, 0.016, 0.007, "Seat slide")
+    box(alloy, s * 0.081, -0.31, 0.519, 0.028, 0.896, 0.01, 0.004, "Seat slide")
     molded(cream, s * 0.298, -2.623, 0.516, 0.058, 0.531, 0.033, 0.016, "Well flange")
 molded(cream, 0, -2.383, 0.516, 0.614, 0.068, 0.033, 0.016, "Well flange")
 molded("696655", 0, -2.637, 0.437, 0.413, 0.404, 0.016, 0.006, "Splash well")
@@ -879,15 +879,15 @@ molded(cream, 0, 2.818, 0.552, 0.275, 0.164, 0.104, 0.042, "Stem")
 molded(cream, 0, -2.884, 0.553, 2.122, 0.059, 0.088, 0.025, "Transom cap")
 # Leave the central pedestal track exposed.
 for s in (-1, 1):
-    molded(navy, s * 0.38, -0.509, 0.522, 0.639, 2.36, 0.017, 0.008, "Binding")
+    molded(navy, s * 0.38, -0.509, 0.516, 0.639, 2.36, 0.007, 0.003, "Binding")
     verts = [
-        (s * (0.079 + i * 0.0332), -1.672 + j * 0.0581, 0.534) for j in range(41) for i in range(19)
+        (s * (0.079 + i * 0.0332), -1.672 + j * 0.0581, 0.521) for j in range(41) for i in range(19)
     ]
     mesh(
         "Carpet mat", "999d9f", verts, [(i, i + 1, i + 20, i + 19) for i in range(760) if i % 19 != 18]
     )
     for y in (-1.58, 0.435):
-        disc(alloy, s * 0.601, y, 0.534, 0.017, 0.006)
+        disc(alloy, s * 0.601, y, 0.521, 0.017, 0.006)
 # Keep the display fixed to the starboard console while the seat slides.
 molded(black, 0.548, 0.572, 0.846, 0.374, 0.079, 0.211, 0.033, "Helm display")
 box("357d91", 0.531, 0.528, 0.846, 0.293, 0.014, 0.155, 0.005, "Chart")
@@ -896,7 +896,7 @@ for j in range(4):
 hull_parts = set(parent.children)
 bucket(0, 0, 0.939, 0.49, navy)
 rod(alloy, (0, 0, 0.531), (0, 0, 0.872), 0.055, 20)
-disc(black, 0, 0, 0.527, 0.141, 0.019)
+disc(black, 0, 0, 0.523, 0.141, 0.023)
 disc(alloy, 0, 0, 0.546, 0.119, 0.016)
 disc(black, 0, 0, 0.752, 0.077, 0.046)
 seat_parts = set(parent.children) - hull_parts
@@ -1151,7 +1151,11 @@ def finish(kind, name, color):
             return "Gelcoat"
         if color in (foam, "c6bba7", "e3d7c0", "b5a992"):
             return "Vinyl" if kind == "Bass" else "Upholstery"
-        if color in (black, rubber) or name.startswith("Bimini"):
+        if (
+            color in (black, rubber)
+            or name.startswith("Bimini")
+            or (kind == "Dual" and name.startswith("Tread"))
+        ):
             return "Fabric"
     if kind == "Kayak":
         if name.startswith(("Polyethylene", "Molded", "Channel")):
