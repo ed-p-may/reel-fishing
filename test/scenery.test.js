@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Matrix4, Scene, Texture, Vector3 } from 'three'
+import { streetMap } from '../src/streets.js'
 import { shoreStones } from '../src/stone.js'
 import { cottages } from '../src/cottages.js'
 import { forestMeshes } from '../src/forest.js'
@@ -16,6 +17,29 @@ initLake(
   ).buffer,
 )
 siteDocks()
+
+test('mapped roads share the terrain across bends and junctions without closing the verge', () => {
+  const { paved } = streetMap([
+    [[-16, 0], [0, 0], [0, 0], [12, 12]],
+    [[0, 0], [0, -20]],
+  ])
+  assert.ok(paved(0, 0))
+  assert.ok(paved(-9, 2.95))
+  assert.ok(!paved(-9, 3.05))
+  assert.ok(paved(-9, 3.05, 0.1))
+  assert.ok(paved(8, 4))
+  assert.ok(!paved(8, 3))
+  assert.ok(!paved(-6, -5))
+  assert.ok(!paved(100, -20))
+  const streets = streetMap(gis.roads)
+  for (const path of gis.roads) {
+    for (let j = 1; j < path.length; j++) {
+      const [x, z] = path[j - 1], [X, Z] = path[j]
+      const n = Math.max(1, Math.ceil(Math.hypot(x - X, z - Z)))
+      for (let i = 0; i <= n; i++) assert.ok(streets.paved(x + (X - x) * i / n, z + (Z - z) * i / n))
+    }
+  }
+})
 
 test('shore stones keep seeded transforms and follow the bank across mesh sizes and cells', () => {
   const scene = new Scene()

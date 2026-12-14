@@ -1,9 +1,10 @@
+import { streetMap, distantRoads } from './streets.js'
 import { shoreStones } from './stone.js'
 import { forestMeshes } from './forest.js'
 import { cottages } from './cottages.js'
 import { understory } from './understory.js'
 import { groundMarks, paintGround } from './ground.js'
-import { sand, patches, surface, pavementCover, clearing, bathhouse } from './access.js'
+import { sand, patches, surface, uphill, pavementCover, clearing, bathhouse } from './access.js'
 import { buildSites } from './sites.js'
 import { sectionGroups, sections, shrubs } from './woodland.js'
 import { beach } from './habitat.js'
@@ -137,7 +138,7 @@ function ground(scene, survey, winter, maps) {
               )
         const i = pts.length / 3
         pts.push(x, h, z)
-        if (!hole) cover.push(forest(x, z), 0, 0, 1)
+        if (!hole) cover.push(forest(x, z), 0, -1, 1)
         colors.push(...c)
         if (
           x === extent ||
@@ -162,7 +163,7 @@ function ground(scene, survey, winter, maps) {
           const h = grade(X, Z, patch)
           pts.push(X, h, Z)
           const col = surface(X, Z, h, winter)
-          const paving = pavementCover(X, Z)
+          const paving = pavementCover(X, Z, true)
           cover.push(clearing(X, Z) ? 0 : forest(X, Z), sand(X, Z) ? 1 : 0, paving, 1)
           const blend = col ? clamp(rim * 0.5) : 0
           const paint = tint(
@@ -185,7 +186,8 @@ function ground(scene, survey, winter, maps) {
         }
     }
     const ground = mesh(scene, pts, idx, colors, { side: T.FrontSide })
-    if (!hole) {
+    if (hole) distantRoads(ground.material, maps.streets)
+    else {
       drawSurvey(ground.material, survey, maps, winter)
       ground.geometry.setAttribute('cover', new T.Float32BufferAttribute(cover, 4))
       ground.geometry.userData.firstDetail = len * len
@@ -222,40 +224,10 @@ function ground(scene, survey, winter, maps) {
         tile.receiveShadow = true
         scene.add(tile)
       }
-      roadGravel(scene, verge, ground.geometry.attributes.position, survey.rain)
+      roadGravel(scene, verge, ground.geometry.attributes.position, survey.rain, maps.streets.paved)
       return ground.geometry
     }
   }
-}
-function streets(scene, map) {
-  const pts = [],
-    colors = [],
-    idx = []
-  for (const path of gis.roads) {
-    for (let j = 1; j < path.length; j++) {
-      const [x, z] = path[j - 1],
-        [x2, z2] = path[j],
-        l = Math.hypot(x2 - x, z2 - z)
-      if (!l) continue
-      const a = ((z2 - z) / l) * 3,
-        b = ((x - x2) / l) * 3,
-        n = Math.ceil(l / 4)
-      for (let k = 0; k <= n; k++) {
-        const i = pts.length / 3
-        for (const s of [-1, 1]) {
-          const X = x + ((x2 - x) * k) / n + a * s,
-            Z = z + ((z2 - z) * k) / n + b * s
-          pts.push(X, height(X, Z) + 0.22, Z)
-          colors.push(...tint(0xd5d1cc))
-        }
-        if (k) idx.push(i - 2, i - 1, i, i, i - 1, i + 1)
-      }
-    }
-  }
-  const roads = mesh(scene, pts, idx, colors, { map })
-  const uv = []
-  for (let i = 0; i < pts.length; i += 3) uv.push(pts[i] / 3.5, pts[i + 2] / 3.5)
-  roads.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
 }
 // One chamfered section for risers, stakes, cheeks, posts and handrails.
 // X is always along the fibre. Sample in metres after each instance scale.
@@ -373,7 +345,7 @@ function looseStone(rain) {
 
 // Scatter small chips over the two triangles of an access patch cell.
 // Use the actual slopes so even a very thin flake meets the road surface.
-function roadGravel(scene, verge, position, rain) {
+function roadGravel(scene, verge, position, rain, paved) {
   const scatter = random(5627)
   const chips = []
   for (const k of verge) {
@@ -391,13 +363,19 @@ function roadGravel(scene, verge, position, rain) {
   const { shape, material } = looseStone(rain)
   const o = new T.Object3D()
   sections(scene, chips, shape, material, (m, i, [x, y, z, large]) => {
-    const r = large ? 0.042 + 0.042 * scatter() : 0.012 + 0.035 * scatter()
+    // Traffic grinds down the gravel near the road at the top of each drive.
+    const worn = clamp(Math.max((x - 130) / 22, (uphill(x, z) - 105) / 34))
+    const r = (large ? 0.042 + 0.042 * scatter() : 0.012 + 0.035 * scatter()) * (1 - 0.56 * worn)
     o.position.set(x, y - r * 0.11, z)
     o.rotation.set(scatter() * 0.4, scatter() * 6.28, scatter() * 0.3)
     o.scale.set(r, r * 0.47, r * (0.47 + scatter() * 0.55))
     o.updateMatrix()
-    m.setMatrixAt(i, o.matrix)
-    m.setColorAt(i, tint(i % 3 ? 0x776957 : 0x494645, 0.61 + scatter() * 0.81))
+    // Consume the same seeded samples on both sides of a junction.
+    const color = tint(i % 3 ? 0x776957 : 0x494645, 0.61 + scatter() * 0.81)
+    if (!i) m.count = 0
+    if (paved(x, z, 2.4)) return
+    m.setMatrixAt(m.count, o.matrix)
+    m.setColorAt(m.count++, color)
   })
 }
 
@@ -1095,10 +1073,10 @@ function piers(scene, map, rain) {
   scene.add(m)
 }
 export function landscape(scene, month, survey, maps) {
+  maps.streets = streetMap(gis.roads)
   const terrain = ground(scene, survey, month >= 11 || month < 4, maps)
   const shade = new Float32Array(terrain.userData.firstDetail)
   const { occupied, sets } = forestMeshes(scene, month, shade, maps, grade, rng, survey.rain)
-  streets(scene, maps.pavement)
   const entries = cottages(scene, shade, survey.day, maps, grade, rng, month, survey.rain)
   const marks = groundMarks(entries, grade)
   maps.marks = marks.map
@@ -1128,7 +1106,8 @@ export function landscape(scene, month, survey, maps) {
   buildSites(scene, month, terrain, maps, survey.rain)
   const map = deckTexture()
   piers(scene, map, survey.rain)
-  const patch = understory(scene, month, grade, occupied, survey, marks.worn)
+  const patch = understory(scene, month, grade, occupied, survey,
+    (x, z) => marks.worn(x, z) || maps.streets.paved(x, z))
   const nearby = scene.children.filter((mesh) => mesh.userData.shoreSection)
   return (position) => {
     patch(position)

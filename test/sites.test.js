@@ -39,6 +39,10 @@ test('beach pavement wraps the bend and leaves the adjoining gravel path open', 
   assert.equal(pavementCover(108, 984), 1)
   assert.equal(pavementCover(131, 979), 0.5)
   assert.ok(pavementCover(131.5, 979) < 0.5)
+  assert.equal(pavementCover(129, 979, true), 1.5)
+  assert.equal(pavementCover(133, 979, true), -0.5)
+  assert.equal(pavementCover(133, 979), 0)
+  assert.equal(pavementCover(32, 939, true), -1)
   assert.equal(pavementCover(32, 939), 0)
 })
 

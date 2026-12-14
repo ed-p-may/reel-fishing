@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { streetLayer } from './streets.js'
 import { docks, offset } from './lake.js'
 
 // A half-metre texel covers everything from the north launch to the
@@ -84,7 +85,7 @@ export function groundMarks(entries, grade) {
 
 // World-scale materials keep their grain across both terrain resolutions.
 // Use a second, rotated sample at a different scale to break tile landmarks.
-const layers = `
+const layers = streetLayer + `
 uniform vec3 grotto;
 uniform vec4 shadeAt, launch;
 uniform vec2 shadeSize;
@@ -117,7 +118,12 @@ const shading = `
   float sandCover=max(0.,habitat.y);
   float border=sandCover+.92*fringe+.76*(patchiness-.5);
   float beach=smoothstep(.21,.65,mix(sandCover,border,4.*sandCover*(1.-sandCover)));
-  float edge=2.*habitat.z-1.;
+  float street=roadMargin(st);
+  // Round the turns without extending the drive's paint onto the street.
+  float drive=2.*habitat.z-1.;
+  float flare=max(0.,1.-abs(drive-street)/3.)*smoothstep(-3.,-2.,min(drive,street));
+  float edge=clamp(max(drive,street)+.46*flare*flare,-1.,1.);
+  float streetPixel=max(fwidth(street),.001);
   float edgePixel=max(fwidth(edge),.001);
   float edgeWidth=clamp(.5*edgePixel,.021,.43);
   float verge=edge+.55*fringe+.35*(patchiness-.5);
@@ -171,7 +177,13 @@ const shading = `
     mat2 turn=mat2(.13,-.17,.17,.13);
     vec3 tar=textureGrad(pavement,st/5.+.029*distort,sx/5.,sz/5.).rgb;
     vec3 repairs=textureGrad(pavement,st*turn+.02*distort,sx*turn,sz*turn).rgb;
+    // Carry the asphalt past the two turns. Blend across deep seams in
+    // either sample so the same transverse break cannot repeat every 5 m.
+    float throat=max(smoothstep(86.,121.,u),smoothstep(91.,111.,st.x));
+    float connection=max(smoothstep(-2.9,-.34,street),throat*smoothstep(-1.,-.55,drive));
+    vec3 aggregate=max(tar,repairs);
     tar=mix(tar,repairs,smoothstep(.43,.56,broad+.34*(patchiness-.5)+.24*fringe));
+    tar=mix(tar,aggregate*.74+.055*gravel,connection);
     float chips=textureGrad(wash,st*3.4,sx*3.4,sz*3.4).r;
     float wear=clamp(.55+1.84*(fine-.2)+2.65*(chips-.2)+.26*(patchiness-.5),0.,1.);
     float shoulder=1.-smoothstep(.01,.21,edge+.35*fringe+.53*(chips-.17));
@@ -184,7 +196,7 @@ const shading = `
     vec3 asphalt=tar*vec3(1.04,.99,.91)+gravel*(.15-.12*crack);
     asphalt*=1.+crack*(.23-.61*crack);
     asphalt+=gravel*.31*pit*crack*(1.-crack);
-    if(u>-3. && u<176. && abs(r)<24.) {
+    if(u>-3. && u<176. && abs(r)<24. && habitat.z>0.) {
       asphalt*=1.-.14*track;
       float seam=u-3.12+.069*(pit-.5)+.118*(patchiness-.5);
       apron=road*(1.-smoothstep(-.42*pixel.x,.42*pixel.x,seam));
@@ -265,6 +277,47 @@ const shading = `
     asphalt*=1.-.65*(1.-smoothstep(.029,.094,lip));
     float weathering=textureGrad(wash,st*.056,sx*.056,sz*.056).g;
     asphalt*=1.+(1.-apron)*.53*clamp(weathering-.19,-.18,.37);
+    if(connection>0.){
+      // Frost splits the asphalt along the wheel paths. Filter thin
+      // cracks as they recede and break them up across repaired patches.
+      float wander=uneven(st*8.4+4.*patchiness)-.5;
+      float gap=street-1.03+.62*(broad-.5)+.24*(patchiness-.5)+.096*wander+.134*fringe+.065*(chips-.2);
+      float split=min(abs(gap),abs(gap+.27*(patchiness-.43)+.035*wander)+.017);
+      float fissure=1.-smoothstep(.005,.031+.42*streetPixel,split);
+      float erosion=.64*patchiness+.36*uneven(st*2.81)+.41*fringe+.14*wear;
+      fissure*=.045/(.045+.42*streetPixel)*smoothstep(.18,.57,erosion);
+      fissure*=1.-smoothstep(-.44,.5,drive);
+      // Tyres sweep wider than the verge on a turn.
+      float arc=max(street,drive)+1.25*flare*flare;
+      float offset=mix(1.27,1.61,smoothstep(-1.,1.,drive-street));
+      float wheel=1.-smoothstep(.09,.49,abs(abs(arc-offset)-.54)+.16*fringe+.12*(broad-.5));
+      float polish=1.+(.28*wear-.37)*wheel+.36*crack-.07*smoothstep(1.79,2.12,arc);
+      polish*=1.-.29*flare*erosion;
+      asphalt*=mix(1.,polish*(1.-.9*fissure),connection);
+      // Finer aggregate is pressed into the tyre sweep at the corners.
+      vec3 stone=textureGrad(wash,st*.88,sx*.88,sz*.88).rgb;
+      float corner=smoothstep(-2.8,-.35,min(drive,street));
+      float cut=verge+.09*(wear-.53)+.034*corner;
+      float grit=smoothstep(-.55,-.34,cut+.18*corner+.16*wander+.21*fringe);
+      float seam=1.-smoothstep(.009,.052+.45*edgePixel,abs(cut-.075));
+      asphalt*=1.-.58*seam*connection;
+      scatter=mix(scatter,grit*(1.-smoothstep(.02,.125+.4*edgePixel,cut))*smoothstep(-.87,-.47,edge),connection);
+      // Broad flecks, broken faces and darker recesses in the coarse stone.
+      vec2 cell=st*vec2(6.8,8.6)+fringe*.22;
+      vec2 seed=fract(floor(cell)*mat2(.27,.73,.59,.21));
+      vec2 pith=fract(cell)-.5+.48*(seed-.5);
+      float face=1.-smoothstep(.094,.22,length(pith)+.1*(chips-.16));
+      face*=1.-smoothstep(.02,.1,max(length(sx),length(sz)));
+      vec3 shoulderStone=stone*vec3(.91,.9,.92)*(.25+1.25*pit+.37*loose.r);
+      shoulderStone=mix(shoulderStone,vec3(.13,.12,.105)*max(.1,.4+seed.x+seed.y-3.*pith.y),face);
+      mixin=mix(mixin,shoulderStone*(1.-.43*rain),connection);
+      float rim=1.-smoothstep(.03,.37,lip);
+      float rolled=1.-smoothstep(.04,.43,abs(arc-offset+.43*(broad-.5)+.19*fringe));
+      float pooled=smoothstep(.17,.6,.55*weathering+.43*(loose.g-.14)+.15*rolled+.31*broad+.08*rim);
+      float coat=(.013+.38*rain)*(.19+.56*rolled*erosion+.76*pooled+.17*pit);
+      coat*=(.18+1.28*wear+.66*stone.g)*(.61+.49*erosion+.21*wheel);
+      sheen=mix(sheen,road*(1.-.84*scatter)*(1.-farBank)*coat*(.23+.64*grazing)*(1.-fissure),connection);
+    }
     groundColor=mix(mix(groundColor,asphalt,road),mixin,scatter*(.68+.32*pit));
   }
   if(habitat.y<0.) {
@@ -320,6 +373,8 @@ const shading = `
     shade+=1.-smoothstep(3.5,6.1,length(site.xz-grotto.xz));
     diffuseColor.rgb=silt*(.75+.38*broad+.14*ripples)*(1.-.71*shade);
   }
+  float distant=road*smoothstep(-.91,-.35,street)*smoothstep(.0,.12,site.y);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.106,.094)*habitat.w,distant);
   diffuseColor.rgb=mix(diffuseColor.rgb,groundColor,(1.-farBank)*smoothstep(-.18-.62*road,.01,site.y));
 `
 
@@ -338,6 +393,8 @@ export function paintGround(shader, maps, winter) {
     'marks',
   ])
     shader.uniforms[key] = { value: maps[key] }
+  shader.uniforms.streets = { value: maps.streets.map }
+  shader.uniforms.roadGrid = { value: maps.streets.frame }
   shader.uniforms.dormant = { value: winter ? 1 : 0 }
   shader.vertexShader =
     'attribute vec4 cover; varying vec4 habitat;\n' +

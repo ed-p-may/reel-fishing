@@ -142,12 +142,14 @@ function parkingMargin(x, z) {
 
 // Interpolate signed distances across a two-metre shoulder. Only the
 // main beach drive is paved. The adjoining gravel path stays unpainted.
-export function pavementCover(x, z) {
+// The shader needs three metres each way for curved turns and wheel wear.
+export function pavementCover(x, z, extended = false) {
   let margin
   if (west(x, z)) margin = driveMargin(uphill(x, z), across(x, z))
   else if (east(x, z)) margin = Math.max(pathMargin(x, z, roads[0], 3.45), parkingMargin(x, z))
-  else return 0
-  return clamp(0.5 + 0.5 * margin)
+  else margin = -3
+  const cover = 0.5 + 0.5 * margin
+  return extended ? Math.min(2, Math.max(-1, cover)) : clamp(cover)
 }
 
 export function surface(x, z, h, winter) {
