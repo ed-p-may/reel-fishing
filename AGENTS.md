@@ -1,18 +1,18 @@
 # Working on Reel Fishing
 
-This private project is a local, third-person fishing game for Lincoln. Stockbridge Bowl is the first playable lake. Preserve the quiet pace, accurate lakebed, natural light and responsive fishing controls.
+This private project is a local, third-person fishing game for Lincoln. The only game target is the Apple Silicon Mac app, built with Godot 4.8 and C# on .NET 10. Stockbridge Bowl is the first playable lake. Preserve the quiet pace, accurate lakebed, natural light and responsive fishing controls.
 
 ## Start here
 
 - Read the [context index](context/README.md) and the page relevant to the change. The [player guide](README.md) owns the controls, source references and asset rebuild recipes.
-- For planned work, start with [planning status](planning/STATUS.md).
+- For planned work, start with [planning status](planning/STATUS.md). Archived plans describe past builds and decisions. Use the current [technical stack](context/TECH-STACK.md) for commands and prerequisites.
 - For one-model graphics reviews and upgrades, use [`$reel-asset-upgrade`](.agents/skills/reel-asset-upgrade/SKILL.md) and the [graphics notes](context/GRAPHICS.md).
 - Check `git status --short` and inspect the affected code and tests. Preserve unrelated local work. A proposed next topic in the notes is not an assignment.
 - Keep edits focused. Follow the C# and Godot conventions in `godot/`. Keep simulation code testable without the editor.
 
 ## Local loop
 
-Follow the [Mac setup](context/TECH-STACK.md#mac-build) and work from the project root.
+Work from the repository root. Follow the [Mac setup](context/TECH-STACK.md#mac-build). The project opens at [godot/project.godot](godot/project.godot). Run `tools/mac.sh import` before the first editor session. The `run` command includes that step.
 
 ```sh
 tools/mac.sh test
@@ -20,7 +20,7 @@ tools/mac.sh run
 tools/mac.sh export
 ```
 
-Open `dist/Reel Fishing.app` separately. Use `tools/mac.sh package` for a local ZIP. Keep staged inputs in `godot/data/` and private studies outside `godot/`. Keep startup, fishing, guides and saves available offline. Weather is the sole live service.
+Open `dist/Reel Fishing.app` separately. Use `tools/mac.sh package` for a local ZIP. Edit source inputs in `data/`. The `import` and `run` commands replace `godot/data/`. Keep captures and private studies outside `godot/`. Keep startup, fishing, guides and saves available offline. Weather is the sole live service.
 
 ## Protect the game and its inputs
 

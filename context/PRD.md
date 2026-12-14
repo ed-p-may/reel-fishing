@@ -2,7 +2,7 @@
 
 ## Experience
 
-Give Lincoln a familiar stretch of the Berkshires to explore at his own pace. He should recognize the approach to the water, read a drop-off, choose a lure, feel a strike and get a good look at the fish. The lake should also be a pleasant place to stand still. Prioritize water, light, believable movement and quiet surroundings.
+The game runs locally on an Apple Silicon Mac with keyboard and mouse or trackpad. Give Lincoln a familiar stretch of the Berkshires to explore at his own pace. He should recognize the approach to the water, read a drop-off, choose a lure, feel a strike and get a good look at the fish. The lake should also be a pleasant place to stand still. Prioritize water, light, believable movement and quiet surroundings.
 
 The first level is **Stockbridge Bowl in Stockbridge, Massachusetts**, near Lenox. The longer-term idea is a series of real Berkshire lakes. Validate this one before generalizing the engine.
 

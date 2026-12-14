@@ -2,7 +2,7 @@
 
 ## From launch to frame
 
-[project.godot](../godot/project.godot) opens [Bowl.tscn](../godot/Bowl.tscn). [Bowl.cs](../godot/Bowl.cs) initializes the lake, camera, sky, scene and player. [Fishing.cs](../godot/Fishing.cs) coordinates input, movement, casting and panels. The simulation also runs in the [plain .NET checks](../native-tests/README.md). Keep controlled clocks and rolls in those checks or isolated studies.
+[project.godot](../godot/project.godot) opens [Bowl.tscn](../godot/Bowl.tscn). [Bowl.cs](../godot/Bowl.cs) initializes the lake, camera, sky, scene and player. [Fishing.cs](../godot/Fishing.cs) coordinates input, movement, casting and panels. The [test project](../native-tests/Checks.csproj) compiles the platform-independent simulation files directly. Keep Godot nodes, rendering and input in the scene layer so the same simulation code runs under the [plain .NET checks](../native-tests/README.md). Keep controlled clocks and rolls in those checks or isolated studies.
 
 ## Coordinates and units
 
@@ -19,7 +19,7 @@
 
 Use [Solar.cs](../godot/Solar.cs) for celestial positions and Eastern time. [Weather.cs](../godot/Weather.cs) handles live observations, cache age and offline fallback independently of the rendering loop.
 
-## Native first catch
+## Casting, fish and catches
 
 [Fishing.cs](../godot/Fishing.cs) handles the third-person camera, input and prompts. [Walker.cs](../godot/Walker.cs) owns distance, gait phase, running stamina and transitions between land and water. [Casting.cs](../godot/Casting.cs) handles pier clearance and the six lures from charge through retrieval, bite, fight and catch. Both are plain C# and use the lake coordinates above. The line length and pier clearance are in metres. Depth and bed readings are in feet. `CastState.Fish` means the lure is in the water.
 
@@ -29,7 +29,7 @@ The catch transition writes one record to [CatchBook.cs](../godot/CatchBook.cs).
 
 [Angler.cs](../godot/Angler.cs) stores the GLB’s global rest transforms before making each joint independent. Drive limbs in body space. Solve the elbows in metres to account for Lincoln’s nonuniform scale. [Tackle.cs](../godot/Tackle.cs) supplies the rotating crank target and the flexed tip. The rendered line and lure share one sampled path. [LakeAudio.cs](../godot/LakeAudio.cs) takes heel contacts, cast events and retrieve speed from the simulation. Losing focus clears held input, cancels only an unfinished charge and silences active voices. Tab explicitly resets the line and switches camera controls.
 
-## Native field guide
+## Menus and field guide
 
 [FieldDesk.cs](../godot/FieldDesk.cs) routes the menus and clears held inputs and playback on entry. [Bowl.cs](../godot/Bowl.cs) suspends world updates while reading or unfocused. Returning restores the cast with the reel stopped and refreshes Eastern time. The tackle box can replace a lure by bringing the line in. Fishing notes can only equip with the line in.
 
@@ -39,28 +39,28 @@ The catch transition writes one record to [CatchBook.cs](../godot/CatchBook.cs).
 
 [Reader.cs](../godot/Reader.cs) displays [local chapters](../godot/reader/articles.json) with chapter IDs as cross-reference targets. The historical lake section, runoff and strike plates are static illustrations from the original book. Temperature and oxygen rows use the water state when the guide opens. [Portrait.cs](../godot/Portrait.cs) renders copies of tackle and specimens in separate viewports. Only focused or hovered lures animate, subject to the Mac Reduce Motion preference.
 
-## Native water and sky
+## Rendering water and sky
 
-[Bowl.cs](../godot/Bowl.cs) drives the free camera. It updates [Solar.cs](../godot/Solar.cs) once per second using UTC instants, and schedules [asynchronous observations](TECH-STACK.md#mac-build) separately. [LakeView.cs](../godot/LakeView.cs) shares refracted directions, angular radii, the moon’s illumination and the sidereal rotation with the shaders. Wave animation advances on frame time.
+[Bowl.cs](../godot/Bowl.cs) drives the free camera. It updates [Solar.cs](../godot/Solar.cs) once per second using UTC instants, and schedules [asynchronous weather updates](../godot/Weather.cs) separately. [LakeView.cs](../godot/LakeView.cs) shares refracted directions, angular radii, the moon’s illumination and the sidereal rotation with the shaders. Wave animation advances on frame time.
 
 - Layer 1 contains sky, terrain, dry Lincoln, tackle and the above-water [pier](../godot/Pier.cs). The mirrored camera looks across Y = 0 with inverted up, clips submerged terrain in the ground shader and sees only layer 1. The immersed rig, line, submerged post lengths, water, precipitation and the submerged pass are on layer 2. The reflected viewport scales to 72% of the rendered image with a 1,100 px width cap. A four-sample filter softens the reflection. Depth and plant textures carry numerical values, so they skip color-space conversion.
 - Keep the survey datum fixed at zero. In the last 5 mm of approach the rendered sheet stays just ahead of the near plane. Underwater, disable the mirror and the sheet. [Dive.gdshader](../godot/Dive.gdshader) reconstructs the first opaque hit from Forward+ reverse-Z depth and attenuates scene color over the shorter path to that hit or the water ceiling. Opaque geometry therefore occludes the bright surface. Immersion also requires the camera to be over the lake footprint because some distant terrain falls below datum.
 
 ## Seasonal diagrams
 
-The Mac build runs [Seasonal.cs](../native-tests/Seasonal.cs) after terrain and dock initialization. The native build writes `data/seasons.bin` into the staged inputs only. [SeasonPlates.cs](../godot/SeasonPlates.cs) reads two quartile bytes followed by 40 × 54 north-up density bytes per season in species order. Each month uses a fresh Population with seasonal defaults, 25% cloud, a 3 mph breeze and the sun at Eastern noon on the 15th of that month in 2026. Advance by zero seconds in adjacent 228 m blocks so each home cell is counted once. Keep this spacing aligned with Population.advance. Only positions within the main Bowl map count.
+The build runs [Seasonal.cs](../native-tests/Seasonal.cs) after terrain and dock initialization. [Program.cs](../native-tests/Program.cs) passes the staging directory when importing or exporting. Only that staged copy receives `seasons.bin`. [SeasonPlates.cs](../godot/SeasonPlates.cs) reads two quartile bytes followed by 40 × 54 north-up density bytes per season in species order. Each month uses a fresh Population with seasonal defaults, 25% cloud, a 3 mph breeze and the sun at Eastern noon on the 15th of that month in 2026. Advance by zero seconds in adjacent 228 m blocks so each home cell is counted once. Keep this spacing aligned with `Population.Advance`. Only positions within the main Bowl map count.
 
 Pool individual fish from three months per season. Both the smoothed 40 m grid and the rounded depth quartiles use those same fish. Normalize colors separately per map. The bars share a depth scale. The book clips the grid to the survey shoreline and island and never reads the player's population. Review the short habitat labels against the maps after ecology changes.
 
 ## Swimming and diving
 
-On Mac, [Swimmer.cs](../godot/Swimmer.cs) tracks immersion separately from dive depth. Start swimming past 1.33 m and resume wading at 1.21 m to avoid flickering between poses. Only forward motion in water deeper than 2.15 m can start a dive. Breath recovers at the surface while swim stamina continues to drain. Running out of air under a roof sends Lincoln toward the nearer opening. Exhaustion resets the walker at the ramp and leaves the catch book alone.
+[Swimmer.cs](../godot/Swimmer.cs) tracks immersion separately from dive depth. Start swimming past 1.33 m and resume wading at 1.21 m to avoid flickering between poses. Only forward motion in water deeper than 2.15 m can start a dive. Breath recovers at the surface while swim stamina continues to drain. Running out of air under a roof sends Lincoln toward the nearer opening. Exhaustion resets the walker at the ramp and leaves the catch book alone.
 
 [SwimPose.cs](../godot/SwimPose.cs) follows the 1.8 s stroke clock. The animated hands and ankles drive local surface displacement in world space. [Diving.cs](../godot/Diving.cs) handles the camera and gauges. [LakeAudio.cs](../godot/LakeAudio.cs) filters sound as the listener submerges.
 
 ### Underwater discoveries
 
-The Mac [discovery volumes](../godot/Discoveries.cs) constrain swimming, escape and camera placement independently of the survey. Keep those volumes out of bed and lure depth calculations. [DiveWorld.cs](../godot/DiveWorld.cs) places the nine sites from the shared models and animates the chest. Its open state lasts for the session. [Benthos.cs](../godot/Benthos.cs) builds nearby 8 m patches using the lake grade and habitat. Seed by patch so revisiting a patch reproduces the same cover.
+The [discovery volumes](../godot/Discoveries.cs) constrain swimming, escape and camera placement independently of the survey. Keep those volumes out of bed and lure depth calculations. [DiveWorld.cs](../godot/DiveWorld.cs) places the nine sites from the shared models and animates the chest. Its open state lasts for the session. [Benthos.cs](../godot/Benthos.cs) builds nearby 8 m patches using the lake grade and habitat. Seed by patch so revisiting a patch reproduces the same cover.
 
 ## Sound timing
 
@@ -70,7 +70,7 @@ Sound follows Lincoln’s position and camera bearing. The closest visible goose
 
 ## Boats and hand contact
 
-On Mac, [Lake.cs](../godot/Lake.cs) sites 43 piers at shoreline crossings. Walking, casting, navigation and [pier meshes](../godot/Pier.cs) use the same positions. [Fleet.cs](../godot/Fleet.cs) places the fixed first rowboat and reserves randomized berths for the rest of the [fleet](BOATS.md), deeper drafts first. It checks both sides as needed and keeps a 32 m departure lane clear, including summer swim restrictions. Check center depth in feet, six hull samples for obstructions and both hulls’ axes for overlap. [Rowboat.cs](../godot/Rowboat.cs) controls the current craft, stance and transfers. Translation uses steps of at most 0.22 m. A legal step ashore must leave Lincoln within the 4.35 m boarding radius.
+[Lake.cs](../godot/Lake.cs) sites 43 piers at shoreline crossings. Walking, casting, navigation and [pier meshes](../godot/Pier.cs) use the same positions. [Fleet.cs](../godot/Fleet.cs) places the fixed first rowboat and reserves randomized berths for the rest of the [fleet](BOATS.md), deeper drafts first. It checks both sides as needed and keeps a 32 m departure lane clear, including summer swim restrictions. Check center depth in feet, six hull samples for obstructions and both hulls’ axes for overlap. [Rowboat.cs](../godot/Rowboat.cs) controls the current craft, stance and transfers. Translation uses steps of at most 0.22 m. A legal step ashore must leave Lincoln within the 4.35 m boarding radius.
 
 [Rowing.cs](../godot/Rowing.cs) drives the stern-facing turn, paddle strokes, sliding helm seat and blade immersion. The oars, paddle grips and wheel use hull-local targets. The fish/ski seat slides back 0.62 m for a standing cast. Its consoles stay fixed. [Angler.cs](../godot/Angler.cs) solves contact in Lincoln’s scaled body frame. Keep seat and drive independent so Lincoln can stay seated while the blades fold. [Landing.cs](../godot/Landing.cs) turns him toward an open gunwale and returns the fish there without moving the hull. [LakeView.cs](../godot/LakeView.cs) and [LakeAudio.cs](../godot/LakeAudio.cs) read the same blade pressures. Engine loops follow commanded travel and actual speed relative to each boat’s boost speed. The utility outboard runs under Shift. Wash scales with beam and the propeller trail starts aft of the transom at speed. Normal window close stops playback before the audio server exits.
 

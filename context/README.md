@@ -1,6 +1,15 @@
 # Reel Fishing project map
 
-Start with [AGENTS.md](../AGENTS.md) for the local workflow. Choose a page by the question you need to answer.
+Reel Fishing is a Godot 4.8 C# game for Apple Silicon Macs. The project uses .NET 10 and Forward+ on Metal. Work from the repository root using [tools/mac.sh](../tools/mac.sh). See [AGENTS.md](../AGENTS.md) for the local workflow.
+
+## Where to start
+
+- For a fresh checkout, follow [Mac setup](TECH-STACK.md#mac-build). Run `tools/mac.sh test` for simulation checks or `tools/mac.sh run` to import and play.
+- For gameplay, start at [Bowl.tscn](../godot/Bowl.tscn), [Bowl.cs](../godot/Bowl.cs) and [Fishing.cs](../godot/Fishing.cs). For a specific mechanic, use the [architecture map](ARCHITECTURE.md).
+- Edit [runtime inputs](../data/) and [Blender sources](../assets/) in place. The generated `godot/data/` is disposable. The [coverage guide](../native-tests/README.md) distinguishes automated checks from play tests.
+- For current work, read [planning status](../planning/STATUS.md). The archive records completed work. Its commands, tool versions and evidence apply to those builds.
+
+## Reference
 
 | Question | Read |
 | --- | --- |
@@ -14,11 +23,9 @@ Start with [AGENTS.md](../AGENTS.md) for the local workflow. Choose a page by th
 | How do I review or upgrade one model or texture? | [Art direction and graphics review](GRAPHICS.md) and [`$reel-asset-upgrade`](../.agents/skills/reel-asset-upgrade/SKILL.md) |
 | What can each boat do and how do I edit it? | [Fleet and visual references](BOATS.md) |
 | Which choices have we settled and why? | [Decisions](DECISIONS.md) |
-| How do I run the Mac game? | [Build and checks](TECH-STACK.md#mac-build) · [Migration record](../planning/archive/godot-port/STATUS.md) |
+| How do I package, update or recover the game? | [Build commands](TECH-STACK.md#mac-build) · [Delivery and recovery](TECH-STACK.md#delivery-and-recovery) |
 | How do I play? Which real-world sources informed the lake? | [Controls](../README.md#a-first-cast) and [source notes](../README.md#what-corresponds-to-the-lake) |
 
-## Current handoff
+## Play review
 
-Ed accepted the M1 Max build for local play. The [delivery check](TECH-STACK.md#delivery-and-recovery) on Lincoln’s Mac is deferred.
-
-The [game](ARCHITECTURE.md#native-first-catch) opens with Lincoln beside the [wooden rowboat](ARCHITECTURE.md#boats-and-hand-contact). Press M for the depth chart, fishing notes and travel. Jump to the dock (1), ramp (2) or Town Beach (3), leaving your boat behind. The [shoreline](ARCHITECTURE.md#shore-detail) follows the seasons. All [33 boats](BOATS.md) are playable. Press E to board or go ashore and C to sit or stand on the fish/ski boat. Press J to jump overboard and hold W while aiming down to [dive](ARCHITECTURE.md#swimming-and-diving). Choose tackle with T, see the [notes and profile](ARCHITECTURE.md#native-field-guide) with B and revisit a catch with L. G opens the field guide, I opens Lake Ecology and N toggles sound. Tab switches to the free camera. See [player controls](../README.md#a-first-cast). Keep the current face and standing proportions as the baseline. [Character notes](../README.md#editing-lincoln) cover rig changes and deferred refinements.
+The M1 Max is the local test machine. The [delivery check](TECH-STACK.md#delivery-and-recovery) on Lincoln’s Mac is deferred. Preserve the approved face and standing proportions when working on the [character rig](../README.md#editing-lincoln).

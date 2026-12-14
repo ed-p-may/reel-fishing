@@ -14,7 +14,7 @@ Use the [boat controls](../README.md#boats) and [hand contact notes](ARCHITECTUR
 
 The starting rowboat stays at the fishing dock when the game loads. Other berths are randomized, with the single dual-console at least 580 m from the start. The 38 additional piers use estimated positions near mapped homes. The local photo guide at `reference_images/boats/index.html` pairs the seven game views with 26 reference photos and credits. Keep it outside the bundle and Git.
 
-[FleetModels.cs](../godot/FleetModels.cs) shares the imported hull meshes and finishes between berths. It builds the moving oars, single and double paddles and routes the moorings to the matching cleats. [Marine.gdshader](../godot/Marine.gdshader) uses the exported vertex colors and mirrored ash for varnish and decking, with separate rain response by finish. Glass, matte and fabric retain their imported materials. See [native hand contact](ARCHITECTURE.md#boats-and-hand-contact) and the [fleet checks](../planning/archive/godot-port/STATUS.md#phase-06-results).
+[FleetModels.cs](../godot/FleetModels.cs) shares the imported hull meshes and finishes between berths. It builds the moving oars, single and double paddles and routes the moorings to the matching cleats. [Marine.gdshader](../godot/Marine.gdshader) uses the exported vertex colors and mirrored ash for varnish and decking, with separate rain response by finish. Glass, matte and fabric retain their imported materials. See [hand contact](ARCHITECTURE.md#boats-and-hand-contact) and the [fleet checks](../native-tests/README.md#fleet-and-docks).
 
 ## Editing the fleet
 

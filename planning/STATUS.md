@@ -5,4 +5,4 @@
 - AUTHOR: Codex
 - ISSUE: none (local migration requested by Ed)
 
-No active implementation phase. The [Godot migration](archive/godot-port/STATUS.md#phase-11-results) is complete locally. The [delivery test on Lincoln’s Mac](../context/TECH-STACK.md#delivery-and-recovery) is deferred until the device and transfer route are known.
+No active implementation phase. The [Godot game](../context/README.md) is on `main`. See the [migration archive](archive/godot-port/STATUS.md#phase-11-results) for historical checks. The [delivery test on Lincoln’s Mac](../context/TECH-STACK.md#delivery-and-recovery) is deferred until the device and transfer route are known.

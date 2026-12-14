@@ -21,7 +21,7 @@ Test each of the six species independently. A case passes when all three reviewe
 | K | Winter | Open water, clear ice vs snow dimming, oxygen, and slow movement |
 | L | Lure encounter | Target depth, visibility, size, retrieve speed, pauses, refusal, and blank casts |
 
-Verify seasonal transitions, casting and landing flows, weather refreshes, offline fallbacks, survey visibility, and Metal frame rate across these cases. Keep gameplay on live local clock and weather without user time overrides.
+Verify seasonal transitions, casting and landing flows, weather refreshes, offline fallbacks, survey visibility, and Metal frame rate across these cases. Keep gameplay on current Eastern time and lake weather.
 
 ## How the simulation works
 
@@ -46,14 +46,12 @@ Verify seasonal transitions, casting and landing flows, weather refreshes, offli
 
 The [comparison report](factual-audit.md) separates historical calibration targets from additional profiles and simulated fishing effort. Regional studies guide relative behavioral shifts rather than exact catch numbers. Fish densities, swimming speeds, sight ranges, shade strength, lure appeal, and strike odds are gameplay estimates. Rain totals do not measure stream flow, air temperature does not measure water temperature, and the water column lacks real hydrodynamic or nutrient physics.
 
-## Verification on December 13, 2026
+## Checking changes
 
-Run `tools/mac.sh ecology check` for the [comparison protocol and results](factual-audit.md) and [independent field checks](field-validation.md). The field validation pass added four tests (119 passed in total) and preserved the A–L results. The harness runs independently of the build, with 26 weather and season variants across A–K and 300 ordinary casts in L. In the earlier 110-test pass, the standalone game ran offline in Chrome WebGL 2 at desktop and narrow sizes. A separate launch with current Eastern time retrieved live weather. Checks covered the guide, six species, map books, tackle selection, contours and returning to a cast. A separate controlled browser fixture exercised route cycles, a weather change, landing, release and the log with a forced strike roll. The earlier panel scores below apply only to that earlier build.
+Run `tools/mac.sh test` for resident movement, lure response, missed bites, fights, release and persistence. Run `tools/mac.sh ecology check` for the [calibration](factual-audit.md), [independent field comparisons](field-validation.md) and simulated effort. Inspect the case results for each species. A fixed strike roll can verify a landing but cannot establish a natural catch rate. Keep physical observations separate from simulation replays.
 
-## Verification on December 12, 2026
+For a visual check, compare fish positions underwater and in the cast profile during the same retrieve. Check movement while the lure sinks, pause and resume, and verify that a released fish cannot immediately take the lure again. Use a private build for controlled dates and weather.
 
-The fifth council review reached at least 9/10 for all six species across cases A through L (Claude Sonnet filled the Gemini seat because Gemini could not read the new files). Ratings confirm internal consistency against the briefs rather than real-world fish locations.
+## Known simplifications
 
-- All 80 project tests passed, including 27 ecology tests. A July night regression tracked 801 trout at one-second steps for a full minute without losing or duplicating fish, and 50 ms checks verified headings, speed limits, and dawn/dusk transitions.
-- The original build ran in Chrome offline and with live Open-Meteo weather. Controlled checks sampled 25 condition sets across A through K, plus depth errors and takes across all six species in L (a forced zero roll verified the hook, fight, landing, and log flow without testing natural strike rates).
-- Known simplifications: plant cover updates in monthly steps, weather refreshes can shift group placements, detection uses light at the fish rather than lure-vs-background contrast, spawning perch still take a nighttime feeding penalty while moving, and summer perch climb slopes more often than they suspend far off bottom.
+Plant cover updates in monthly steps, weather refreshes can shift group placements, detection uses light at the fish rather than lure-vs-background contrast, spawning perch still take a nighttime feeding penalty while moving, and summer perch climb slopes more often than they suspend far off bottom.

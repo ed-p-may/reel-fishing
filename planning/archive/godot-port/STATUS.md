@@ -5,20 +5,20 @@
 - AUTHOR: Codex
 - ISSUE: none (local planning request, no migration issue filed)
 
-**Complete on the local branch.** Ed approved the M1 Max build and authorized [browser retirement](#phase-11-results) before testing Lincoln’s laptop. The [delivery check](../../../context/TECH-STACK.md#delivery-and-recovery) is deferred. No Apple submission or distribution.
+**Merged to main.** Use the [current project map](../../../context/README.md) for development. The phase notes below describe earlier builds and checks. Ed approved the M1 Max build and authorized [browser retirement](#phase-11-results) before testing Lincoln’s laptop. The [delivery check](../../../context/TECH-STACK.md#delivery-and-recovery) is deferred. No Apple submission or distribution.
 
 | Phase | State | Evidence or remaining decision |
 | --- | --- | --- |
 | 00 Reference | Complete | [Browser baseline](#phase-00-results) at `ea742ff` and final private recovery tag at `68f6e3a`. |
-| 01 Mac build | Implemented on branch | Ed approved the [terrain preview](#phase-01-results) and authorized Phase 02. Local changes remain uncommitted. |
-| 02 Water and sky | Implemented on branch | Ed approved the [water and sky preview](#phase-02-results) and authorized Phase 03. |
-| 03 First cast | Implemented on branch | Ed approved the [dock and cast preview](#phase-03-results) and authorized Phase 04. |
-| 04 First catch | Implemented on branch | Ed approved the [first catch preview](#phase-04-results) and authorized Phase 05. |
-| 05 Rowboat | Implemented on branch | Ed approved the [rowboat preview](#phase-05-results) and authorized Phase 06. |
-| 06 Fleet | Implemented on branch | Ed approved the [fleet preview](#phase-06-results) and authorized Phase 07. |
-| 07 Swimming and diving | Implemented on branch | Ed approved the [swimming and diving preview](#phase-07-results) and authorized Phase 08. |
-| 08 Shoreline | Implemented on branch | Ed approved the [shoreline preview](#phase-08-results) and authorized Phase 09. |
-| 09 Learning the lake | Implemented on branch | Ed approved the [guide and controls](#phase-09-results) and authorized Phase 10. |
+| 01 Mac build | Merged to main | Ed approved the [terrain preview](#phase-01-results) and authorized Phase 02. Local changes remain uncommitted. |
+| 02 Water and sky | Merged to main | Ed approved the [water and sky preview](#phase-02-results) and authorized Phase 03. |
+| 03 First cast | Merged to main | Ed approved the [dock and cast preview](#phase-03-results) and authorized Phase 04. |
+| 04 First catch | Merged to main | Ed approved the [first catch preview](#phase-04-results) and authorized Phase 05. |
+| 05 Rowboat | Merged to main | Ed approved the [rowboat preview](#phase-05-results) and authorized Phase 06. |
+| 06 Fleet | Merged to main | Ed approved the [fleet preview](#phase-06-results) and authorized Phase 07. |
+| 07 Swimming and diving | Merged to main | Ed approved the [swimming and diving preview](#phase-07-results) and authorized Phase 08. |
+| 08 Shoreline | Merged to main | Ed approved the [shoreline preview](#phase-08-results) and authorized Phase 09. |
+| 09 Learning the lake | Merged to main | Ed approved the [guide and controls](#phase-09-results) and authorized Phase 10. |
 | 10 Accept the Mac app | Complete | [Local ZIP and recovery verified](#phase-10-results). Ed accepted the M1 Max build for cutover and deferred the second Mac. |
 | 11 Retire browser | Complete | [Clean Mac build and recovery proof](#phase-11-results) on `codex/godot-11-cutover`. |
 
@@ -145,10 +145,14 @@ Check the Codex usage tool before resuming, around each bounded assignment and a
 
 Ed accepted local play and explicitly moved testing on Lincoln’s Mac after browser retirement. That deferral also leaves real transfer, first launch, audio, trackpad, sleep and wake, and performance on that device unverified. The local ZIP remains ad hoc signed. Gatekeeper rejected its distribution assessment. No security settings changed.
 
-- **Recovery before removal.** Private annotated `browser-final` resolves to `68f6e3a70d59e5bbdaeb6ca4c3c287f56caa0219`. Only that tag was pushed. GitHub main stayed at `ea742ff`. Independent restores from GitHub and a private Git bundle passed all 164 tests and 29 SHA-256 checks. Chrome 159 ran each rebuilt standalone file offline at 1920 × 1080 and returned from the chart with no errors. The original local HTML matched byte for byte. The existing rowboat worktree was clean and already included.
+- **Recovery before removal.** Private annotated `browser-final` resolves to `68f6e3a70d59e5bbdaeb6ca4c3c287f56caa0219`. At that checkpoint only the tag had been pushed and GitHub main was still at `ea742ff`. Independent restores from GitHub and a private Git bundle passed all 164 tests and 29 SHA-256 checks. Chrome 159 ran each rebuilt standalone file offline at 1920 × 1080 and returned from the chart with no errors. The original local HTML matched byte for byte. The existing rowboat worktree was clean and already included.
 - **Isolation.** `b22fe62` records the accepted port before cleanup. The subsequent cutover removes the browser runtime, dependency files, build, tests and one-time converters. The standalone launcher, dependency cache and throwaway water project were retired locally. The current build uses tracked fish and shore assets, independent C# seasonal maps and field checks, original grids and editable Blender sources. [Recovery recipes](CUTOVER.md#historical-recovery) stay in history.
 - **Mac checks.** A clean checkout from the Git index with no browser runtime, private studies, Node or pnpm on PATH passed `tools/mac.sh test`, `import`, `ecology check`, `export` and `package`. The optional private trip comparison had no input. The 0.11.0 build 11 arm64 ZIP SHA-256 is `f28cdbf4c3cf228c4a0004900148dc35d15c5e4f0612d86aa11034f0628f9ed0`. Strict signature verification passed. The 203 installed files matched the extracted archive. The 226 resource paths matched Phase 10.
 - **Save proof.** An isolated offline replay completed 36 checks including a 21-inch bass, save and release. Opened that record in 3D on 0.10.0, replaced the app with the extracted 0.11.0, relaunched for offline casting, reading and travel, then restored 0.10.0 and opened the same fish. The save stayed byte-identical. The updated app also launched normally on the M1 Max. Evidence and the previous ZIP are private in `_private/godot-port/11/`. No personal catches were needed.
+
+## Integration
+
+The fast-forward into `main` preserves the accepted native snapshot (`b22fe62`) and isolated retirement (`3805d7f`). The recovery tag remains at `68f6e3a`. It contains the original asset converters. The reference terrain sampling script is available at `b22fe62:native-tests/generate.mjs`. Keep any historical checkout separate from the current game.
 
 ## Evidence at scoping
 

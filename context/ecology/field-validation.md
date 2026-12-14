@@ -1,6 +1,6 @@
 # Stockbridge Bowl field validation
 
-December 13, 2026 · [Issue 7](https://github.com/ed-p-may/reel-fishing/issues/7) remains open · [Earlier calibration and replay instructions](factual-audit.md)
+December 13, 2026 · [Issue 7](https://github.com/ed-p-may/reel-fishing/issues/7) remains open · [Calibration and replay instructions](factual-audit.md)
 
 **Keep the current parameters.** Two independent June visits show a large oxygen error in opposite directions. A single seasonal adjustment would improve one year at the expense of the other. Local size measurements cover two species. Abundance, angler catch rates and the recovery of the Lily Brook plume still lack comparable field samples.
 

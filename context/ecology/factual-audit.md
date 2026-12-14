@@ -8,7 +8,7 @@ The revised model fits winter surface saturation and removes an unsupported summ
 
 ## Repeat the comparison
 
-With the [Mac setup](../TECH-STACK.md#mac-build), run `tools/mac.sh ecology check` from the project root. [CalibrationChecks.cs](../../native-tests/CalibrationChecks.cs) and [TripsChecks.cs](../../native-tests/TripsChecks.cs) keep the observations, weather cases, locations and seeds outside the game. The historical before-and-after procedure is preserved in this document at the `browser-final` tag. No personal log or clock override enters the app.
+With the [Mac setup](../TECH-STACK.md#mac-build), run `tools/mac.sh ecology check` from the project root. To compare revisions, run that command in each clean checkout with identical inputs and compare the two logs. [CalibrationChecks.cs](../../native-tests/CalibrationChecks.cs) and [TripsChecks.cs](../../native-tests/TripsChecks.cs) keep the observations, weather cases, locations and seeds outside the game. No personal log or clock override enters the app.
 
 ## Water comparisons
 

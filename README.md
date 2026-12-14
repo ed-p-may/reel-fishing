@@ -2,7 +2,7 @@
 
 Double-click **Reel Fishing.app**. Start at the public dock on Stockbridge Bowl. You can play offline. The lake follows Eastern time and uses current weather when available. Press **?** for controls or **Command + Q** to quit.
 
-For a local ZIP or a fresh checkout, see [Development](#development). Use [the project map](context/README.md) for the simulation, art and build notes.
+For a local ZIP or a fresh checkout, see [Development](#development). Reel Fishing uses Godot 4.8, C# and .NET 10 on Apple Silicon. The [project map](context/README.md) covers the simulation, art and build process.
 
 ## A first cast
 

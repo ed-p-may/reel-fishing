@@ -1,6 +1,6 @@
 # Shore materials
 
-The standalone build embeds these local WebP derivatives. All sources are from [Poly Haven](https://polyhaven.com/license) under CC0. These are generic surface samples. No private reference photographs are required to build or play.
+Godot imports these WebP textures into the Mac app. All sources are from [Poly Haven](https://polyhaven.com/license) under CC0. These are generic surface samples. No private reference photographs are required to build or play.
 
 | Source | Diffuse edge in px | OpenGL normal edge in px |
 | --- | ---: | ---: |

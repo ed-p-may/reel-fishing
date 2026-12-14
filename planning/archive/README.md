@@ -7,4 +7,4 @@
 
 | Plan | Date | Outcome | Issue |
 | --- | --- | --- | --- |
-| [godot-port](godot-port/STATUS.md#phase-11-results) | 2026-12-14 | Godot is the sole game on the local cutover branch. Testing on Lincoln’s Mac is deferred. | None opened |
+| [godot-port](godot-port/STATUS.md#phase-11-results) | 2026-12-14 | Godot is the sole game on `main`. Testing on Lincoln’s Mac is deferred. | None opened |
