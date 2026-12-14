@@ -6,6 +6,8 @@ import { pierWalk, walkRuns, walkTufts } from '../src/pier-walk.js'
 import { timber } from '../src/timber.js'
 import { accessHeight, beachStart, rampStart, patches, ramp, leftEdge, rightEdge, pavementCover, uphill, across } from '../src/access.js'
 import { height, depth, initLake, siteDocks, start, offset } from '../src/lake.js'
+import { sod } from '../src/sod.js'
+import { groundMarks, rootMounds } from '../src/ground.js'
 import { buildSites, obstructed } from '../src/sites.js'
 import { Fishing } from '../src/fishing.js'
 
@@ -15,6 +17,41 @@ initLake(
   ).buffer,
 )
 siteDocks()
+
+test('cut turf stays clear of slabs, paths and paving, and returns in the same places', () => {
+  const scene = new Scene()
+  const marks = groundMarks([], height)
+  const update = sod(scene, false, height, marks, { value: 0 })
+  const mesh = scene.children[0]
+  const pose = offset(ramp, -10, -12)
+  const runs = walkRuns()
+  update(pose)
+  assert.ok(mesh.count > 100)
+  const matrix = new Matrix4()
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, matrix)
+    const { x, y, z } = new Vector3().setFromMatrixPosition(matrix)
+    assert.ok(Math.abs(y - height(x, z)) < 0.004)
+    assert.ok(!marks.worn(x, z) && pavementCover(x, z) < 0.45)
+    const blade = new Vector3()
+    const vertices = mesh.geometry.attributes.position
+    for (let k = 0; k < vertices.count; k++) {
+      blade.fromBufferAttribute(vertices, k).applyMatrix4(matrix)
+      const u = uphill(blade.x, blade.z), v = -across(blade.x, blade.z)
+      assert.ok(pavementCover(blade.x, blade.z) < 0.5)
+      assert.ok(!runs.some(([a, b, c, d]) => u >= a && u <= b && v >= c && v <= d))
+    }
+  }
+  const snapshot = () => mesh.instanceMatrix.array.slice(0, mesh.count * 16)
+  const before = snapshot()
+  update({ x: 0, z: 0 })
+  assert.equal(mesh.count, 0)
+  assert.equal(mesh.visible, false)
+  update({ x: 92, z: 945 })
+  assert.ok(mesh.count > 100)
+  update(pose)
+  assert.deepEqual(snapshot(), before)
+})
 
 test('pier walk spans the full width across the slope and both slab junctions', () => {
   const mesh = pierWalk()
@@ -196,7 +233,32 @@ test('the two walking routes reach fishable water in leaf-off and summer scenes'
     const position = new Float32BufferAttribute([106, height(106, 981), 981, 103, height(103, 981), 981], 3)
     const color = new Float32BufferAttribute(new Float32Array(6).fill(1), 3)
     const cover = new Float32BufferAttribute(new Float32Array(8).fill(1), 4)
-    buildSites(scene, month, { attributes: { position, color, cover }, userData: { firstDetail: 0 } })
+    const marks = groundMarks([], height)
+    const { map, worn } = marks
+    const root = (2048 + 2 * 943) * 4096 + 2048 + 2 * 90
+    const before = map.image.data.slice()
+    const terrain = { attributes: { position, color, cover }, userData: { firstDetail: 0 } }
+    buildSites(scene, month, terrain, undefined, undefined, marks.root)
+    assert.equal(marks.roots.length, 15 * 9)
+    const bank = rootMounds(marks.roots, height).attributes
+    assert.ok(bank.normal.array.every(Number.isFinite))
+    for (let k = 0; k < bank.position.count; k++) {
+      const p = new Vector3().fromBufferAttribute(bank.position, k)
+      const rise = p.y - height(p.x, p.z)
+      if (p.y < 0.15 || k % 70 < 7 || k % 70 >= 63 || k % 7 === 0 || k % 7 === 6) assert.ok(rise < 0)
+      if (rise > 0) {
+        const u = uphill(p.x, p.z), v = -across(p.x, p.z)
+        assert.ok(pavementCover(p.x, p.z) < 0.5, 'root soil off pavement')
+        assert.ok(!walkRuns().some(([a, b, c, d]) => u >= a && u <= b && v >= c && v <= d), 'root soil off concrete')
+      }
+      assert.ok(rise < 0.11)
+      assert.ok(bank.normal.getY(k) > 0)
+    }
+    assert.ok(map.image.data[root] < before[root], 'bare soil follows the hardwood at Town Beach')
+    assert.equal(worn(90, 943), false)
+    for (let i = 0; i < before.length; i++) {
+      if (before[i] !== map.image.data[i]) assert.ok(before[i] <= 154 && map.image.data[i] < before[i])
+    }
     checkLaunchNotice(scene)
     assert.ok(cover.getW(0) < cover.getW(1) * 0.35, 'contact shade stays close to the boulder')
     assert.equal(position.getY(0), Math.fround(height(106, 981)))

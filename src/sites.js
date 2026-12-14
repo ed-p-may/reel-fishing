@@ -688,6 +688,7 @@ function hardwood(k, p, size, fork = false) {
     const root = stem(V(0, 0.31 + 0.23 * form(), 0), ridge, end, size * 0.0153, 0.42, 3)
     const toe = end.clone().multiplyScalar(1.08).add(V(-0.4 * Math.sin(a), 0, 0.4 * Math.cos(a)))
     toe.y = height(p.x + toe.x, p.z + toe.z) - grade - 0.071
+    k.soil?.(p, end, toe)
     const arch = root(0.64).lerp(toe, 0.26)
     arch.y = height(p.x + arch.x, p.z + arch.z) - grade + 0.055
     stem(root(0.39), arch, toe, size * 0.0048, 0.32, 2, 0.82 + 0.094 * Math.cos(a))
@@ -1382,13 +1383,14 @@ function townBeach(k, month) {
   ])
     hardwood(k, { x, z }, h)
 }
-export function buildSites(scene, month, terrain, maps, rain) {
+export function buildSites(scene, month, terrain, maps, rain, soil) {
   const winter = month < 4 || month >= 11
   const material = winter ? null : sprayMaterial(month, rain)
   limits.length = 0
   scene.add(pierWalk(maps, rain))
   for (const site of [launch, townBeach]) {
     const k = kit(scene, material, maps, winter, rain)
+    k.soil = soil
     site(k, month)
     k.finish()
   }

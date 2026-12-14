@@ -152,12 +152,19 @@ export function pavementCover(x, z, extended = false) {
   return extended ? Math.min(2, Math.max(-1, cover)) : clamp(cover)
 }
 
+const launchLawn = 0x7a9144, beachLawn = 0x7c9544
+
+export function isLawn(x, z, h) {
+  const color = surface(x, z, h, false)
+  return color === launchLawn || color === beachLawn
+}
+
 export function surface(x, z, h, winter) {
   if (west(x, z)) {
     const u = uphill(x, z),
       r = across(x, z)
     if (driveMargin(u, r) > 0) return u < 4 ? 0x999995 : 0x77777a
-    if (u > 0 && u < 160 && r > -30 && r < 16 && h > 0) return winter ? 0x98935d : 0x7a9144
+    if (u > 0 && u < 160 && r > -30 && r < 16 && h > 0) return winter ? 0x98935d : launchLawn
   }
   if (east(x, z)) {
     if (sand(x, z)) return h < 0.15 ? 0xb6a384 : 0xd1bd98
@@ -165,6 +172,6 @@ export function surface(x, z, h, winter) {
     if (pathMargin(x, z, roads[0], 3.45) > 0) return 0x98948a
     if (pathMargin(x, z, roads[1], 1.66) > 0) return 0x938977
     if (parkingMargin(x, z) > 0) return 0x9b978e
-    if (clearing(x, z)) return winter ? 0x8b8b4e : 0x7c9544
+    if (clearing(x, z)) return winter ? 0x8b8b4e : beachLawn
   }
 }

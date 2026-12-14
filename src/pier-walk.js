@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { pavementCover, ramp, uphill } from './access.js'
+import { across, pavementCover, ramp, uphill, west } from './access.js'
 import { height, offset, random, start } from './lake.js'
 
 // Bounds in the launch axes, in metres. Sample the deck after siteDocks
@@ -13,6 +13,20 @@ export function walkRuns() {
     [right, lot, turn, turnEnd],
     [uphill(start.x, start.z) + 3, left, bend, end],
   ]
+}
+
+// Signed clearance for soil and vegetation, capped at one metre.
+export function pavingClearance(x, z, runs) {
+  let margin = 1 - 2 * pavementCover(x, z, true)
+  if (west(x, z)) {
+    // The drive margin is measured across the road. The tightest
+    // parking flare shifts 14 m over 10 m with a cubic smoothstep.
+    margin /= Math.hypot(1, 1.5 * 14 / 10)
+    const u = uphill(x, z), v = -across(x, z)
+    for (const [a, b, c, d] of runs)
+      margin = Math.min(margin, Math.max(a - u, u - b, c - v, v - d))
+  }
+  return Math.min(1, margin)
 }
 
 // Match the triangles of the half-metre launch patch, including the

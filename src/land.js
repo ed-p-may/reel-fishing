@@ -1,3 +1,4 @@
+import { sod } from './sod.js'
 import { hillEdge, hillHeight, hillStep, joinHills, surveyEdge } from './hills.js'
 import { walkRuns } from './pier-walk.js'
 import { streetMap, distantRoads } from './streets.js'
@@ -5,7 +6,7 @@ import { shoreStones } from './stone.js'
 import { forestMeshes } from './forest.js'
 import { cottages } from './cottages.js'
 import { understory } from './understory.js'
-import { groundMarks, paintGround } from './ground.js'
+import { groundMarks, paintGround, rootMounds, thatchMap } from './ground.js'
 import { sand, patches, surface, uphill, across, pavementCover, clearing, bathhouse } from './access.js'
 import { buildSites } from './sites.js'
 import { sectionGroups, sections, shrubs } from './woodland.js'
@@ -229,7 +230,7 @@ function ground(scene, survey, winter, maps) {
         scene.add(tile)
       }
       roadGravel(scene, verge, ground.geometry.attributes.position, survey.rain, maps.streets.paved)
-      return ground.geometry
+      return ground
     }
   }
 }
@@ -1081,12 +1082,13 @@ function piers(scene, map, rain) {
 }
 export function landscape(scene, month, survey, maps) {
   maps.streets = streetMap(gis.roads)
-  const terrain = ground(scene, survey, month >= 11 || month < 4, maps)
+  const { geometry: terrain, material } = ground(scene, survey, month >= 11 || month < 4, maps)
   const shade = new Float32Array(terrain.userData.firstDetail)
   const { occupied, sets } = forestMeshes(scene, month, shade, maps, grade, rng, survey.rain)
   const entries = cottages(scene, shade, survey.day, maps, grade, rng, month, survey.rain)
   const marks = groundMarks(entries, grade)
   maps.marks = marks.map
+  maps.thatch = thatchMap()
   for (const group of sets)
     for (const [x, , z, size] of group) {
       marks.stamp(x, z, size * 0.19, -69)
@@ -1110,14 +1112,20 @@ export function landscape(scene, month, survey, maps) {
     if (k < 1) color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
   }
   shoreline(scene, month >= 10 || month < 5, maps, marks, survey.rain)
-  buildSites(scene, month, terrain, maps, survey.rain)
+  buildSites(scene, month, terrain, maps, survey.rain, marks.root)
+  const mounds = new T.Mesh(rootMounds(marks.roots, grade), material)
+  mounds.layers.set(1)
+  mounds.receiveShadow = true
+  scene.add(mounds)
   const map = deckTexture()
   piers(scene, map, survey.rain)
+  const lawn = sod(scene, month >= 11 || month < 4, grade, marks, survey.rain)
   const patch = understory(scene, month, grade, occupied, survey,
     (x, z) => marks.worn(x, z) || maps.streets.paved(x, z))
   const nearby = scene.children.filter((mesh) => mesh.userData.shoreSection)
   return (position) => {
     patch(position)
+    lawn(position)
     for (const mesh of nearby) {
       const { center, radius } = mesh.boundingSphere
       mesh.visible = center.distanceToSquared(position) < (radius + 235) ** 2

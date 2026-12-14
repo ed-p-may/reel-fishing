@@ -1,14 +1,13 @@
 import * as T from 'three'
-import { walkRuns } from './pier-walk.js'
+import { pavingClearance, walkRuns } from './pier-walk.js'
 import { hillLayer, streetLayer } from './streets.js'
-import { docks, offset } from './lake.js'
+import { docks, offset, random } from './lake.js'
 
 // A half-metre texel covers everything from the north launch to the
 // southern beach. Neutral is 128, lighter texels are trodden routes,
 // darker ones are contact shadows. Also used to keep the trails clear.
 export function groundMarks(entries, grade) {
-  const steps = [],
-    paths = []
+  const steps = [], paths = [], roots = []
   const size = 4096
   const data = new Uint8Array(size * size).fill(128)
   const map = new T.DataTexture(data, size, size, T.RedFormat)
@@ -76,12 +75,152 @@ export function groundMarks(entries, grade) {
   }
   trail(61, 947, 90, 972, 1.64)
   trail(86, 955, 63, 949, 1.28)
-  function worn(x, z) {
+  // Interrupted wear where people cross the lawn between the tables,
+  // chairs and beach. Keep dirt off the positive path mask.
+  const rng = random(9975)
+  for (const [x, z, X, Z] of [[80, 950, 78, 938], [79, 939, 96, 942], [87, 939, 94, 958]]) {
+    for (let i = 0; i <= 48; i++) {
+      const t = i / 48
+      const amount = 0.62 + 0.29 * Math.sin(t * 23 + x) + 0.18 * Math.sin(t * 39)
+      if (amount + rng() < 0.78) continue
+      stamp(x + t * (X - x) + Math.sin(t * 6) + rng() - 0.5,
+        z + t * (Z - z) + 0.71 * Math.cos(t * 8) + rng() - 0.5, 0.76 + rng() * 0.68, -74 * amount)
+    }
+  }
+  function root(p, end, toe) {
+    roots.push({ p, end, toe })
+    stamp(p.x + 0.86 * end.x, p.z + 0.86 * end.z, 0.62, -74)
+    stamp(p.x + 0.83 * toe.x, p.z + 0.83 * toe.z, 0.46, -58)
+    stamp(p.x, p.z, 1.53, -119)
+  }
+  function sample(x, z) {
     const i = Math.round(pixel(x)),
       j = Math.round(pixel(z))
-    return i >= 0 && j >= 0 && i < size && j < size && data[j * size + i] > 154
+    return i >= 0 && j >= 0 && i < size && j < size ? data[j * size + i] : 128
   }
-  return { map, worn, stamp, steps, paths }
+  const worn = (x, z) => sample(x, z) > 154
+  return { map, sample, worn, stamp, steps, paths, root, roots }
+}
+
+// Slightly heaved soil between each hardwood root and its smaller fork.
+// The perimeter tucks below grade. The survey and walking height stay put.
+export function rootMounds(roots, grade) {
+  const walk = walkRuns()
+  const positions = [], colors = [], cover = [], indices = []
+  for (const { p, end, toe } of roots) {
+    const length = Math.hypot(end.x, end.z)
+    const x = end.x / length, z = end.z / length
+    for (let j = 0; j <= 9; j++) {
+      const t = j / 9, reach = 0.18 + t
+      const width = 0.39 - 0.18 * t
+      for (let column = -3; column <= 3; column++) {
+        const side = column * width / 3
+        const X = p.x + (end.x * 0.69 + toe.x * 0.31) * reach - z * side
+        const Z = p.z + (end.z * 0.69 + toe.z * 0.31) * reach + x * side
+        const h = grade(X, Z)
+        const rise = Math.sin(t * Math.PI) * (1 - (column / 3) ** 2)
+        const bump = rise * (0.13 + 0.018 * Math.sin(X * 27 + Z * 34))
+        const margin = pavingClearance(X, Z, walk)
+        const taper = T.MathUtils.smoothstep(margin, 0.16, 0.52)
+        const k = positions.length / 3
+        positions.push(X, h - 0.043 + (h > 0.23 ? bump * taper : 0), Z)
+        const shade = 0.89 - 0.47 * rise
+        colors.push(0.13 * shade, 0.09 * shade, 0.061 * shade)
+        cover.push(0.61, 0, -1, shade)
+        if (j && column > -3) indices.push(k - 8, k - 7, k - 1, k - 1, k - 7, k)
+      }
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setAttribute('cover', new T.Float32BufferAttribute(cover, 4))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  return g
+}
+
+// Short bent stems beneath the taller clumps. Store light and dark
+// marks in a linear texture so their contrast fades naturally in the mips.
+export function thatchMap() {
+  const rng = random(5031)
+  const canvas = document.createElement('canvas')
+  const n = 768
+  canvas.width = canvas.height = n
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#757575'
+  ctx.fillRect(0, 0, n, n)
+  for (let i = 0; i < 5400; i++) {
+    const x = rng() * n, y = rng() * n
+    const angle = 1.12 + 0.9 * Math.cos(6 * Math.PI * x / n) + 0.58 * Math.sin(10 * Math.PI * y / n)
+    for (let j = 0; j < 5; j++) {
+      const a = angle + 2.54 * (rng() - 0.5)
+      const length = 4.5 + rng() * 16
+      const u = Math.cos(a) * length, v = Math.sin(a) * length
+      const bend = rng() * 0.6 - 0.3
+      const shade = rng() < 0.51 ? '#393939' : rng() < 0.86 ? '#b6b6b6' : '#e8e8e8'
+      const width = 0.75 + 0.81 * rng()
+      for (let X = x > n - 34 ? x - n : x; X < n + 34; X += n)
+        for (let Y = y > n - 34 ? y - n : y; Y < n + 34; Y += n) {
+          ctx.beginPath()
+          ctx.moveTo(X, Y)
+          ctx.quadraticCurveTo(X + u * 0.5 - v * bend, Y + v * 0.5 + u * bend, X + u, Y + v)
+          ctx.lineWidth = width
+          ctx.strokeStyle = shade
+          ctx.stroke()
+        }
+    }
+  }
+  // Reuse the other channels for broken leaf skins and buried twigs.
+  // G stores their raised edges, B the contact beneath them.
+  const packed = ctx.getImageData(0, 0, n, n)
+  ctx.fillStyle = '#000'
+  ctx.fillRect(0, 0, n, n)
+  for (let i = 0; i < 289; i++) {
+    const angle = rng() * Math.PI * 2
+    const length = 5 + rng() ** 1.6 * 16
+    const twig = i % 7 === 0
+    const width = twig ? 0.71 : length * (0.16 + 0.22 * rng())
+    const x = n * rng(), y = n * rng()
+    const light = 104 + Math.floor(151 * rng())
+    const shape = new Path2D()
+    shape.moveTo(-length, 0)
+    shape.lineTo(-0.34 * length, width)
+    shape.lineTo(0.17 * length, width * 0.61)
+    shape.lineTo(0.4 * length, width * 0.87)
+    shape.lineTo(length, 0)
+    shape.lineTo(0.19 * length, -width)
+    shape.lineTo(-0.55 * length, -width * 0.63)
+    shape.closePath()
+    for (let X = x > n - 32 ? x - n : x; X < n + 32; X += n)
+      for (let Y = y > n - 32 ? y - n : y; Y < n + 32; Y += n) {
+        ctx.save()
+        ctx.translate(X, Y)
+        ctx.rotate(angle)
+        ctx.strokeStyle = '#000075'
+        ctx.lineWidth = 2.1
+        ctx.stroke(shape)
+        ctx.fillStyle = 'rgb(0,' + light + ',0)'
+        ctx.fill(shape)
+        ctx.beginPath()
+        ctx.moveTo(-length, 0)
+        ctx.lineTo(length * 0.72, -width * 0.14)
+        ctx.lineWidth = 1
+        ctx.strokeStyle = '#007600'
+        ctx.stroke()
+        ctx.restore()
+      }
+  }
+  const leaves = ctx.getImageData(0, 0, n, n).data
+  for (let i = 0; i < leaves.length; i += 4) {
+    packed.data[i + 1] = leaves[i + 1]
+    packed.data[i + 2] = leaves[i + 2]
+  }
+  ctx.putImageData(packed, 0, 0)
+  const map = new T.CanvasTexture(canvas)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.anisotropy = 2
+  return map
 }
 
 // World-scale materials keep their grain across both terrain resolutions.
@@ -90,7 +229,7 @@ const layers = streetLayer + `
 uniform vec3 grotto;
 uniform vec4 shadeAt, launch, walk[3];
 uniform vec2 shadeSize;
-uniform sampler2D turf, duff, wash, sand, pavement, lichen, marks;
+uniform sampler2D turf, duff, wash, sand, pavement, lichen, marks, thatch;
 uniform sampler2D turfNormal, duffNormal, washNormal, sandNormal;
 uniform float dormant, rain, day;
 varying vec4 habitat;
@@ -129,11 +268,11 @@ const shading = `
   float edgeWidth=clamp(.5*edgePixel,.021,.43);
   float verge=edge+.55*fringe+.35*(patchiness-.5);
   float road=smoothstep(-edgeWidth,edgeWidth,verge);
-  vec3 dry=mix(vec3(.87,1.5,.71),vec3(1.17,1.07,.88),dormant);
+  vec3 dry=mix(vec3(.67,1.16,.81),vec3(.77,.92,1.32),dormant);
   float mown=(1.-woods)*(1.-crag)*smoothstep(.35,.96,site.y);
   float swath=.5+.5*sin(st.x*1.97+st.y*1.16+1.83*broad);
   float meadow=smoothstep(.25,.78,broad+.46*(patchiness-.5)+.21*fringe);
-  vec3 groundColor=lawn*dry*mix(vec3(.63,.74,.71),vec3(1.74,1.45,1.17),meadow);
+  vec3 groundColor=lawn*dry*mix(vec3(.55,.71,.65),vec3(1.26,1.2,1.23),meadow);
   groundColor*=1.+mown*.116*(swath-.5);
   groundColor=mix(groundColor,gravel*.78,smoothstep(.66,.95,patchiness+.36*(broad-.5)+.25*fringe)*.59);
   vec3 fallen=mix(floorColor,gravel,.38)*mix(vec3(.53,.68,.51),vec3(.57,.56,.58),dormant);
@@ -141,14 +280,47 @@ const shading = `
   // Fine thatch and wind-blown duff below the taller grass.
   vec3 bits=texture2D(duff,st*.93).rgb;
   float groundNear=1.-smoothstep(3.,14.,length(vViewPosition));
-  groundColor*=mix(vec3(1.),.57+2.5*texture2D(turf,st*1.3).rgb,groundNear*.65);
+  vec3 fineTurf=texture2D(turf,st*1.3).rgb;
+  groundColor*=mix(vec3(1.),.61+2.3*fineTurf,groundNear*.37);
   float litter=groundNear*smoothstep(.49,.83,patchiness+.35*woods+fringe*.48);
-  groundColor=mix(groundColor,bits*vec3(.72,.78,.64),litter*.66);
+  groundColor=mix(groundColor,bits*vec3(.43,.65,.74),litter*.38);
+  // Dry patches expand into the coarse leaves and mineral soil at roots.
+  float ragged=.23*(patchiness-.5)+.68*(bits.g-.17)+.58*(floorColor.g-.18)+.52*fringe;
+  float root=smoothstep(.063,.117,-tracks+clamp(-tracks*18.,0.,1.)*ragged);
+  float dryPatch=.17*patchiness+.25*meadow+.2*broad+1.41*(lawn.r-lawn.g)+.37*uneven(st*.67+.61*fringe);
+  float thin=smoothstep(.66,.88,dryPatch+.69*(bits.g-.19)+.25*root);
+  float tuft=clamp(.48+2.16*(fineTurf.g-.17),.18,.86);
+  vec3 clippings=texture2D(thatch,mat2(.27,.23,-.23,.27)*st).rgb;
+  float strands=clippings.r;
+  float sod=1.-smoothstep(9.,32.,length(vViewPosition));
+  float straw=(strands-.48)*(2.53+3.13*(1.-groundNear));
+  groundColor*=max(.28,1.+sod*straw*(1.-woods));
+  groundColor*=1.+sod*mown*(.58*fringe+.31*(patchiness-.5));
+  groundColor*=mix(vec3(1.),vec3(1.06,1.02,.96),smoothstep(.41,.77,dryPatch));
+  vec3 humus=mix(floorColor*vec3(.58,.71,.81),gravel*vec3(1.12,1.06,1.02),.67);
+  float pressed=root*smoothstep(.11,.67,broad+.34*patchiness-.23*fringe);
+  humus*=mix(.51+2.71*min(.32,bits.g),.81+.85*fineTurf.r,pressed);
+  humus=mix(humus,min(bits,vec3(.3,.24,.18))*vec3(.64,.71,.83),.38*woods*(1.-pressed));
+  humus=mix(humus,vec3(dot(humus,vec3(.24,.62,.14))),.38);
+  groundColor=mix(groundColor,humus,max(root,max(.92*thin,woods*.78)));
+  groundColor*=1.-.11*root;
   vec3 weights=pow(abs(normal*mat3(viewMatrix)),vec3(4.));
   weights/=max(.001,weights.x+weights.y+weights.z);
   vec3 outcrop=texture2D(lichen,st*.22).rgb*weights.y+
     texture2D(lichen,site.xy*.22).rgb*weights.z+texture2D(lichen,site.zy*.22).rgb*weights.x;
-  groundColor=mix(groundColor,mix(gravel*.69,outcrop*2.24,.68),crag);
+  vec3 bank=mix(gravel*.77,outcrop*1.88,.61);
+  float pocket=smoothstep(.1,.72,woods+.49*(broad-.5)+fringe+.28*patchiness);
+  bank=mix(bank,humus*(.59+1.07*strands),pocket*.93);
+  vec3 debrisColor=min(bits*vec3(.41,.66,.78),vec3(.24,.24,.24));
+  bank=mix(bank,debrisColor,pocket*smoothstep(.19,.48,bits.r+.48*fringe)*.86);
+  groundColor=mix(groundColor,bank,crag);
+  float scatter=sod*clamp(.49+.67*(patchiness-.5)+.6*woods+.5*root+.52*crag+.5*fringe,0.,1.);
+  vec3 flakes=mix(vec3(.132,.082,.031),vec3(.45,.34,.17),clippings.g);
+  scatter*=.64+.36*smoothstep(.08,.31,bits.g+.28*fringe);
+  groundColor*=1.-.49*scatter*clippings.b;
+  groundColor=mix(groundColor,flakes,scatter*smoothstep(.11,.66,clippings.g)*.91);
+  groundColor*=1.-rain*(.35+.32*max(woods,root));
+  float glaze=rain*max(woods*.28,root)*smoothstep(.39,.65,patchiness-.1*fringe)*smoothstep(.13,.36,.46*bits.g+.54*floorColor.g);
   float shore=1.-smoothstep(.13,.92,site.y+.27*fringe+.27*(patchiness-.5));
   groundColor=mix(groundColor,gravel,shore);
   vec3 grains=texture2D(sand,st*.62).rgb*vec3(1.24,1.1,.94);
@@ -332,7 +504,7 @@ const shading = `
     soil*=smoothstep(.11,.58,patchiness+.46*fringe+.47*(broad-.5));
     soil=max(soil,smoothstep(.06,.63,patchiness+fringe)*(1.-smoothstep(.027,.122+.151*smoothstep(13.,16.,-r),foot+.31*fringe)));
     groundColor=mix(groundColor,gravel*vec3(.48,.44,.34),soil*(1.-road));
-    groundColor*=.66+.34*smoothstep(.0,.072,foot);
+    groundColor*=.54+.46*smoothstep(.0,.102,foot+.16*(tuft-.48));
   }
   if(habitat.y<0.) {
     float wear=-habitat.y;
@@ -364,20 +536,26 @@ const shading = `
   vec2 slopes=mix(slopeA,slopeB*rot,blend);
   vec2 stones=texture2D(washNormal,st/2.36).rg-.5;
   slopes=mix(slopes,stones,max(shore,crag));
+  float wild=(1.-shore)*(1.-road)*(1.-beach)*(1.-path);
+  slopes=mix(slopes,texture2D(duffNormal,st*.67).rg-.5,wild*sod*max(thin,max(woods,crag*pocket))*.94);
   slopes=mix(slopes,texture2D(sandNormal,st*.62).rg-.5,beach);
   slopes=mix(slopes,stones,max(path,road*.82));
   slopes+=groundNear*(1.-max(max(beach,road),shore))*.54*(texture2D(turfNormal,st*1.3).rg-.5);
-  float relief=dot(groundColor,vec3(.25,.6,.15));
+  slopes*=1.-.52*pressed*wild;
+  float relief=dot(groundColor,vec3(.25,.6,.15))+wild*sod*(.32*straw+.41*bits.r*woods*(1.-pressed)
+    -.31*thin-.33*root+scatter*(.53*clippings.g-.22*clippings.b));
   vec3 dx=dFdx(-vViewPosition), dz=dFdy(-vViewPosition);
   vec3 rx=cross(dz,normal), rz=cross(normal,dx);
   float det=dot(dx,rx);
   vec3 grad=rx*dFdx(relief)+rz*dFdy(relief);
-  float amount=mix(.026,.056,crag+shore*.4)*(1.-smoothstep(4.,16.,length(vViewPosition)));
+  float amount=mix(.028,.066,crag+shore*.4)*(1.-smoothstep(6.,24.,length(vViewPosition)));
   normal=normalize(normal-sign(det)*grad*amount*(1.-.7*apron*road)/max(abs(det),1.e-7));
   vec3 grit=mat3(viewMatrix)*vec3(slopes.x,0.,slopes.y);
   float close=1.-smoothstep(7.,32.,length(vViewPosition));
-  normal=normalize(normal+grit*2.75*close*smoothstep(-.1,.12,site.y));
+  normal=normalize(normal+grit*(2.75+(2.66+1.35*crag)*wild)*close*smoothstep(-.1,.12,site.y));
   groundColor*=1.-.35*length(slopes)*close;
+  float rim=1.-abs(dot(normal,normalize(vViewPosition)));
+  float dampSoil=wild*close*(glaze*(.18+.4*rim+.19*pressed)+rain*(.21+.79*rim)*(.025+.075*max(thin,woods)+.16*root*strands)*tuft);
   if(cameraPosition.y<0. && site.y<0.){
     vec3 silt=mix(grains,gravel,.19+.29*patchiness)*vec3(.45,.61,.51);
     // Soft bed contact under the nearest find, including over sloping silt.
@@ -411,6 +589,7 @@ export function paintGround(shader, maps, winter) {
     'pavement',
     'lichen',
     'marks',
+    'thatch',
   ])
     shader.uniforms[key] = { value: maps[key] }
   shader.uniforms.walk = { value: walkRuns().map((bounds) => new T.Vector4(...bounds)) }
@@ -428,6 +607,7 @@ export function paintGround(shader, maps, winter) {
     layers + hillLayer + shader.fragmentShader
       .replace('#include <normal_fragment_maps>', shading)
       .replace('#include <opaque_fragment>', `
+        outgoingLight+=vec3(.16,.123,.083)*dampSoil*(.14+.86*day);
         outgoingLight+=vec3(.19,.23,.28)*sheen*(.14+.86*day);
         #include <opaque_fragment>`)
 }
