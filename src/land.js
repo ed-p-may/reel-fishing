@@ -718,7 +718,7 @@ function shoreline(scene, dormant, maps, marks, rain) {
               v = b + r * dz - t * dx,
               y = grade(u, v)
             if (y > 0.15 && y < 5 && !marks.worn(u, v) && !clearing(u, v) && !sand(u, v))
-              hedges.push([u, y, v, 0.36 + edge() ** 2 * 1.37])
+              hedges.push([u, y, v, 0.36 + edge() ** 2 * 1.37, true])
           }
         }
       }
@@ -1141,7 +1141,10 @@ export function landscape(scene, month, survey, maps) {
     lawn(position)
     for (const mesh of nearby) {
       const { center, radius } = mesh.boundingSphere
-      mesh.visible = center.distanceToSquared(position) < (radius + 235) ** 2
+      const d2 = center.distanceToSquared(position)
+      mesh.visible = d2 < (radius + 235) ** 2
+      const canes = mesh.userData.bramble
+      if (canes) mesh.geometry = d2 < (radius + 54) ** 2 ? canes.near : canes.far
     }
   }
 }

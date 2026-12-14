@@ -8,7 +8,7 @@ import { shoreStones } from '../src/stone.js'
 import { cottages } from '../src/cottages.js'
 import { forestMeshes } from '../src/forest.js'
 import { gis, initLake, siteDocks, docks, height, pier, random } from '../src/lake.js'
-import { shrubClearance } from '../src/woodland.js'
+import { shrubClearance, shrubs } from '../src/woodland.js'
 import { trailSteps } from '../src/land.js'
 import { groundMarks } from '../src/ground.js'
 import { understory } from '../src/understory.js'
@@ -284,6 +284,44 @@ test('woody stems avoid ledges across cell boundaries and still grow in gravel',
   assert.equal(clear(6, 7.8), false)
   assert.equal(clear(-4, 1.6), true)
   assert.equal(clear(0, 0), true)
+})
+
+test('wild cane patches shed their leaves without moving neighbouring garden plants', (t) => {
+  mockCanvas(t)
+  const plants = [[2, 4, 1, 1], [3, 2, 2, 1.2], [8, 2, 5, 0.83]]
+  const garden = new Scene()
+  shrubs(garden, plants, false)
+  const expected = garden.children[0].instanceMatrix.array
+  plants[1].push(true)
+  const stems = []
+  for (const winter of [false, true]) {
+    const scene = new Scene()
+    shrubs(scene, plants, winter)
+    const wild = scene.children.find((m) => m.userData.bramble)
+    assert.equal(wild.count, 1)
+    const { near, far } = wild.userData.bramble
+    assert.ok(far.index.count < near.index.count / 2)
+    assert.ok(far.attributes.position.array.every(Number.isFinite))
+    const detailed = new Set()
+    const key = (pos, i) => new Vector3().fromBufferAttribute(pos, i).toArray().join(',')
+    for (let i = 0; i < near.attributes.position.count; i++) detailed.add(key(near.attributes.position, i))
+    for (let i = 0; i < far.attributes.position.count; i++) {
+      if (far.attributes.uv.getX(i) >= 0) assert.ok(detailed.has(key(far.attributes.position, i)))
+    }
+    assert.deepEqual(wild.instanceMatrix.array, expected.slice(16, 32))
+    const bed = scene.children.find((m) => !m.userData.bramble)
+    assert.deepEqual(bed.instanceMatrix.array.slice(16), expected.slice(32))
+    const { position, uv } = wild.geometry.attributes
+    const wood = []
+    for (let i = 0; i < position.count; i++) {
+      if (uv.getX(i) < 0) wood.push(...new Vector3().fromBufferAttribute(position, i).toArray())
+      else assert.equal(winter, false)
+    }
+    assert.ok(wood.length && wood.every(Number.isFinite))
+    if (!winter) assert.ok(wood.length < position.array.length)
+    stems.push(wood)
+  }
+  assert.deepEqual(stems[0], stems[1])
 })
 
 function mockCanvas(t) {

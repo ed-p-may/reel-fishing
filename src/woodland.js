@@ -519,6 +519,132 @@ function shrubMap(scene, winter) {
   return map
 }
 
+// A cane carries compound leaves in alternating directions. Keep the
+// petiole at the bottom centre so the fold pivots around the stem.
+function brambleLeaves() {
+  const ctx = paint(768, 768)
+  ctx.scale(1.5, 1.5)
+  const r = random(881)
+  function cluster(x, y, a, size, hue) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(a)
+    ctx.scale(size, size)
+    line(ctx, 0, 0, 0, -38, 2.2, '#776038')
+    for (const k of [-2, 2, -1, 1, 0]) {
+      ctx.save()
+      ctx.translate(0, -21 - (Math.abs(k) === 2 ? 0 : 17))
+      ctx.rotate(k * 0.87 + r() * 0.44 - 0.22)
+      const length = (k === 0 ? 62 : Math.abs(k) === 1 ? 52 : 42) - r() * 9
+      const tone = 26 + r() * 20
+      const color = 'hsl(' + (r() < 0.09 ? 36 : hue + r() * 13) + ',31%,'
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = color + (tone + side * 3.5) + '%)'
+        ctx.beginPath()
+        ctx.moveTo(0, 0)
+        const width = length * (0.25 + r() * 0.13)
+        for (let n = 1; n <= 18; n++) {
+          const t = n / 18
+          const w = width * (n % 2 ? 1 : 0.86 - (r() < 0.14 ? 0.32 : r() * 0.1)) * Math.sin(Math.PI * t ** 0.81)
+          ctx.lineTo(side * w, -t * length)
+        }
+        ctx.fill()
+        for (let i = 0; i < 5; i++) {
+          const h = length * (0.15 + 0.114 * i)
+          line(ctx, 0, -h, side * width * 0.67, -h - length * 0.15, 0.69, '#ece2b72b')
+          leaf(ctx, side * width * r() * 0.7, -h, 1 + r() * 2.6, -side, '#3527103a')
+        }
+      }
+      line(ctx, 0, 0, 0, -length * 0.86, 0.84, '#daca8366')
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+  for (let j = 0; j < 4; j++) {
+    const x = 128 + j % 2 * 256, y = 256 + Math.floor(j / 2) * 256
+    const hue = 68 + j * 4
+    line(ctx, x, y, x, y - 157, 2.5, '#805031')
+    for (let k = 0; k < 5; k++) {
+      const side = k % 2 ? 1 : -1
+      const v = y - 23 - k * 24
+      line(ctx, x, v + 17, x + 25 * side, v, 1.9, '#836b41')
+      cluster(x + 25 * side, v, side * (0.64 + r() * 0.78), 0.81 + r() * 0.27, hue)
+    }
+    cluster(x, y - 155, r() * 0.67 - 0.33, 0.92, hue)
+  }
+  return texture(ctx)
+}
+
+function brambleCanes(winter, distant = false) {
+  const mesh = batch()
+  const growth = random(9382), r = random(573)
+  function branch(nodes, radius, light) {
+    if (distant) {
+      if (nodes.length === 5) return
+      nodes = nodes.filter((_, i) => i % 3 === 0)
+    }
+    for (const [n, centre] of nodes.entries()) {
+      const t = n / (nodes.length - 1)
+      const dir = (nodes[n + 1] || centre).clone().sub(nodes[n - 1] || centre).normalize()
+      const axis = new T.Vector3(1, 0, 0).cross(dir).normalize()
+      const cross = dir.clone().cross(axis)
+      const w = Math.max(0.0036, radius * (1 - 0.79 * t)) * (n === nodes.length - 1 ? 0.74 : 1)
+      for (let k = 0; k <= 3; k++) {
+        const p = centre.clone().addScaledVector(axis, w * Math.cos(k * tau / 3))
+          .addScaledVector(cross, w * Math.sin(k * tau / 3))
+        const i = mesh.vertex(p, -1, t, light * (0.14 + t * 1.93))
+        if (n && k) mesh.join(i, 4)
+      }
+    }
+  }
+  for (let j = 0; j < 10; j++) {
+    const a = j * 2.4 + growth() * 0.52
+    const reach = 0.23 + j / 21 + growth() * 0.145
+    const height = 0.95 - 0.68 * reach + growth() * 0.34
+    const arc = 1.81 + reach * 1.03 + growth() * 0.16
+    const steps = 18
+    const points = Array.from({ length: steps + 1 }, (_, i) => {
+      const t = i / steps
+      return radial(a + 0.32 * Math.sin(3.7 * t + j),
+        reach * (0.08 + t ** 1.12), height * Math.sin(arc * t) - 0.115)
+    })
+    branch(points, 0.009, 0.82 + growth() * 0.32)
+    for (const i of [6, 11, 15]) {
+      const angle = a + (growth() < 0.5 ? -1 : 1) * (0.57 + growth() * 1.71)
+      const mid = points[i].clone().add(radial(angle, 0.123, 0.17 * growth()))
+      const end = mid.clone().add(radial(angle + 0.54, 0.14, growth() * 0.24 - 0.08))
+      const shoot = new T.QuadraticBezierCurve3(points[i], mid, end)
+      branch(shoot.getPoints(4), 0.0046, 1.13)
+    }
+    if (winter) continue
+    for (let n = 0; n < 10; n++) {
+      const t = 0.13 + n * 0.081 + r() * 0.043
+      const turn = a + n * 2.4 + 0.55 * r()
+      const size = (0.33 + r() * 0.16) * (1.17 - 0.37 * t)
+      const slope = (r() - 0.52) * 1.66
+      const idx = Math.floor(steps * t)
+      const centre = points[idx].clone().lerp(points[idx + 1], t * steps - idx)
+      const direction = radial(turn, size * Math.cos(slope), size * Math.sin(slope))
+      const tilt = r() * 0.61 - 0.31
+      const light = (0.14 + t ** 1.4 * 1.29) * (0.64 + r() * 0.6)
+      const curl = 0.05 + r() * 0.14
+      const sides = distant ? [-1, 1] : [-1, 0, 1]
+      for (const row of distant ? [0, 1] : [0, 0.53, 1]) {
+        for (const side of sides) {
+          const p = centre.clone().addScaledVector(direction, row)
+          const bend = side * (tilt + 0.34 * row - 0.17) - 0.065 * Math.abs(side)
+          p.add(radial(turn + Math.PI / 2, size * side * 0.51, size * (bend - curl * row * row)))
+          const u = (n % 2 + (side + 1) / 2) / 2
+          const v = (j % 2 + row) / 2
+          const i = mesh.vertex(p, u, v, light * (0.59 + row * 0.6))
+          if (row && side !== -1) mesh.join(i, sides.length)
+        }
+      }
+    }
+  }
+  return mesh.geometry()
+}
+
 export function shrubs(scene, locations, winter, rain = { value: 0 }) {
   const r = random(9745)
   const shoots = batch()
@@ -602,21 +728,58 @@ export function shrubs(scene, locations, winter, rain = { value: 0 }) {
            reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb *
              (vec3(.26,.18,.082)*max(0.,-dot(sun,normal)) + (.035+.67*rain)*shimmer);
          }
+       #endif
+       #ifdef THICKET
+         if (vMapUv.x >= 0.) {
+           float rim = pow(1. - abs(dot(normal,normalize(vViewPosition))), 2.);
+           vec3 sky = vec3(.71,.83,.93) * rain * smoothstep(.71,.99,rim) * .015;
+           vec3 warm = vec3(.25,.151,.048) * rim * (1. - rain);
+           if (!gl_FrontFacing) warm += vec3(.097,.13,.091);
+           reflectedLight.indirectDiffuse += (sky + warm * diffuseColor.rgb) * irradiance;
+         } else {
+           float cane = vMapUv.y;
+           float fleck = sin(cane*87. + 2.*sin(cane*233.));
+           float grain = 1. + .19*fleck*(1.-smoothstep(.002,.036,fwidth(cane)));
+           reflectedLight.indirectDiffuse *= grain;
+           reflectedLight.directDiffuse *= grain;
+         }
        #endif`,
     )
   }
   const obj = new T.Object3D(),
     tint = new T.Color()
-  sections(scene, locations, shoots.geometry(), mat, (bushes, i, [x, y, z, size]) => {
+  const shape = shoots.geometry()
+  let canes, wild
+  function plant(bushes, i, [[x, y, z, size, bramble], spin, high, wide, hue, light]) {
     obj.position.set(x, y - 0.07, z)
-    obj.rotation.y = r() * tau
-    obj.scale.set(size, size * (0.78 + r() * 0.28), size * (0.83 + r() * 0.44))
+    obj.rotation.y = spin * tau
+    obj.scale.set(size, size * (0.78 + high * 0.28), size * (0.83 + wide * 0.44))
     obj.updateMatrix()
     bushes.userData.shrub = true
+    if (bramble) bushes.userData.bramble = canes
     bushes.setMatrixAt(i, obj.matrix)
     tint
-      .set([0xffddac, 0xd5ddd2, 0xbac3b2, 0xece9cb][Math.floor(r() * 4)])
-      .multiplyScalar(0.52 + r() * 0.65)
+      .set([0xffddac, 0xd5ddd2, 0xbac3b2, 0xece9cb][Math.floor(hue * 4)])
+      .multiplyScalar(0.52 + light * 0.65)
     bushes.setColorAt(i, tint)
-  })
+  }
+  for (const group of sectionGroups(locations)) {
+    // Sample in the original order so a wild patch never reshuffles its neighbours.
+    const garden = [], thicket = []
+    for (const p of group) {
+      const bed = p[4] ? thicket : garden
+      bed.push([p, r(), r(), r(), r(), r()])
+    }
+    shoreSection(scene, garden, shape, mat, plant)
+    if (!thicket.length) continue
+    if (!wild) {
+      canes = { near: brambleCanes(winter), far: brambleCanes(winter, true) }
+      wild = mat.clone()
+      wild.onBeforeCompile = mat.onBeforeCompile
+      wild.defines = { ...mat.defines, THICKET: 1 }
+      wild.alphaTest = 0.27
+      if (!winter) wild.map = brambleLeaves()
+    }
+    shoreSection(scene, thicket, canes.near, wild, plant)
+  }
 }
