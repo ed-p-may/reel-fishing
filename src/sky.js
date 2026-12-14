@@ -570,6 +570,12 @@ export function lighting(scene, renderer, camera) {
     u.age.value += dt
     spray(dt)
     u.rain.value = w.rain ? 1 : 0
+    // Resolve individual leaf shadows within the shorter underwater view.
+    const zoom = camera.position.y < 0 ? 2.15 : 1
+    if (light.shadow.camera.zoom !== zoom) {
+      light.shadow.camera.zoom = zoom
+      light.shadow.camera.updateProjectionMatrix()
+    }
     light.position.copy(camera.position).addScaledVector(h < 0 ? moon : sun, 72)
     light.target.position.copy(camera.position)
     light.intensity = ((0.5 + day * 2.15) * sunlight + 0.5 * moonlight) * (1 - 0.89 * cloud)
@@ -605,12 +611,13 @@ export function lighting(scene, renderer, camera) {
   }
   return {
     update,
+    submerged,
     grotto: u.grotto.value,
     treasure: u.treasure.value,
     survey: {
       time: u.time, wind: u.wind, topo: u.topo, bathy: u.bathy, day: u.day, rain: u.rain,
-      grotto: u.grotto, shadeAt: { value: new T.Vector4(0, 1e4, 1, 0) },
-      shadeSize: { value: new T.Vector2(1, 1) },
+      bedLight: u.sun, grotto: u.grotto, shadeAt: { value: new T.Vector4(0, 1e4, 1, 0) },
+      shadeSize: { value: new T.Vector3(1, 1, 0) },
     },
     feet(shoes, y, dry, yaw, floorAt) {
       shadows.forEach((shade, i) => {
