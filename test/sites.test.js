@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Float32BufferAttribute, Matrix4, Raycaster, Scene, Vector3 } from 'three'
+import { Box3, Float32BufferAttribute, Matrix4, Raycaster, Scene, Triangle, Vector3 } from 'three'
 import { pierWalk, walkRuns, walkTufts } from '../src/pier-walk.js'
 import { timber } from '../src/timber.js'
 import { accessHeight, beachStart, rampStart, patches, ramp, leftEdge, rightEdge, pavementCover, uphill, across } from '../src/access.js'
@@ -126,6 +126,58 @@ test('regrading keeps all submerged samples, the waterline and patch joins', () 
   }
 })
 
+// Check the sign against the actual rendered glacial stone. The seeded
+// rock transform and the slope matter here, not just the collision radius.
+function checkLaunchNotice(scene) {
+  const datum = height(154, 966)
+  const local = new Matrix4().makeTranslation(154, datum, 966).multiply(new Matrix4().makeRotationY(1.73)).invert()
+  const parts = [new Box3(), new Box3(), new Box3()]
+  const v = new Vector3(), transform = new Matrix4(), triangle = new Triangle()
+  for (const mesh of scene.children) {
+    const { position, exposure } = mesh.geometry.attributes
+    if (!exposure) continue
+    for (let j = 0; j < position.count; j++) {
+      const id = exposure.getX(j)
+      if (id < -2) continue
+      v.fromBufferAttribute(position, j).applyMatrix4(local)
+      if (Math.abs(v.z) < 0.15 && Math.abs(v.x) < 0.8)
+        parts[id >= 0 ? 0 : v.x < 0 ? 1 : 2].expandByPoint(v)
+    }
+  }
+  assert.ok(parts.every((bounds) => !bounds.isEmpty()))
+  const shoe = new Box3()
+  for (const mesh of scene.children) {
+    const { position, barkUV } = mesh.geometry.attributes
+    if (!barkUV) continue
+    for (let j = 0; j < position.count; j++) {
+      if (barkUV.getY(j) !== -1) continue
+      v.fromBufferAttribute(position, j).applyMatrix4(local)
+      if (Math.abs(v.x + 0.598) < 0.095 && Math.abs(v.z) < 0.09 && v.y > 0.64 && v.y < 0.80)
+        shoe.expandByPoint(v)
+    }
+  }
+  assert.ok(!shoe.isEmpty() && shoe.max.y >= parts[1].min.y, 'post must reach the steel shoe')
+  let stones = 0, seated = false
+  for (const mesh of scene.children) {
+    if (!mesh.isInstancedMesh || !mesh.geometry.attributes.bank) continue
+    const { position } = mesh.geometry.attributes
+    for (let j = 0; j < mesh.count; j++) {
+      mesh.getMatrixAt(j, transform)
+      if (v.setFromMatrixPosition(transform).applyMatrix4(local).length() > 2) continue
+      stones++
+      transform.premultiply(local)
+      for (let k = 0; k < position.count; k += 3) {
+        triangle.a.fromBufferAttribute(position, k).applyMatrix4(transform)
+        triangle.b.fromBufferAttribute(position, k + 1).applyMatrix4(transform)
+        triangle.c.fromBufferAttribute(position, k + 2).applyMatrix4(transform)
+        if (shoe.intersectsTriangle(triangle)) seated = true
+        assert.ok(parts.every((bounds) => !bounds.intersectsTriangle(triangle)), 'stone intersects notice or post')
+      }
+    }
+  }
+  assert.ok(stones && seated, 'the steel shoe must meet the rock')
+}
+
 test('the two walking routes reach fishable water in leaf-off and summer scenes', (t) => {
   // Canvas painting is checked in-browser. Exercise the actual geometry and
   // collision assembly here without a GPU.
@@ -145,6 +197,7 @@ test('the two walking routes reach fishable water in leaf-off and summer scenes'
     const color = new Float32BufferAttribute(new Float32Array(6).fill(1), 3)
     const cover = new Float32BufferAttribute(new Float32Array(8).fill(1), 4)
     buildSites(scene, month, { attributes: { position, color, cover }, userData: { firstDetail: 0 } })
+    checkLaunchNotice(scene)
     assert.ok(cover.getW(0) < cover.getW(1) * 0.35, 'contact shade stays close to the boulder')
     assert.equal(position.getY(0), Math.fround(height(106, 981)))
     const swingFeet = new Set()

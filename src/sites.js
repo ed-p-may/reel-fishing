@@ -1,3 +1,4 @@
+import { boltInset, signFace } from './signs.js'
 import { pierWalk } from './pier-walk.js'
 import * as T from 'three'
 import { bankSlope, glacialStone, stoneMaterial } from './stone.js'
@@ -486,43 +487,94 @@ function kit(scene, material, maps, winter, rain) {
       last = { x, z }
     }
   }
-  function sign(p, a, width, h, rows, base = 0.85, wood = pine) {
+  function sign(p, a, width, h, rows, base = 0.85, wood = pine, { crest, rockSeat } = {}) {
     at(p, a, 0, width, 0.13)
-    for (const s of [-1, 1])
-      box(wood, s * width * 0.43, (base + h) / 2 - 0.09, 0, 0.098, base + h + 0.21, 0.103)
-    box(wood, 0, base + h / 2, 0.07, width + 0.04, h + 0.04, 0.042)
-    const canvas = document.createElement('canvas')
-    canvas.width = 768
-    canvas.height = Math.round((768 * h) / width)
-    const ctx = canvas.getContext('2d')
-    ctx.fillStyle = '#c1b8a0'
-    ctx.fillRect(0, 0, 768, canvas.height)
-    const dy = canvas.height / rows.length
-    rows.forEach((items, j) =>
-      items.forEach(([bg, ...lines], k) => {
-        const w = 768 / items.length,
-          x = w * k,
-          y = j * dy
-        ctx.fillStyle = bg
-        ctx.fillRect(x + 4, y + 4, w - 8, dy - 8)
-        ctx.fillStyle = bg[1] == 'e' || bg[1] == 'f' ? '#243634' : '#fff5df'
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        const step = (dy - 20) / lines.length
-        lines.forEach((line, i) => {
-          ctx.font = 'bold ' + Math.min(step * (i ? 0.52 : 0.66), w * 0.135) + 'px Arial'
-          ctx.fillText(line, x + w / 2, y + 10 + step * (i + 0.5), w * 0.91)
-        })
-      }),
-    )
-    const tex = new T.CanvasTexture(canvas)
-    tex.colorSpace = T.SRGBColorSpace
-    tex.anisotropy = 4
-    const panel = new T.Mesh(new T.PlaneGeometry(width, h), new T.MeshLambertMaterial({ map: tex }))
-    panel.position.copy(point(0, base + h / 2, 0.095))
-    panel.rotation.y = a
-    panel.receiveShadow = true
-    scene.add(panel)
+    const seed = Math.round(29 * p.x + 83 * p.z)
+    const top = base + h
+    const painted = wood === white
+    const stud = width < 0.5 ? 0.067 : 0.102
+    const pitch = width < 0.5 ? 0 : Math.min(width * 0.43, width / 2 - stud * 0.69)
+    const fastening = (x, y, z, sign) => {
+      const q = new T.Quaternion().setFromAxisAngle(V(1, 0, 0), sign * Math.PI / 2)
+      const radius = width < 0.5 ? 0.008 : sign > 0 ? 0.012 : 0.022
+      solid(head, 0x604e36, V(radius, 0.003, radius), V(x, y, z), q, 1)
+      solid(head, 0x988f80, V(radius * 0.64, sign > 0 ? 0.008 : 0.014, radius * 0.64), V(x, y, z + sign * 0.004), q, 1)
+    }
+    function trim(color, x, y, z, w, h, d) {
+      solid(cube, color, V(w, h, d), V(x, y, z), new T.Quaternion(), 1)
+    }
+    const weather = random(seed)
+    // Keep one seeded tint per post and one for the backing. Adjacent
+    // site models share the random stream.
+    if (!pitch) rand() // Preserve the former second parking post's tint.
+    for (const s of pitch ? [-1, 1] : [0]) {
+      const x = s * pitch
+      const foot = point(x, 0, 0)
+      const shoe = rockSeat && s < 0
+      const grade = shoe ? rockSeat : height(foot.x, foot.z) - foot.y
+      const bottom = shoe ? grade : grade - 0.19
+      board(painted ? 0xfff7e6 : wood === pine ? 0xa39b84 : wood, x, (top + bottom) / 2, 0, stud, top - bottom, 0.102, 0, 0, 0, {
+        silvered: painted, cuts: shoe ? [-0.04, 0.012] : [-0.19, -0.23, -0.31, -0.43, 0.012], foot: grade,
+      })
+      if (shoe) {
+        // The stone falls about 40 mm across the post. Bed the anchor
+        // flange on that rake and bring the narrow stem up to level.
+        const bevel = new T.Quaternion().setFromAxisAngle(V(0, 0, 1), -0.38)
+        trim(0x504d43, x, grade - 0.025, 0, 0.079, 0.068, 0.09)
+        solid(cube, 0x4c4941, V(0.182, 0.032, 0.157), V(x, grade - 0.054, 0), bevel, 1)
+        solid(cube, 0x29271f, V(0.187, 0.016, 0.162), V(x, grade - 0.066, 0), bevel, 1)
+        for (const dx of [-0.064, 0.064]) {
+          for (const dz of [-0.056, 0.056])
+            solid(head, 0xaa9f7f, V(0.014, 0.022, 0.014), V(x + dx, grade - 0.031 - 0.4 * dx, dz), bevel, 1)
+        }
+        for (const dx of [-0.055, 0.055]) trim(0x777365, x + dx, grade + 0.046, 0, 0.009, 0.104, 0.093)
+      } else {
+        contact(x, 0, 0.166, 0.57)
+        if (painted) {
+          for (let j = 0; j < 48; j++) {
+            const a = weather() * 6.28, r = 0.069 + 0.081 * weather()
+            const u = x + r * Math.cos(a), v = r * Math.sin(a)
+            const y = grade + 0.028 + 0.089 * weather()
+            const tint = winter ? 0xa18150 : weather() < 0.5 ? 0x817130 : 0x616725
+            face(tint, point(u, grade - 0.021, v), point(u + 0.014, grade - 0.021, v + 0.011),
+              point(u + 0.032 * Math.sin(a), y, v + 0.023 * Math.cos(a)))
+          }
+        }
+      }
+      for (const dx of [-1, 1])
+        trim(0x74664e, x + dx * stud / 2, base + h / 2, 0.049, 0.015, h, 0.006)
+      const inset = boltInset(width, h)
+      for (const y of [base + inset, top - inset]) {
+        fastening(x, y, 0.098, 1)
+        fastening(x, y, -0.052, -1)
+      }
+    }
+    board(painted ? 0xb2a992 : wood, 0, base + h / 2, 0.072, width + 0.021, h + 0.021, 0.042, 0, 0, 0, { silvered: painted, backing: true, crest })
+    function mount(mesh, y, z) {
+      mesh.position.copy(point(0, y, z))
+      mesh.rotation.y = a
+      scene.add(mesh)
+    }
+    mount(signFace(width, h, rows, rain, seed, pitch, crest), base + h / 2, 0.097)
+    if (!crest) return
+
+    for (const [y, tint] of [[base + 0.134, 0.29], [top - 0.271, 0.55]]) {
+      board(0x9d9279, 0, y, 0.03, 2 * pitch - stud, 0.073, 0.042, 0, 0, 0, { extraTint: tint })
+      for (const x of [-pitch + 0.091, pitch - 0.091]) fastening(x, y, 0.009, -1)
+    }
+    const y = top + 0.167
+    trim(0x635c48, 0, top - 0.099, 0.049, 0.152, 0.227, 0.006)
+    const disk = new T.CylinderGeometry(1, 1, 1, 48)
+    board(0x9d9283, 0, top + 0.04, 0.022, 0.13, 0.49, 0.058, 0, 0, 0, { silvered: true })
+    for (const [radius, z, depth, col] of [
+      [0.19, 0.051, 0.042, 0xaaa08f],
+      [0.184, 0.093, 0.007, 0xada089],
+      [0.179, 0.1, 0.007, white],
+      [0.158, 0.107, 0.004, 0x2f493c],
+    ]) beam(col, [0, y, z], [0, y, z + depth], radius, radius, disk)
+    for (const h of [top - 0.113, y])
+      beam(0x797361, [0, h, -0.016], [0, h, -0.006], 0.013, 0.013, head)
+    mount(signFace(0.288, 0.288, null, rain, seed + 7), y, 0.112)
   }
   // Use the existing opaque site batch for loose grit and the few blades
   // of grass that reach the stones from the lawn side of the parking lot.
@@ -1225,27 +1277,10 @@ function townBeach(k, month) {
     ],
     0.82,
     white,
+    { crest: true },
   )
-  // Round crest above the welcome board. Use a stylized painted lake.
-  const crestY = 2.087
-  const disk = new T.CylinderGeometry(1, 1, 1, 34)
-  for (const [r, z, col] of [
-    [0.19, 0.073, white],
-    [0.15, 0.103, 0x58635a],
-    [0.134, 0.124, 0xb6d6da],
-  ]) {
-    beam(col, [0, crestY, z], [0, crestY, z + 0.036], r, r, disk)
-  }
-  box(0x3e747b, 0, crestY - 0.044, 0.165, 0.208, 0.053, 0.01)
-  for (const s of [-0.06, 0.02, 0.063])
-    beam(
-      0x406149,
-      [s, crestY - 0.02, 0.168],
-      [s, crestY + 0.07 + 0.035 * Math.cos(31 * s), 0.168],
-      0.032,
-      0.017,
-      new T.ConeGeometry(1, 1, 8),
-    )
+  // The left upright sits on the existing boulder. Its highest point
+  // under the timber is 0.763 m above the sign datum.
   sign(
     { x: 154, z: 966 },
     1.73,
@@ -1261,8 +1296,9 @@ function townBeach(k, month) {
         ],
       ],
     ],
-    0.58,
-    oak,
+    0.89,
+    0x91816a,
+    { rockSeat: 0.79 },
   )
   rail({ x: 142, z: 983 }, { x: 142, z: 995 })
   rail({ x: 138, z: 998 }, { x: 121, z: 993 })

@@ -8,7 +8,7 @@ const V = (...args) => new T.Vector3(...args)
 // ordinary and silvered lumber (U near -10 and -4) and their respective
 // end cuts (-30 and -34) without another attribute or draw call.
 export function timber(scene, maps, rain, point, rand) {
-  const pts = [], colors = [], indices = [], uv = []
+  const pts = [], colors = [], indices = [], uv = [], exposure = []
   function board(col, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0, options = {}) {
     const { taper, profile, extraTint, silvered, cuts } = options
     const size = [w, h, d]
@@ -46,8 +46,14 @@ export function timber(scene, maps, rain, point, rand) {
       else uv.push((silvered ? -4 : -10) - length / 0.45 - tint, run[index] / 0.45 + 7 * tint)
       if (taper) p.z *= 1 - (taper / d) * (1 - 2 * p.y / h)
       p.applyEuler(rot).add(V(x, y, z))
-      shade *= T.MathUtils.smoothstep(p.y, -0.31, 0.17)
-      if (silvered) shade *= 0.45 + 0.55 * T.MathUtils.smoothstep(p.y, -0.018, 0.10)
+      const above = p.y - (options.foot ?? 0)
+      // Backing coordinates span 0–1. Negative codes mark posts and
+      // the remaining timber, which keeps its existing finish.
+      if (options.backing) exposure.push((p.x - x) / w + 0.5, (p.y - y) / h + 0.5 + (options.crest ? 2 : 0))
+      else exposure.push(options.foot === undefined ? -3 : silvered ? -1 : -2, above)
+      shade *= T.MathUtils.smoothstep(above, -0.31, 0.17)
+      if (silvered) shade *= 0.45 + 0.55 * T.MathUtils.smoothstep(above, -0.018, 0.10)
+      if (options.foot !== undefined) shade *= 0.35 + 0.65 * T.MathUtils.smoothstep(above, 0.02, 0.23)
       const wear = seat && !end && inset < 0.02 ? 0.21 : 0
       colors.push((c.r + 0.18 * wear) * shade, (c.g + 0.24 * wear) * shade, (c.b + 0.29 * wear) * shade)
       pts.push(...point(...p))
@@ -114,6 +120,7 @@ export function timber(scene, maps, rain, point, rand) {
     g.setAttribute('position', new T.Float32BufferAttribute(pts, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    g.setAttribute('exposure', new T.Float32BufferAttribute(exposure, 2))
     g.setIndex(indices)
     g.computeVertexNormals()
     const mesh = new T.Mesh(
@@ -126,13 +133,13 @@ export function timber(scene, maps, rain, point, rand) {
       shader.uniforms.ash = { value: maps.ash }
       shader.uniforms.rain = rain
       shader.vertexShader =
-        'varying vec2 vBoard;\n' +
+        'attribute vec2 exposure; varying vec2 vExposure, vBoard;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nvBoard=uv;',
+          '#include <begin_vertex>\nvBoard=uv; vExposure=exposure;',
         )
       shader.fragmentShader =
-        'uniform sampler2D trunk, ash; uniform float rain; varying vec2 vBoard;\n' +
+        'uniform sampler2D trunk, ash; uniform float rain; varying vec2 vExposure, vBoard;\n' +
         shader.fragmentShader.replace(
           '#include <color_fragment>',
           `
@@ -164,6 +171,29 @@ export function timber(scene, maps, rain, point, rand) {
    }
    float bleach=.5+.5*sin(4.*uv.x+uv.y*11.+3.*sin(uv.y*6.+.92*uv.x));
    float silver=smoothstep(.09,.23,patina+.12*bleach);
+   if(vExposure.x>-.5) {
+     vec2 st=vExposure-vec2(0.,vExposure.y>1.5 ? 2. : 0.);
+     vec2 margin=min(st,1.-st);
+     if(vExposure.y>1.5){
+       float drip=1.-smoothstep(.017,.074,abs(st.x-.5)+.08*(patina-.16));
+       tone*=1.-.48*drip*smoothstep(.37,.85,st.y+patina*.4);
+     }
+     float weather=smoothstep(.22,.47,texture2D(trunk,st*vec2(.82,.42)).r+.18*fibre);
+     tone*=.61+.4*smoothstep(.0,.074,min(margin.x,margin.y));
+     tone*=1.-weather*(.13+.24*smoothstep(.39,.94,st.y));
+     tone+=1.52*(texture2D(ash,vBoard*vec2(.53,2.17)).g-.42);
+   } else if(vExposure.x> -1.5) {
+     float weather=texture2D(trunk,vec2(vBoard.y*.76,vBoard.x*.22)).r;
+     float loss=smoothstep(.17,.29,weather+.077*bleach+.24*(fibre-.33)+.26*(patina-.11));
+     float foot=1.-smoothstep(.018,.215,vExposure.y+1.19*(patina-.14)-.166*loss);
+     tone=mix(1.19,tone,.25+.75*loss);
+     diffuseColor.rgb*=mix(vec3(1.),vec3(.41,.35,.26),loss*.88);
+     diffuseColor.rgb*=mix(vec3(1.),vec3(.43,.34,.14),foot)*(1.-.34*rain);
+   }
+   if(vExposure.x< -1.5 && vExposure.x> -2.5){
+     float mud=1.-smoothstep(.016,.19,vExposure.y+.75*(patina-.15));
+     tone*=.77+.33*patina-.61*mud;
+   }
    diffuseColor.rgb=mix(diffuseColor.rgb,min(diffuseColor.rgb*1.5,vec3(.52,.49,.438)),silver*.56)*tone*(1.-.72*rain);
  `,
         ).replace(
