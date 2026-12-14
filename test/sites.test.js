@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Float32BufferAttribute, Matrix4, Scene, Vector3 } from 'three'
+import { Float32BufferAttribute, Matrix4, Raycaster, Scene, Vector3 } from 'three'
+import { pierWalk, walkRuns, walkTufts } from '../src/pier-walk.js'
 import { timber } from '../src/timber.js'
-import { accessHeight, beachStart, rampStart, patches, ramp, leftEdge, rightEdge, pavementCover } from '../src/access.js'
+import { accessHeight, beachStart, rampStart, patches, ramp, leftEdge, rightEdge, pavementCover, uphill, across } from '../src/access.js'
 import { height, depth, initLake, siteDocks, start, offset } from '../src/lake.js'
 import { buildSites, obstructed } from '../src/sites.js'
 import { Fishing } from '../src/fishing.js'
@@ -14,6 +15,73 @@ initLake(
   ).buffer,
 )
 siteDocks()
+
+test('pier walk spans the full width across the slope and both slab junctions', () => {
+  const mesh = pierWalk()
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+  function surface(u, left) {
+    const { x, z } = offset(ramp, -u, -left)
+    ray.ray.origin.set(x, 5, z)
+    return ray.intersectObject(mesh)[0]?.point.y
+  }
+  for (const side of [-1, 1]) {
+    assert.ok(surface(10 + side * 0.73, 10.1) > 0)
+    assert.equal(surface(10 + side * 0.8, 10.1), undefined)
+    assert.ok(surface(13.21, 16 + side * 0.73) > 0)
+    assert.equal(surface(13.21, 16 + side * 0.8), undefined)
+    assert.ok(surface(1.5, 18.8 + side * 0.73) > 0)
+  }
+  // Both sides of the joint must meet at each of the four landing corners.
+  for (const [u, left, sign] of [[10.77, 15.25, 1], [10.77, 16.75, 1], [9.23, 18.05, -1], [9.23, 19.55, -1]]) {
+    assert.ok(Math.abs(surface(u - sign * 0.02, left) - surface(u + sign * 0.02, left)) < 0.002)
+  }
+  for (const [u, left] of [[10, 16], [10, 18.8], [10, 5.78], [-0.83, 19.53]]) {
+    const { x, z } = offset(ramp, -u, -left)
+    const rise = surface(u, left) - height(x, z)
+    assert.ok(rise > 0 && rise < 0.1, `slab at ${u}, ${left} has rise ${rise}`)
+  }
+})
+
+test('exposed slab edges carry the control joints and span both texture axes', () => {
+  const { attributes: { joints }, index } = pierWalk().geometry
+  let faces = 0
+  for (let i = 0; i < index.count; i += 3) {
+    const [a, b, c] = index.array.subarray(i, i + 3)
+    if (joints.getZ(a) >= 0) continue
+    const u = (j) => joints.getX(j) - joints.getX(a)
+    const v = (j) => joints.getZ(j) - joints.getZ(a)
+    assert.ok(Math.abs(u(b) * v(c) - u(c) * v(b)) > 1e-7)
+    assert.ok(joints.getZ(b) < 0 && joints.getZ(c) < 0)
+    if (joints.getX(a) === 0) assert.equal(joints.getY(a), 0)
+    faces++
+  }
+  assert.ok(faces)
+})
+
+test('the walk clears the rendered bank and grass roots stay off the concrete and drive', () => {
+  const { position, joints } = pierWalk().geometry.attributes
+  for (let i = 0; i < position.count; i++) {
+    if (joints.getZ(i) < 0) continue
+    const x = position.getX(i), z = position.getZ(i)
+    const a = Math.floor(2 * x) / 2, b = Math.floor(2 * z) / 2
+    const u = 2 * (x - a), v = 2 * (z - b)
+    const ground = u + v < 1
+      ? (1 - u - v) * height(a, b) + u * height(a + 0.5, b) + v * height(a, b + 0.5)
+      : (u + v - 1) * height(a + 0.5, b + 0.5) + (1 - v) * height(a + 0.5, b) + (1 - u) * height(a, b + 0.5)
+    const rise = position.getY(i) - ground
+    assert.ok(rise > 0 && rise < 0.1)
+  }
+  const runs = walkRuns()
+  const tufts = walkTufts(false)
+  assert.ok(tufts.size)
+  for (const group of tufts.values()) {
+    for (const { X, Z } of group) {
+      const u = uphill(X, Z), v = -across(X, Z)
+      assert.ok(pavementCover(X, Z) <= 0.5)
+      assert.ok(runs.every(([a, b, c, d]) => u < a || u > b || v < c || v > d))
+    }
+  }
+})
 
 test('launch striping follows both curved shoulders and opens into the pull-off', () => {
   function cover(u, r) {

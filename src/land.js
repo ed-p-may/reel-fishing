@@ -1,10 +1,11 @@
+import { walkRuns } from './pier-walk.js'
 import { streetMap, distantRoads } from './streets.js'
 import { shoreStones } from './stone.js'
 import { forestMeshes } from './forest.js'
 import { cottages } from './cottages.js'
 import { understory } from './understory.js'
 import { groundMarks, paintGround } from './ground.js'
-import { sand, patches, surface, uphill, pavementCover, clearing, bathhouse } from './access.js'
+import { sand, patches, surface, uphill, across, pavementCover, clearing, bathhouse } from './access.js'
 import { buildSites } from './sites.js'
 import { sectionGroups, sections, shrubs } from './woodland.js'
 import { beach } from './habitat.js'
@@ -347,6 +348,7 @@ function looseStone(rain) {
 // Use the actual slopes so even a very thin flake meets the road surface.
 function roadGravel(scene, verge, position, rain, paved) {
   const scatter = random(5627)
+  const walk = walkRuns()
   const chips = []
   for (const k of verge) {
     if (scatter() < 0.31) continue
@@ -374,6 +376,8 @@ function roadGravel(scene, verge, position, rain, paved) {
     const color = tint(i % 3 ? 0x776957 : 0x494645, 0.61 + scatter() * 0.81)
     if (!i) m.count = 0
     if (paved(x, z, 2.4)) return
+    const u = uphill(x, z), v = -across(x, z)
+    if (walk.some(([a, b, c, d]) => u >= a - r && u <= b + r && v >= c - r && v <= d + r)) return
     m.setMatrixAt(m.count, o.matrix)
     m.setColorAt(m.count++, color)
   })

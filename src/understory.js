@@ -1,3 +1,4 @@
+import { walkTufts } from './pier-walk.js'
 import * as T from 'three'
 import { random, clamp, forest, pier } from './lake.js'
 import { clearing, sand, surface, west, across, uphill } from './access.js'
@@ -148,8 +149,9 @@ export function understory(scene, month, grade, occupied, survey, worn) {
   // Cache just the active cells. On a step across a cell boundary
   // only the entering strip needs terrain, road and pier tests.
   const cache = new Map()
+  const tufts = walkTufts(winter)
   function populate(u, v) {
-    const group = []
+    const group = [...(tufts.get(u + v * 1024) ?? [])]
     const r = random(Math.imul(73856093, u) ^ Math.imul(19349663, v))
     for (let i = 0; i < 75; i++) {
       const cx = (u + r()) * 8,
@@ -253,13 +255,13 @@ export function understory(scene, month, grade, occupied, survey, worn) {
         if ((u - ix) ** 2 + (v - iz) ** 2 > 28) continue
         current.add(key)
         if (!cache.has(key)) cache.set(key, populate(u, v))
-        for (const { X, Z, h, kind, size, angle, tint, brightness } of cache.get(key)) {
+        for (const { X, Z, h, kind, size, angle, tint, brightness, spread = 1.84 } of cache.get(key)) {
           if ((X - ix * 8 - 4) ** 2 + (Z - iz * 8 - 4) ** 2 > 36 ** 2) continue
           const m = plants[kind]
           if (m.count === m.instanceMatrix.count) continue
           o.position.set(X, h - 0.012, Z)
           o.rotation.y = angle
-          o.scale.set(size * 1.84, size, size * 1.84)
+          o.scale.set(size * spread, size, size * spread)
           o.updateMatrix()
           m.setMatrixAt(m.count, o.matrix)
           m.setColorAt(m.count++, paint.set(tint).multiplyScalar(brightness))

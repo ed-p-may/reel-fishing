@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { walkRuns } from './pier-walk.js'
 import { streetLayer } from './streets.js'
 import { docks, offset } from './lake.js'
 
@@ -87,7 +88,7 @@ export function groundMarks(entries, grade) {
 // Use a second, rotated sample at a different scale to break tile landmarks.
 const layers = streetLayer + `
 uniform vec3 grotto;
-uniform vec4 shadeAt, launch;
+uniform vec4 shadeAt, launch, walk[3];
 uniform vec2 shadeSize;
 uniform sampler2D turf, duff, wash, sand, pavement, lichen, marks;
 uniform sampler2D turfNormal, duffNormal, washNormal, sandNormal;
@@ -320,6 +321,19 @@ const shading = `
     }
     groundColor=mix(mix(groundColor,asphalt,road),mixin,scatter*(.68+.32*pit));
   }
+  // Soil and contact shadow beside the three runs of the pier walk.
+  if(u>-1.3 && u<19.4 && r< -5.32 && r> -19.87){
+    float foot=1.;
+    for(int i=0;i<3;i++){
+      vec4 b=walk[i];
+      foot=min(foot,max(max(b.x-u,u-b.y),max(b.z+r,-r-b.w)));
+    }
+    float soil=1.-smoothstep(.0,.14,foot+.56*fringe+.36*(fine-.19)+.15*(patchiness-.5));
+    soil*=smoothstep(.11,.58,patchiness+.46*fringe+.47*(broad-.5));
+    soil=max(soil,smoothstep(.06,.63,patchiness+fringe)*(1.-smoothstep(.027,.122+.151*smoothstep(13.,16.,-r),foot+.31*fringe)));
+    groundColor=mix(groundColor,gravel*vec3(.48,.44,.34),soil*(1.-road));
+    groundColor*=.66+.34*smoothstep(.0,.072,foot);
+  }
   if(habitat.y<0.) {
     float wear=-habitat.y;
     float tear=clamp(.06+1.8*fringe+1.6*(fine-.19),-.27,.32);
@@ -393,6 +407,7 @@ export function paintGround(shader, maps, winter) {
     'marks',
   ])
     shader.uniforms[key] = { value: maps[key] }
+  shader.uniforms.walk = { value: walkRuns().map((bounds) => new T.Vector4(...bounds)) }
   shader.uniforms.streets = { value: maps.streets.map }
   shader.uniforms.roadGrid = { value: maps.streets.frame }
   shader.uniforms.dormant = { value: winter ? 1 : 0 }

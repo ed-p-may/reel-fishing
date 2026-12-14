@@ -1,3 +1,4 @@
+import { pierWalk } from './pier-walk.js'
 import * as T from 'three'
 import { bankSlope, glacialStone, stoneMaterial } from './stone.js'
 import { timber } from './timber.js'
@@ -455,22 +456,6 @@ function kit(scene, material, maps, winter, rain) {
       scene.add(cards)
     }
   }
-  function path(p, q, w, color, top = 0.022) {
-    const n = Math.ceil(Math.hypot(p.x - q.x, p.z - q.z) * 3),
-      count = Math.ceil(w / 0.26)
-    const dir = Math.atan2(q.x - p.x, p.z - q.z)
-    let last
-    for (let i = 0; i <= n; i++) {
-      const row = Array.from({ length: count + 1 }, (_, j) => {
-        const s = w * (j / count - 0.5)
-        const x = p.x + ((q.x - p.x) * i) / n + s * Math.cos(dir),
-          z = p.z + ((q.z - p.z) * i) / n - s * Math.sin(dir)
-        return V(x, height(x, z) + top, z)
-      })
-      if (i) for (let j = 1; j <= count; j++) face(color, last[j - 1], row[j - 1], row[j], last[j])
-      last = row
-    }
-  }
   function rail(p, q) {
     const n = Math.ceil(Math.hypot(p.x - q.x, p.z - q.z) / 2.65)
     const a = Math.atan2(p.z - q.z, q.x - p.x)
@@ -584,7 +569,7 @@ function kit(scene, material, maps, winter, rain) {
     rocks.castShadow = rocks.receiveShadow = true
     scene.add(rocks)
   }
-  return { boulders, winter, spray, at, point, box, beam, board, bolt, contact, solid, face, finish, rail, path, sign, rand }
+  return { boulders, winter, spray, at, point, box, beam, board, bolt, contact, solid, face, finish, rail, sign, rand }
 }
 
 // A forked trunk, irregular secondary limbs and a root flare at the water.
@@ -839,18 +824,10 @@ function bench(k, p, a) {
 }
 
 function launch(k, month) {
-  const { at, box, beam, sign, path, rail, rand } = k
+  const { at, box, beam, sign, rail, rand } = k
   wagon(k, west(22, -14), Math.PI * 0.5 - ramp.yaw, 0x26323a, true)
   wagon(k, west(25, -14), Math.PI * 0.5 - ramp.yaw, 0x283846)
   wagon(k, west(66, 8.4), -ramp.yaw, 0x3e4d54)
-  for (const [u, r, v, s] of [
-    [10, -5.63, 10, -18.8],
-    [10, -18.8, -1.93, -18.8],
-    [10, -16, 19, -16],
-  ])
-    path(west(u, r), west(v, s), 1.54, 0xdad7c9, 0.041)
-  for (let j = 0; j < 10; j++)
-    path(west(9.3, -6 - j * 1.4), west(10.7, -6 - j * 1.4), 0.028, 0x827c70, 0.054)
   rail(west(16, -6.2), west(16, -14.8))
   rail(west(16, -17.3), west(16, -21))
   rail(west(106, 2), west(132, 2))
@@ -1373,6 +1350,7 @@ export function buildSites(scene, month, terrain, maps, rain) {
   const winter = month < 4 || month >= 11
   const material = winter ? null : sprayMaterial(month, rain)
   limits.length = 0
+  scene.add(pierWalk(maps, rain))
   for (const site of [launch, townBeach]) {
     const k = kit(scene, material, maps, winter, rain)
     site(k, month)
