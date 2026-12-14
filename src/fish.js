@@ -339,8 +339,10 @@ export function skin({ id, h, colors, eye, gill, jaw, lip, rng, section }, width
       [jaw - 0.014, -h * 0.38],
       [jaw, -h * 0.284],
     ]
-    stroke('#fff5caac', id === 3 ? 0.031 : 0.012, mouth)
-    stroke('#331b16', id === 3 ? 0.018 : 0.0045, mouth)
+    const swimming = width < 2048
+    const jawWidth = swimming ? .39 : 1
+    stroke('#fff5caac', (id === 3 ? .031 : .012) * jawWidth, mouth)
+    stroke(swimming ? '#3e301eb4' : '#331b16', (id === 3 ? .018 : .0045) * jawWidth, mouth)
     if (id === 3 || id === 4)
       stroke('#634530bd', 0.003, [
         [0.031, lip - 0.025],
@@ -355,14 +357,18 @@ export function skin({ id, h, colors, eye, gill, jaw, lip, rng, section }, width
         [ex, -0.02],
         [ex + 0.006, -0.058],
       ])
-    if (width < 2048) {
+    if (swimming) {
       // Instanced shoals have no separate eye meshes. Reserve white at the
       // unused right margin so the same atlas can carry tinted fins.
-      const r = eye[2] * 1.24
-      dot(c, ex, ey, r * 1.28, '#30291e')
-      dot(c, ex, ey, r, '#dbbc72')
-      dot(c, ex, ey, r * 0.75, '#071320')
-      dot(c, ex - r * 0.31, ey + r * 0.32, r * 0.23, '#ffffff')
+      const r = eye[2] * .9
+      wash(ex, ey + r * .36, r * 1.95, r * 1.84, '#18251dd1')
+      wash(ex + r * .25, ey - r, r * 1.46, r * .54, '#eed2879c')
+      dot(c, ex, ey, r * 1.16, '#2a261e')
+      dot(c, ex, ey, r, '#9f843d')
+      wash(ex, ey - r * .54, r, r * .56, '#fee299d4')
+      dot(c, ex, ey, r * .77, '#040c12')
+      wash(ex, ey + r * .45, r, r * .6, '#88acc891')
+      dot(c, ex - r * .27, ey + r * .32, r * .19, '#e8fff4')
       c.fillStyle = '#fff'
       c.fillRect(0.9, -0.25, 0.1, 0.5)
     }
