@@ -1,0 +1,186 @@
+using Godot;
+using static Godot.Mathf;
+
+// A single shaft transform locates the blade, its water contact and the
+// opposite hand of the stern-facing rower. Distances are hull-local metres.
+public sealed class Rowing
+{
+    public readonly Rowboat Boat;
+    private readonly FleetModels models;
+    private FleetModels.Model Model => models[Boat.Current];
+    public Node3D Hull => Model.Hull;
+    public readonly Vector3[] Grips = new Vector3[2], Axes = new Vector3[2], Wash = new Vector3[2];
+    private readonly float[] clearance = [1, 1];
+    private float seated, deploying, phase, effort, steer, motor, direction = 1;
+    private int paddleSide = 1;
+    public float Seat { get; private set; }
+    public float Drive { get; private set; }
+    public float Reach { get; private set; }
+    public float Turn { get; private set; }
+    public float Twist { get; private set; }
+    public float Lean { get; private set; }
+    public float Roll { get; private set; }
+    public float Rail { get; private set; }
+    public float Contact { get; private set; }
+
+    public Rowing(Node3D scene, Rowboat boat)
+    {
+        Boat = boat;
+        models = new FleetModels(scene, boat.Fleet);
+    }
+
+    public void Rain(bool wet) => models.Rain(wet);
+
+    public void Frame(float dt, float time, Walker player, Casting cast)
+    {
+        var b = Boat;
+        bool rowing = b.Aboard && cast.State == CastState.Idle;
+        float progress = (float)b.Progress;
+        float heel = -.095f * (float)(b.Turn * b.Speed / 16) * Sign((float)b.Travel);
+        Contact = 0;
+        if (b.Transferring && !b.Leaving)
+        {
+            float approach = (float)(b.Yaw - b.TransferYaw);
+            heel = -.104f * Sin(approach) * Sin(progress * Pi);
+            Rail = 1 / new Vector2(Sin(approach) / (float)(b.Spec.Beam / 2),
+                Cos(approach) / (float)(b.Spec.Length / 2)).Length() - (float)b.Remaining;
+            Contact = SmoothStep(-1, -.46f, Rail) * (1 - SmoothStep(-.075f, .305f, Rail)) * SmoothStep(0, .28f, progress);
+        }
+        Roll = .025f * Sin(time * 1.78f) + heel;
+        float bob = .028f * Sin(time * 1.65f);
+        foreach (var other in b.Fleet)
+        {
+            var hull = models[other].Hull;
+            hull.Position = new((float)other.X, bob, (float)other.Z);
+            hull.Rotation = new(0, -(float)other.Yaw, .025f * Sin(time * 1.78f));
+        }
+        Hull.Rotation = new(0, -(float)b.Yaw, Roll);
+        Model.Mooring.Visible = b.Moored;
+        if (b.Aboard) player.Ride(b.X, b.Z, b.Spec.Deck + Hull.Position.Y);
+        string kind = b.Spec.Kind;
+        if (kind == "Canoe" && rowing && deploying == 0) paddleSide = b.BesidePier(1) ? -1 : 1;
+        deploying = Clamp(deploying + dt * (rowing ? 1.8f : -4.6f), 0, 1);
+        seated = Clamp(seated + dt * (b.Aboard && b.Seated ? 2.75f : -3.6f), 0, 1);
+        float working = SmoothStep(0, 1, deploying);
+        Turn = Twist = 0;
+        Wash[0] = Wash[1] = Vector3.Zero;
+        Seat = SmoothStep(0, 1, seated);
+        effort = Lerp(effort, rowing && (b.Travel != 0 || b.Turn != 0) ? 1 : 0, 1 - Exp(-7 * dt));
+        if (Model.Shafts.Length == 0)
+        {
+            Drive = 0;
+            Lean = -.055f * working;
+            Twist = -.12f * (float)b.Turn * working;
+            if (Model.Seat is { } seat)
+            {
+                seat.Position = new(0, 0, .62f * (1 - Seat));
+                Drive = effort * working * Seat;
+                Reach = 1;
+                for (int i = 0; i < 2; i++)
+                {
+                    float a = (i == 0 ? Pi : 0) + (float)b.Turn * .46f;
+                    Grips[i] = new(.14f + .15f * Cos(a), 1.27f + .15f * Sin(a), -.46f);
+                    Axes[i] = new(-Sin(a), Cos(a), 0);
+                }
+            }
+            return;
+        }
+
+        bool paddle = kind is "Kayak" or "Canoe";
+        motor = Clamp(motor + dt * (kind == "Utility" && rowing && b.Boost ? 2.5f : -2.5f), 0, 1);
+        Drive = working * (1 - SmoothStep(0, 1, motor));
+        Turn = paddle ? 0 : Pi * Drive;
+        Reach = paddle ? Drive : SmoothStep(.68f, 1, Drive);
+        steer = Lerp(steer, (float)b.Turn, 1 - Exp(-6 * dt));
+        direction = Lerp(direction, b.Travel < 0 ? -1 : 1, 1 - Exp(-7 * dt));
+        float rate = paddle ? (b.Boost ? 1.21f : .79f) : kind == "Row" && b.Boost ? .77f : .54f;
+        phase = (phase + dt * effort * Tau * rate) % Tau;
+        float stroke = Cos(phase) * effort, drive = Sin(phase);
+        Lean = -.11f - .347f * stroke * direction;
+        if (paddle)
+        {
+            Paddle(kind == "Kayak", stroke, drive);
+            return;
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            int side = 2 * i - 1;
+            if (rowing) clearance[i] = b.BesidePier(side) ? 0 : Min(1, clearance[i] + 2.6f * dt);
+            float deploy = Drive * SmoothStep(0, 1, clearance[i]);
+            float sweep = -.42f * stroke * Lerp(direction, -side * Sign(steer), Abs(steer));
+            float dip = -.189f - .254f * effort * SmoothStep(-.18f, .44f, drive);
+            var axis = new Vector3(side * Sqrt(1 - dip * dip - sweep * sweep), dip, sweep);
+            var pivot = new Vector3(side * .713f, .59f, .34f);
+            Grips[1 - i] = new Vector3(side * .17f, .75f, .32f).Lerp(pivot - axis * .557f, clearance[i]);
+            Axes[1 - i] = axis;
+
+            // Raise the shaft above the gunwale before swinging out.
+            pivot = new Vector3(side * .42f, .426f, -.54f).Lerp(pivot, deploy);
+            pivot.Y += .29f * SmoothStep(0, .1f, deploy) * (1 - SmoothStep(.53f, 1, deploy));
+            axis = Vector3.Back.Lerp(axis, deploy).Normalized();
+            SetShaft(i, pivot, axis, SmoothStep(0, .32f, deploy),
+                1.39f * SmoothStep(-.04f, .64f, -drive) * deploy);
+            if (deploy > .95f) ContactWash(i, pivot + axis * 1.82f);
+        }
+    }
+
+    private void Paddle(bool kayak, float stroke, float drive)
+    {
+        Vector3 pivot, axis;
+        if (kayak)
+        {
+            float dip = .71f * stroke * SmoothStep(.82f, 1, Drive);
+            float sweep = .48f * drive * direction * effort;
+            axis = new(Sqrt(1 - dip * dip - sweep * sweep), dip, sweep);
+            pivot = new(0, .78f - .035f * effort, -.38f);
+            Twist = -.32f * drive * effort;
+            Grips[0] = pivot - axis * .345f;
+            Grips[1] = pivot + axis * .345f;
+            // Lift clear of the backrest before turning the double blade.
+            pivot.X = -.345f * (1 - SmoothStep(.47f, 1, Drive));
+            pivot.Z *= SmoothStep(0, .65f, Drive);
+            pivot.Y = Lerp(.348f, pivot.Y, SmoothStep(0, .36f, Drive)) + .11f * Sin(Pi * Drive);
+        }
+        else
+        {
+            float lift = SmoothStep(-.13f, .75f, -drive) * effort;
+            float sweep = -.405f * stroke * (Boat.Travel != 0 ? direction : -steer * paddleSide) + .1f * steer;
+            Twist = -.26f * stroke * direction * paddleSide;
+            pivot = new Vector3(-.248f, .73f, -.33f).Lerp(
+                new(.055f + .06f * lift, 1.28f + .13f * lift, -.31f + .095f * stroke * direction), effort);
+            axis = new Vector3(.992f, -.125f, 0).Lerp(
+                new Vector3(.465f + .21f * lift, -.888f + .5f * sweep * sweep, sweep).Normalized(), effort).Normalized();
+            pivot.X *= paddleSide;
+            axis.X *= paddleSide;
+            int high = paddleSide > 0 ? 0 : 1;
+            Grips[high] = pivot;
+            Grips[1 - high] = pivot + axis * .65f;
+            pivot = new Vector3(.254f * paddleSide, .437f, -.87f).Lerp(pivot, Drive);
+        }
+        Axes[0] = Axes[1] = axis;
+        axis = Vector3.Back.Lerp(axis, kayak ? SmoothStep(.36f, .92f, Drive) : Drive).Normalized();
+        SetShaft(0, pivot, axis, 1, 0);
+        if (Drive <= .95f) return;
+        ContactWash(0, pivot + axis * (kayak ? -1.26f : 1.72f));
+        if (kayak) ContactWash(1, pivot + axis * 1.26f);
+    }
+
+    private void SetShaft(int i, Vector3 pivot, Vector3 axis, float align, float feather)
+    {
+        var basis = new Basis(new Quaternion(Vector3.Up, axis));
+        var broad = axis.Cross(Vector3.Back);
+        if (broad.LengthSquared() > .0001f)
+        {
+            broad = broad.Normalized();
+            if (basis.X.Dot(broad) < 0) broad = -broad;
+            basis *= new Basis(Vector3.Up, basis.X.SignedAngleTo(broad, axis) * align + feather);
+        }
+        Model.Shafts[i].Transform = new(basis, pivot);
+    }
+
+    private void ContactWash(int i, Vector3 local)
+    {
+        var tip = Hull.Transform * local;
+        if (tip.Y < 0) Wash[i] = new(tip.X, tip.Z, effort * Clamp(-7 * tip.Y, 0, 1));
+    }
+}

@@ -1,6 +1,6 @@
 # Architecture
 
-All module paths below are relative to [src/](../src/). The game runs in one browser tab. The build embeds its code and assets into [game.html](../src/game.html). See [the build and data layout](TECH-STACK.md#build-and-data-layout) for the file format.
+Browser module paths below are relative to [src/](../src/). The game runs in one browser tab. The build embeds its code and assets into [game.html](../src/game.html). See [the build and data layout](TECH-STACK.md#build-and-data-layout) for the file format.
 
 ## From launch to frame
 
@@ -26,6 +26,33 @@ All module paths below are relative to [src/](../src/). The game runs in one bro
 
 Compute the moon's illumination from the observer, moon and sun positions before atmospheric refraction. Rotate the light vector with the disk for rendering. The sky shader reconstructs its visible hemisphere. The same directions drive shadows and water highlights. A phase and elevation estimate scales moonlight above and below water. The procedural star field rotates around the celestial pole with local sidereal time.
 
+## Native first catch
+
+[Fishing.cs](../godot/Fishing.cs) handles the third-person camera, input and prompts. [Walker.cs](../godot/Walker.cs) owns distance, gait phase, running stamina and transitions between land and water. [Casting.cs](../godot/Casting.cs) handles pier clearance and the six lures from charge through retrieval, bite, fight and catch. Both are plain C# and use the same lake coordinates as the browser. The line length and pier clearance are in metres. Depth and bed readings are in feet. `CastState.Fish` means the lure is in the water.
+
+[WaterColumn.cs](../godot/WaterColumn.cs) samples habitat, temperature, oxygen and light. [Ecology.cs](../godot/Ecology.cs) supplies seasonal species profiles and presentation response. Advance [Population.cs](../godot/Population.cs) once before each cast tick. The nearby school meshes, four-metre [profile slice](../godot/CastProfile.cs) and strike all use the same residents. Exclude the hooked key from the schools and keep a 45-second cooldown after release. Never create a fish to satisfy a cast.
+
+The catch transition writes one record to [CatchBook.cs](../godot/CatchBook.cs). [Landing.cs](../godot/Landing.cs) moves the fish from line to hand and waits for explicit release. [CatchLog.cs](../godot/CatchLog.cs) uses its own 3D viewport and rebuilds the specimen by name and length. A failed write leaves the catch visible in memory with a warning. See [history and recovery](../native-tests/README.md#catch-history).
+
+[Angler.cs](../godot/Angler.cs) stores the GLB’s global rest transforms before making each joint independent. Drive limbs in body space. Solve the elbows in metres to account for Lincoln’s nonuniform scale. [Tackle.cs](../godot/Tackle.cs) supplies the rotating crank target and the flexed tip. The rendered line and lure share one sampled path. [LakeAudio.cs](../godot/LakeAudio.cs) takes heel contacts, cast events and retrieve speed from the simulation. Losing focus clears held input, cancels only an unfinished charge and silences active voices. Tab explicitly resets the line and switches camera controls.
+
+## Native field guide
+
+[FieldDesk.cs](../godot/FieldDesk.cs) routes the menus and clears held inputs and playback on entry. [Bowl.cs](../godot/Bowl.cs) suspends world updates while reading or unfocused. Returning restores the cast with the reel stopped and refreshes Eastern time. The tackle box can replace a lure by bringing the line in. Fishing notes can only equip with the line in.
+
+[LakeChart.cs](../godot/LakeChart.cs) draws north up, with the same positive-east X and positive-south Z as the survey. The pointer samples the bed directly. Chart travel stops boarding, leaves the boat in place and clears the cast, swimming and camera offsets. [Discoveries](../godot/Discoveries.cs) keep their session state.
+
+[Advice.cs](../godot/Advice.cs) ranks potential targets at five fixed sites from conditions, habitat and presentation. It accepts a water column and has no access to the player's fish list. Both the 36 m section across the slope and the [cast profile](../godot/CastProfile.cs) use 141 bed and cover samples along their respective bearings. Only the cast profile includes live fish.
+
+[Reader.cs](../godot/Reader.cs) displays [local chapters](../godot/reader/articles.json) with chapter IDs as cross-reference targets. The historical lake section, runoff and strike plates are static illustrations from the original book. Temperature and oxygen rows use the water state when the guide opens. [Portrait.cs](../godot/Portrait.cs) renders copies of tackle and specimens in separate viewports. Only focused or hovered lures animate, subject to the Mac Reduce Motion preference.
+
+## Native water and sky
+
+[Bowl.cs](../godot/Bowl.cs) drives the free camera. It updates [Solar.cs](../godot/Solar.cs) once per second using UTC instants, and schedules [asynchronous observations](TECH-STACK.md#mac-preview) separately. [LakeView.cs](../godot/LakeView.cs) shares refracted directions, angular radii, the moon’s illumination and the sidereal rotation with the shaders. Wave animation advances on frame time.
+
+- Layer 1 contains sky, terrain, dry Lincoln, tackle and the above-water [pier](../godot/Pier.cs). The mirrored camera looks across Y = 0 with inverted up, clips submerged terrain in the ground shader and sees only layer 1. The immersed rig, line, submerged post lengths, water, precipitation and the submerged pass are on layer 2. The reflected viewport scales to 72% of the rendered image with a 1,100 px width cap. A four-sample filter approximates the browser mip blur. Depth and plant textures carry numerical values, so they skip color-space conversion.
+- Keep the survey datum fixed at zero. In the last 5 mm of approach the rendered sheet stays just ahead of the near plane. Underwater, disable the mirror and the sheet. [Dive.gdshader](../godot/Dive.gdshader) reconstructs the first opaque hit from Forward+ reverse-Z depth and attenuates scene color over the shorter path to that hit or the water ceiling. Opaque geometry therefore occludes the bright surface. Immersion also requires the camera to be over the lake footprint because some distant terrain falls below datum.
+
 ## Module map
 
 | Concern | Where to work |
@@ -42,7 +69,7 @@ Compute the moon's illumination from the observer, moon and sun positions before
 
 ## Seasonal diagrams
 
-[seasonal.mjs](../tools/seasonal.mjs) runs during the build after terrain and dock initialization. Each month uses a fresh Population with seasonal defaults, 25% cloud, a 3 mph breeze and the sun at Eastern noon on the 15th of that month in 2026. Advance by zero seconds in adjacent 228 m blocks so each home cell is counted once. Keep this spacing aligned with Population.advance. Only positions within the main Bowl map count.
+The Mac build runs [Seasonal.cs](../native-tests/Seasonal.cs) and the browser build runs [seasonal.mjs](../tools/seasonal.mjs) after terrain and dock initialization. The native build writes `data/seasons.bin` into the staged inputs only. [SeasonPlates.cs](../godot/SeasonPlates.cs) reads two quartile bytes followed by 40 × 54 north-up density bytes per season in species order. Each month uses a fresh Population with seasonal defaults, 25% cloud, a 3 mph breeze and the sun at Eastern noon on the 15th of that month in 2026. Advance by zero seconds in adjacent 228 m blocks so each home cell is counted once. Keep this spacing aligned with Population.advance. Only positions within the main Bowl map count.
 
 Pool individual fish from three months per season. Both the smoothed 40 m grid and the rounded depth quartiles use those same fish. Normalize colors separately per map. The bars share a depth scale. The book clips the grid to the survey shoreline and island and never reads the player's population. Review the short habitat labels against the maps after ecology changes.
 
@@ -60,11 +87,17 @@ On hook set, play.js creates the specimen. On catch, it clears movement and pass
 
 ## Swimming and diving
 
+On Mac, [Swimmer.cs](../godot/Swimmer.cs) tracks immersion separately from dive depth. Start swimming past 1.33 m and resume wading at 1.21 m to avoid flickering between poses. Only forward motion in water deeper than 2.15 m can start a dive. Breath recovers at the surface while swim stamina continues to drain. Running out of air under a roof sends Lincoln toward the nearer opening. Exhaustion resets the walker at the ramp and leaves the catch book alone.
+
+[SwimPose.cs](../godot/SwimPose.cs) follows the 1.8 s stroke clock. The animated hands and ankles drive local surface displacement in world space. [Diving.cs](../godot/Diving.cs) handles the camera and gauges. [LakeAudio.cs](../godot/LakeAudio.cs) filters sound as the listener submerges.
+
 [Swimmer](../src/swimming.js) tracks water depth at the player and dive depth separately, both positive metres. The player root follows negative dive depth. The rig rotates around the submerged hips. Forward motion uses the camera bearing and pitch, with a small neutral range and a steeper entry threshold so the usual chase view stays at the surface. The boom shortens vertically near the bed and waterline. Air exhaustion overrides dive input through ascent and refill. Only swim stamina can end the outing.
 
 One phase drives the bilateral arm targets, kick, speed pulses and sound cues. [sky.js](../src/sky.js) samples the animated hands and ankles after the pose update and leaves wave sources in world space. Only swimming uses a fine surface mesh near the player. With the camera below water, [underwater.js](../src/underwater.js) uses a dedicated single-sample color and depth target in place of the reflection pass. This keeps sky colors out of the foreground depth samples along backlit edges. It reconstructs the ray to the bed, swimmer, fish or surface and applies attenuation, moving caustics and light shafts. Rain breaks up the reflection on the underside of the waves. The light on the upper rocks follows the moving surface pattern. Suspended particles and bubbles test against scene depth. Underwater, the discovery columns reuse the swimmer’s bubble shader with a distance fade and a gold or aqua tint. Their surface markers share the same motion and draw in the main scene. These lighting effects are illustrative and leave the ecology calculations unchanged.
 
 ### Underwater discoveries
+
+The Mac [discovery volumes](../godot/Discoveries.cs) constrain swimming, escape and camera placement independently of the survey. Keep those volumes out of bed and lure depth calculations. [DiveWorld.cs](../godot/DiveWorld.cs) places the nine sites from the shared models and animates the chest. Its open state lasts for the session. [Benthos.cs](../godot/Benthos.cs) builds nearby 8 m patches using the lake grade and habitat. Seed by patch so revisiting a patch reproduces the same cover. Native ground details and relic finishes are simpler than the browser treatments below.
 
 [Relics](../src/relics.js) places the Blender models in metres and animates the chest lid about its hinge. The [finish library](../src/relic-finishes.js) maps exported material names to shared materials across copies. Vehicle paint, rubber and alloy sample lichen in part coordinates. Glazing lets the controls show through and leaves the depth buffer to the opaque surfaces behind it. Only the bubble trails appear above water. The open state lasts for the page session. E and the existing action button share the proximity check. X and the touch control select the eye-level camera for this dive. A blocked camera boom uses the same view temporarily. The final part of wheel zoom magnifies the over-the-shoulder view without bringing the camera through Lincoln.
 
@@ -92,6 +125,10 @@ Sound follows Lincoln’s position and camera bearing. The closest visible goose
 
 ## Boats and hand contact
 
+On Mac, [Lake.cs](../godot/Lake.cs) sites 43 piers at shoreline crossings. Walking, casting, navigation and [pier meshes](../godot/Pier.cs) use the same positions. [Fleet.cs](../godot/Fleet.cs) places the fixed first rowboat and reserves randomized berths for the rest of the [fleet](BOATS.md), deeper drafts first. It checks both sides as needed and keeps a 32 m departure lane clear, including summer swim restrictions. Check center depth in feet, six hull samples for obstructions and both hulls’ axes for overlap. [Rowboat.cs](../godot/Rowboat.cs) controls the current craft, stance and transfers. Translation uses steps of at most 0.22 m. A legal step ashore must leave Lincoln within the 4.35 m boarding radius. The browser searches to 5 m.
+
+[Rowing.cs](../godot/Rowing.cs) drives the stern-facing turn, paddle strokes, sliding helm seat and blade immersion. The oars, paddle grips and wheel use hull-local targets. The fish/ski seat slides back 0.62 m for a standing cast. Its consoles stay fixed. [Angler.cs](../godot/Angler.cs) solves contact in Lincoln’s scaled body frame. Keep seat and drive independent so Lincoln can stay seated while the blades fold. [Landing.cs](../godot/Landing.cs) turns him toward an open gunwale and returns the fish there without moving the hull. [LakeView.cs](../godot/LakeView.cs) and [LakeAudio.cs](../godot/LakeAudio.cs) read the same blade pressures. Engine loops follow commanded travel and actual speed relative to each boat’s boost speed. The utility outboard runs under Shift. Wash scales with beam and the propeller trail starts aft of the transom at speed. Normal window close stops playback before the audio server exits.
+
 [fleet.js](../src/fleet.js) defines the [seven hulls](BOATS.md), assigns the deeper berths first and checks navigation. Test draft in feet at the center and shoreline, pier and swim clearance at the sides. Test both boats’ axes for collisions so changing boats preserves a legal parking position.
 
 `boats` in models.js clones each named root with shared geometry and materials. The [finish bindings](../src/boat-finishes.js) share a single ash texture across the wooden parts and set each surface’s rain response. See [hulls and moving parts](BOATS.md#hulls-and-moving-parts) for the boundaries between exported and animated geometry. Each instance owns its oar transforms, mooring, stance and `userData.rig`. In motion.js, `rowingRig` drives the blades, seat and hands. Stowing a paddle or oars leaves the fishing stance independent. In play.js, transfers use beam and deck height. The seat state affects cast range in fishing.js, the HUD in ui.js and the catch camera in landing.js. Sky rendering uses the hull dimensions and speed for the wake.
@@ -99,6 +136,16 @@ Sound follows Lincoln’s position and camera bearing. The closest visible goose
 A change to the gunwale, beam or seats can affect the camera, boarding reach, dock clearance, grip and landing point. Check `jumpTarget` in swimming.js and `gunwale` in landing.js. Visitor craft have their own `visitor` geometry and traffic logic.
 
 ## Shore detail
+
+### Mac shoreline
+
+[Shore.cs](../godot/Shore.cs) decodes the road distance field, half-metre contact and path mask, fixed collision boxes and ground paint from [shore.bin](../data/shore.bin). Its surface records follow the four-metre survey grid, then each half-metre access patch in row order with shared edges stored once. [Bowl.cs](../godot/Bowl.cs) binds these to terrain vertices. Preserve the order when changing the generator or [Terrain.cs](../godot/Terrain.cs). Walking and landing check the access obstacles and rotated GIS footprints. Terrain elevations, water depth and the cast still come from [Lake.cs](../godot/Lake.cs).
+
+[Shoreline.cs](../godot/Shoreline.cs) shares mesh and texture resources across draw groups. [Grove.cs](../godot/Grove.cs) selects nearby trees and caches seeded 8 m patches. When travelling or changing seasons, refresh the visible instances before rendering the reflection. The cameras use the same horizontal distance for the 56–62 m crown transition and 19–30 m ground-cover fade. Detailed broadleaf crowns drop their leaves in November and recover in April. Flowers appear May through September. [Shore.gdshader](../godot/Shore.gdshader) simplifies the original finishes and uses a colour shift for autumn.
+
+[Traffic.cs](../godot/Traffic.cs) selects eligible visitors from Eastern month, sun altitude and weather. [Visitors.cs](../godot/Visitors.cs) draws the five routes, swimmers and flock independently of the playable fleet. The geese use layer 4 outside the mirror. [LakeAudio.cs](../godot/LakeAudio.cs) feeds all three stereo ambience buses into the lake filter, with distance from Lincoln and pan relative to the camera.
+
+### Browser authoring reference
 
 - [Ground](../src/ground.js) blends surface colour and normal maps in local metres. Land tiles share mesh attributes and use separate index buffers for culling. Preserve the four-metre grid order for baked shade and the half-metre access patches. The lakebed overlay samples the depth survey independently. The terrain uses all 16 fragment texture units on the test device. Keep grass and forest-floor normals the same size so the loader can pack their XY pairs into RG and BA of one linear texture.
 - The ground mask keeps positive trail marks separate from negative tree contact and wear. Site hardwoods pass their root forks to the soil mesh, which tapers below grade beside paving. The mesh affects appearance only. [Short turf](../src/sod.js) caches seeded cells around the camera and fades the blades out before removing a cell. One generated texture packs thatch, leaf fragments and their shadows into RGB. The alpha channel uses beach coordinates to record stone contact and scuffs without another texture unit. Upload raw RGBA so the lawn colour stays independent of beach wear.

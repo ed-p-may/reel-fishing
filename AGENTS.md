@@ -5,13 +5,16 @@ This private project is a local, third-person fishing game for Lincoln. Stockbri
 ## Start here
 
 - Read the [context index](context/README.md) and the page relevant to the change. The [player guide](README.md) owns the controls, source references and asset rebuild recipes.
+- For planned work, start with [planning status](planning/STATUS.md). The browser game remains the playable reference during the Godot port.
 - For one-model graphics reviews and upgrades, use [`$reel-asset-upgrade`](.agents/skills/reel-asset-upgrade/SKILL.md) and the [graphics notes](context/GRAPHICS.md).
 - Check `git status --short` and inspect the affected code and tests. Preserve unrelated local work. A proposed next topic in the notes is not an assignment.
 - Keep edits focused. Follow the surrounding ES module style, two spaces and single quotes. Prefer the existing Three.js and browser APIs.
 
 ## Local loop
 
-Use Node 24 and pnpm 10 from the project root.
+For the [Mac preview](context/TECH-STACK.md#mac-preview), use `tools/mac.sh test`, `tools/mac.sh run` and `tools/mac.sh export` from the project root. Verify the exported app separately. Keep generated inputs under `godot/data/` and private studies outside `godot/`.
+
+For the playable browser game use Node 24 and pnpm 10 from the project root.
 
 ```sh
 pnpm install --frozen-lockfile

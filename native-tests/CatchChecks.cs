@@ -1,0 +1,87 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Linq;
+
+internal static class CatchChecks
+{
+    // Fixed-roll July dock replays captured from the browser before the port.
+    public static void Run(Lake lake)
+    {
+        Replay(lake, .5, "catch", 530);
+        Replay(lake, -.7, "return", 554);
+        Replay(lake, -.8, "snap", 222);
+        Replay(lake, .5, "miss", 564);
+        Console.WriteLine("Dock replays passed: moving profile mark, strike, hook, catch, missed bite, empty retrieve and break.");
+    }
+
+    private static void Replay(Lake lake, double offset, string outcome, int end)
+    {
+        var weather = new WeatherState(null, null, 3, null, 0, .1, false, false, false, "", 0, null, [], [], [], 0, 0, "Fixture");
+        var conditions = new EcologyConditions(7, 25, weather, 1);
+        var population = new Population(lake);
+        var cast = new Casting(lake, population, () => 0);
+        var (x, z, yaw, _) = lake.DockStart;
+        yaw += offset;
+        var events = new List<(string, int)>();
+        int tick = 0;
+        cast.Cue += cue => events.Add((cue, tick));
+        void Frame(double dt)
+        {
+            population.Advance(conditions, x, z, dt);
+            cast.Tick(dt, x, z, false);
+        }
+        cast.Press();
+        Frame(1);
+        cast.Release(x, z, yaw);
+        Resident? marked = null;
+        double first = 0;
+        bool moved = false;
+        while (tick < end)
+        {
+            if (cast.State == CastState.Fish)
+            {
+                if (cast.Elapsed > 10 && !cast.Reel) cast.Press();
+                if (offset == .5 && population.Fish.FirstOrDefault(f => f.Key == -24036900) is { } fish &&
+                    Casting.ProfileDistance(fish, x, z, yaw, cast.CastDistance) is double d)
+                {
+                    double sample = Math.Round(d * 140 / cast.CastDistance) * cast.CastDistance / 140;
+                    if (fish.Depth < lake.Depth(x + Math.Sin(yaw) * sample, z - Math.Cos(yaw) * sample))
+                    {
+                        if (marked == null) first = d;
+                        marked = fish;
+                        moved |= Math.Abs(first - d) > .01;
+                    }
+                }
+            }
+            if (cast.State == CastState.Bite && outcome != "miss")
+            {
+                if (offset == .5 && (!moved || marked == null || cast.Hooked != marked ||
+                    Math.Abs(cast.StrikeDepth - 3.520082) > 1e-6 || cast.StrikeMove != "Slow reel" || marked.Length != 21))
+                    throw new InvalidDataException($"Profile and strike disagree at {tick}, mark {marked?.Key}, strike {cast.Hooked?.Key}, moved {moved}.");
+                cast.Press();
+            }
+            tick++;
+            Frame(.08);
+        }
+        var expected = new List<(string, int)> { ("cast", 0), ("splash", 15) };
+        if (outcome != "return")
+        {
+            int bite = offset == .5 ? 523 : 180;
+            expected.Add(("bite", bite));
+            if (outcome != "miss") expected.Add(("hook", bite));
+        }
+        expected.Add((outcome, end));
+        if (!events.SequenceEqual(expected))
+            throw new InvalidDataException($"Expected {outcome} at {end}, got {string.Join(", ", events)}");
+        if (outcome == "catch")
+        {
+            for (int i = 0; i < 8; i++) { cast.Press(); cast.Release(x, z, yaw); Frame(.08); }
+            if (cast.State != CastState.Caught || cast.Hooked != marked || events.Count != expected.Count)
+                throw new InvalidDataException("Repeated Space dismissed the fish or repeated catch.");
+            cast.Reset();
+        }
+        if (cast.Hooked != null || cast.State != (outcome == "miss" ? CastState.Fish : CastState.Idle))
+            throw new InvalidDataException($"Invalid state after {outcome}");
+    }
+}

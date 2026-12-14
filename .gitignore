@@ -37,3 +37,11 @@ Thumbs.db
 .vscode/
 *.swp
 *~
+
+# Native preview, staged inputs and managed build output
+/godot/.godot/
+/godot/data/
+/godot/bin/
+/godot/obj/
+/native-tests/bin/
+/native-tests/obj/

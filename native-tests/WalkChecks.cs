@@ -1,0 +1,52 @@
+using System;
+using System.IO;
+
+internal static class WalkChecks
+{
+    private static void Check(bool value, string why)
+    {
+        if (!value) throw new InvalidDataException(why);
+    }
+
+    public static void Run(Lake lake)
+    {
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            var cast = new Casting(lake);
+            var w = new Walker(lake, cast);
+            double dt = 1d / hz;
+            int boards = 0, dirt = 0;
+            w.Step += (board, _) => { if (board) boards++; else dirt++; };
+            void Travel(double seconds, bool sprint = false, bool jog = false)
+            {
+                for (int i = 0; i < Math.Round(seconds * hz); i++)
+                {
+                    w.Tick(dt, 1, 0, jog, sprint);
+                    var path = w.Foot(i % 2 == 0);
+                    Check(float.IsFinite(path.Z + path.Pitch + path.Lift) && path.Lift >= 0, "Invalid gait");
+                }
+            }
+
+            Travel(1.4);
+            Check(cast.OnDock(w.X, w.Z) && boards == 4 && w.Swim.Water == 0, $"Dock heel contacts at {hz} Hz ({boards})");
+            w.Yaw += Math.PI;
+            Travel(4, jog: true);
+            Check(!cast.OnDock(w.X, w.Z) && dirt > 0 && w.Run > .99 && w.Sprint < .01, "Jog off the pier");
+            var shore = (w.X, w.Z);
+            cast.Press();
+            Travel(1);
+            Check((w.X, w.Z) == shore, "Moving during charge");
+            w.Stop();
+            Check(cast.State == CastState.Idle, "Interrupted charge");
+            Travel(20, sprint: true);
+            Check(w.Resting == 5 && w.Stamina == 0 && w.Sprint > .99, $"Sprint exhaustion at {hz} Hz ({w.Stamina}, {w.Resting})");
+            var stop = (w.X, w.Z);
+            Travel(5, sprint: true);
+            Check(w.Resting == 0 && w.Stamina == 20 && stop == (w.X, w.Z), "Forced rest");
+            w.Yaw -= Math.PI;
+            Travel(1);
+            Check(w.Pace > .99 && w.Run < .01 && w.Sprint < .01, "Walk after recovery");
+        }
+        Console.WriteLine("Dock, ground, gait, interruptions, sprint and recovery passed at 30/60/144 Hz.");
+    }
+}

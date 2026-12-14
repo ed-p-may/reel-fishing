@@ -1,0 +1,230 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using static System.Math;
+
+internal static class EcologyChecks
+{
+    private static readonly WeatherState Calm = new(null, null, 0, null, 0, .5,
+        false, false, false, "", 0, null, [], [], [], 0, 0, "Fixture");
+    private static readonly WeatherState Clear = Calm with { Cloud = .1, Wind = 3 };
+    private static readonly EcologyConditions Summer = new(7, 25, Clear, 1);
+
+    public static void Run(Lake lake)
+    {
+        Cases(lake);
+        Columns(lake);
+        Movement(lake);
+        Encounter(lake);
+        Console.WriteLine("Ecology A–L passed across all six species, including lakewide browser parity, movement and encounter.");
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
+
+    private static void Near(double actual, double expected, double tolerance, string message) =>
+        Require(Abs(actual - expected) <= tolerance, $"{message}: {actual:R}, expected {expected:R}");
+
+    private static int Round(double value) => (int)Floor(value + .5);
+
+    private static void Cases(Lake lake)
+    {
+        var night = Summer with { Altitude = -.5 };
+        var winter = Summer with { Month = 1, Altitude = .45 };
+        var late = Summer with { Month = 10, Day = 24 };
+        var wind = Clear with { Trend = -10, Winds = [30, 34, 35], Wind = 26 };
+        // Exact A–K variants from tools/ecology-check.mjs. Each browser hash covers
+        // ordered keys, sizes, school sizes, spawning and nests. It also covers
+        // mean depth and oxygen to .01, and activity to .0001, for all six species.
+        (string Id, EcologyConditions Conditions, string Hash)[] cases =
+        [
+            ("A0", Summer with { Month = 4, Day = 10 }, "5a7e93cff00d1a638f4d28f6c25e238c976c41cb8e2927a03929367b980f3ab0"),
+            ("A1", Summer with { Month = 4, Day = 28 }, "a7ac800d3e8b2c14b34fa024abcc0ed574ff1ab0862fe23c4bdd5a4ad0292bb8"),
+            ("B0", Summer with { Month = 5, Day = 22 }, "f98c69d5de70965a32d20a39e375434c4f0e6dbda6a333c3906419ca358bdac5"),
+            ("B1", Summer with { Month = 6, Day = 14 }, "95f02d44f3dcd242733ac379cce7ecac2b5d00627a703101f31d8358ab690c3c"),
+            ("C0", Summer, "b511ec09facec392149b5ca78d0fe7676019d9523200d0efd008bfea2ec45fa5"),
+            ("C1", Summer with { Weather = Clear with { Cloud = .95 } }, "cbfa9b06fbb5adaeb6e79931eff28dfdb97a34ba93f009016cfdf14ebbf253c4"),
+            ("D0", Summer with { Month = 8, Day = 23 }, "fb65f0a80372f0812208f3e4a12ce2fb4a26a52b7e772f2d4b11638cf87b9350"),
+            ("D1", Summer with { Month = 8, Day = 30, Weather = Clear with { Mean = 78 } }, "81305eaf31da97cacf3c80ae2e472a1aa80a32188b108b5852c4a8e9f212106a"),
+            ("E0", Summer with { Altitude = .07, Azimuth = 1.3 }, "8f29e759b2b00c59e3a5e4b216da039f1e7f92e631996bf4737579417b9ca20a"),
+            ("E1", Summer with { Altitude = .07, Azimuth = 4.98 }, "8e7eb8f23e37582d292a557e667cb759f647e4628b2e24104ef27a86a295ed11"),
+            ("F0", night, "8941e9ca1bf1801150c6045415860d9bfb3214b27d5c364787c3cd02fddd4a56"),
+            ("F1", night with { Weather = Clear with { Cloud = 1 } }, "8941e9ca1bf1801150c6045415860d9bfb3214b27d5c364787c3cd02fddd4a56"),
+            ("G0", Summer, "b511ec09facec392149b5ca78d0fe7676019d9523200d0efd008bfea2ec45fa5"),
+            ("G1", Summer with { Weather = Clear with { Rain = true, Rate = .05 } }, "6f4ddaae037c346bcff63d01add46552ed79cd86b132143d9274ca8850bc520a"),
+            ("G2", Summer with { Weather = Clear with { Precip = [1, 1, 1] } }, "3581810421356ee84c56862a1ae13fb6f67e2865437b11fd478335893d4ae396"),
+            ("G3", Summer with { Weather = Clear with { Precip = [1, 1, 1, 0, 0, 0, 0] } }, "b511ec09facec392149b5ca78d0fe7676019d9523200d0efd008bfea2ec45fa5"),
+            ("H0", Summer with { Month = 8, Day = 12, Weather = wind }, "75edb390c27a87b94245cb494d98640fc77dbdf8768af46749209b15b2c0ce0b"),
+            ("H1", Summer with { Month = 10, Day = 12, Weather = wind }, "5abdb4239f3661a617dd6932af988bd949c8b98f02c6c08e30cbacac5a2a4680"),
+            ("I0", Summer with { Month = 9, Day = 14 }, "119310d2d61b745990feab438fde40182fdeed61abbd37165966a3f95a3c42bc"),
+            ("I1", Summer with { Month = 9, Day = 28 }, "300c707c02b1d338a5bafb3af4af2c1f77b8ec6f8553d719f5df92641b2b8de5"),
+            ("J0", late with { Weather = Clear with { Trend = -10 } }, "74b1fe78887d8e3343d3a5b9bab3e4856d0fc099c6eabacd5135307a935ab091"),
+            ("J1", late, "d43d309655d177078dcba84b149ce5d69da4e8f08d4357967fa7f34f981136c4"),
+            ("J2", Summer with { Month = 11, Day = 20 }, "c3be59fc51e4f8a3fbea915f1c8b79358458225820adcff697eb03c2875c8c3c"),
+            ("K0", winter with { Ice = 0 }, "d8b462e26ee313f587e20931dc47404fc4b45972271b8258c8c0250ff3611b58"),
+            ("K1", winter with { Ice = 1 }, "768e0ff80bf26ae89f5cd0fda7f14ac29275254aca51fe6a12bc7a81928ce654"),
+            ("K2", winter with { Ice = 1, SnowCover = 1 }, "89b4fc29c3fbfa061c2a7742d17956cd50111010878b2481b60ee0e035afcd3b"),
+        ];
+        int[] lure = [0, 5, 0, 3, 5, 5];
+        foreach (var (id, conditions, expected) in cases)
+        {
+            // A new population starts each variant with unadapted daylight and cohesion.
+            var pop = new Population(lake);
+            var data = new StringBuilder();
+            var counts = new int[6];
+            var depths = new double[6];
+            var oxygen = new double[6];
+            for (int x = -684; x <= 684; x += 228)
+            for (int z = -1140; z <= 1140; z += 228)
+            {
+                pop.Advance(conditions, x, z, 0);
+                foreach (var fish in pop.Fish)
+                {
+                    int species = fish.Id;
+                    if (!(fish.Depth > 0 && fish.Depth < fish.Bed && Ecology.Viability(species, fish.Water) > 0))
+                        throw new InvalidDataException($"{id}: fish {fish.Key} left viable water.");
+                    if (id == "C0" && counts[species] == 0)
+                    {
+                        double Rate(double depth) => pop.Response(fish, lure[species], 0, fish.X, fish.Z, depth, fish.Bed);
+                        Require(Rate(fish.Depth) > 0 && Rate(fish.Depth + 6) == 0, $"L: lure depth for species {species}.");
+                    }
+                    counts[species]++;
+                    depths[species] += fish.Depth;
+                    oxygen[species] += fish.Water.Oxygen;
+                    data.Append(CultureInfo.InvariantCulture,
+                        $"{fish.Key},{Round(fish.Length * 10)},{fish.SchoolSize},{(fish.Nest ? 1 : 0)},{(fish.Spawning ? 1 : 0)};");
+                }
+            }
+            for (int s = 0; s < 6; s++)
+            {
+                Require(counts[s] > 0, $"{id}: no fish of species {s}.");
+                data.Append(CultureInfo.InvariantCulture,
+                    $"{Round(100 * depths[s] / counts[s])},{Round(100 * oxygen[s] / counts[s])},{Round(1e4 * pop.Profiles[s].Score)};");
+            }
+            string hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(data.ToString())));
+            Require(hash == expected, $"{id}: browser census differs ({hash}; counts {string.Join(", ", counts)}).");
+        }
+    }
+
+    private static void Columns(Lake lake)
+    {
+        var column = new WaterColumn(lake);
+        WaterSample At(EcologyConditions conditions, double feet)
+        {
+            var state = WaterColumn.State(conditions);
+            return WaterColumn.Sample(state, column.Station(state, -150, -100), feet);
+        }
+
+        // Historical test cases from test/ecology.test.js, with depths in feet.
+        var spring = new EcologyConditions(4, 21, Calm);
+        Require(Abs(At(spring, 0).Temp - At(spring, 40).Temp) < .2, "April mixing changed.");
+        var august = new EcologyConditions(8, 24, Calm);
+        Require(Ecology.Viability(0, At(august, 16)) == 0 &&
+            Ecology.Viability(0, At(august, 24.6)) > .9 &&
+            Ecology.Viability(0, At(august, 30)) == 0, "August trout refuge changed.");
+        Require(At(new(10, 6, Calm), 35).Oxygen < 3 && At(new(10, 24, Calm), 35).Oxygen > 7,
+            "Fall oxygen recovery changed.");
+        var winter = new EcologyConditions(1, 12, Calm, .48);
+        double open = At(winter with { Ice = 0 }, 5).Light;
+        double ice = At(winter with { Ice = 1 }, 5).Light;
+        double snow = At(winter with { Ice = 1, SnowCover = 1 }, 5).Light;
+        Require(open > ice && ice > 5 * snow && At(winter, 0).Temp < At(winter, 10).Temp &&
+            At(winter, 45).Oxygen < At(winter, 5).Oxygen, "Winter inversion, oxygen or darkening changed.");
+
+        var rain = Clear with { Rain = true, Rate = .05 };
+        var old = WaterColumn.State(Summer with { Weather = rain with { Precip = [1, 1, 1, 0, 0, 0, 0] } });
+        var wet = WaterColumn.State(Summer with { Weather = rain with { Precip = [0, 0, 0, 0, 1, 1, 1] } });
+        double core = column.Station(wet, 568, -104).Silt;
+        Require(core > .9 && core > 4 * column.Station(old, 568, -104).Silt &&
+            column.Station(wet, -325, 600).Silt < .001, "Tributary plume core, rain history or clean bay changed.");
+        var dock = lake.DockStart;
+        Require(column.Station(wet, dock.X, dock.Z).Dock, "Dock no longer shades the water.");
+
+        var noon = Summer with { Altitude = .68, Weather = Clear with { Wind = 2, Cloud = .01 } };
+        var east = WaterColumn.State(noon with { Azimuth = 1.9 });
+        var west = WaterColumn.State(noon with { Azimuth = 4.4 });
+        Require(column.Station(west, 580, -300).Warming > column.Station(east, 580, -300).Warming,
+            "Afternoon warming no longer lags solar noon.");
+    }
+
+    private static void Movement(Lake lake)
+    {
+        var shoal = new Population(lake);
+        var w = new EcologyConditions(6, 14, Calm with { Cloud = .1 }, .7);
+        const double x = 500.446, z = -437.535;
+        const int key = 24577800;
+        (double X, double Z, double Depth, double Bearing)[] poses =
+        [
+            (498.4857861227965, -435.7253721813999, 21.779601834785765, -4.249658933089442),
+            (498.4642539597376, -435.58057450828034, 22.1970604884934, 1.5538571706210547),
+            (498.5003850220359, -435.3780120857058, 21.86009905776999, 1.3053348140556145),
+            (498.59269650300473, -435.13193581817745, 21.907791509136693, 1.1546099736669428),
+        ];
+        Resident? resident = null;
+        double previousX = 0, previousZ = 0;
+        for (int t = 0; t <= 21; t++)
+        {
+            shoal.Advance(w, x, z, t == 0 ? 0 : 1);
+            var school = shoal.Fish.Where(f => f.Id == 0 && double.Hypot(f.HomeX - x, f.HomeZ - z) < .02).ToArray();
+            Require(school.Length == 7, $"Shoal lost a trout at {t} s.");
+            var fish = school.Single(f => f.Key == key);
+            resident ??= fish;
+            Require(ReferenceEquals(fish, resident), "Moving resident changed identity within its cell.");
+            Require(t == 0 || double.Hypot(fish.X - previousX, fish.Z - previousZ) <= .58 * 1.35 + 1e-9,
+                "Trout exceeded the cruise speed limit.");
+            previousX = fish.X;
+            previousZ = fish.Z;
+            foreach (var member in school)
+            {
+                Require(member.Depth < member.Bed && Ecology.Viability(0, member.Water) > 0, "Trout left usable water.");
+                foreach (var neighbour in school)
+                    if (member != neighbour)
+                        Require(double.Hypot(member.X - neighbour.X, member.Z - neighbour.Z) > .15, "Trout school overlapped.");
+            }
+            if (t % 7 != 0) continue;
+            var pose = poses[t / 7];
+            Near(fish.X, pose.X, 1e-8, "Trout turn X");
+            Near(fish.Z, pose.Z, 1e-8, "Trout turn Z");
+            Near(fish.Depth, pose.Depth, 1e-8, "Trout turn depth");
+            Near(fish.Yaw, pose.Bearing, 1e-8, "Trout turn bearing");
+        }
+    }
+
+    private static void Encounter(Lake lake)
+    {
+        var dock = lake.DockStart;
+        var pop = new Population(lake);
+        pop.Advance(Summer, dock.X, dock.Z, .1);
+        int draws = 0;
+        double Zero() { draws++; return 0; }
+        Require(pop.Encounter(0, 0, true, -150, -100, 22, 50, 0, .05, Zero) is null && draws == 1,
+            "L: empty water produced a fish or changed the encounter roll.");
+        var first = pop.Fish.First(f => f.Id == 0);
+        Require(first.Key == -21037200 && first.Length == 11 && pop.Fish.Count == 291,
+            "L: seeded dock placement or order changed.");
+        Near(first.X, -408.5445824917734, 1e-8, "L: first trout X");
+        Near(first.Depth, 20.72315466332819, 1e-8, "L: first trout depth");
+        var fish = pop.Encounter(0, 0, true, first.X, first.Z, first.Depth, first.Bed, 0, .05, Zero);
+        Require(ReferenceEquals(first, fish) && draws == 2, "L: the aligned lure missed the displayed resident.");
+        pop.Release();
+        pop.Advance(Summer with { Weather = Clear with { Read = 2 } }, dock.X, dock.Z, 1);
+        Require(pop.Fish.All(f => f.Key != first.Key), "L: released resident bypassed cooldown after refresh.");
+        pop.Advance(Summer, dock.X, dock.Z, 46);
+        Require(pop.Fish.Any(f => f.Key == first.Key), "L: resident failed to return after cooldown.");
+
+        pop = new(lake);
+        pop.Advance(Summer, dock.X, dock.Z, 0);
+        var trout = pop.Fish.First(f => f.Id == 0);
+        Resident? Offer(int lure, Func<double> roll) =>
+            pop.Encounter(lure, 0, true, trout.X, trout.Z, trout.Depth, trout.Bed, 0, .1, roll);
+        for (int i = 0; i < 70; i++)
+            Require(Offer(0, () => .99) is null, "L: refusal fixture hooked a fish.");
+        Require(Offer(0, Zero) is null, "L: repeated offering remained tempting indefinitely.");
+        Require(Offer(5, Zero)?.Key == trout.Key, "L: resident ignored a different lure after refusal.");
+    }
+}

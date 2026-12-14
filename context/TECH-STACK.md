@@ -6,6 +6,38 @@ The [root guide](../AGENTS.md#local-loop) has the commands. Use Node 24 and pnpm
 
 The runtime uses JavaScript ES modules bundled for ES2022, Three.js and WebGL 2, GLSL shaders, DOM controls, Canvas 2D and Web Audio. A recent desktop browser needs gzip support through `DecompressionStream`. [serve.mjs](../tools/serve.mjs) only serves the built file at the root URL on loopback port 4173. It does no compilation or live reload.
 
+## Mac preview
+
+From the repository root on Apple Silicon, use [tools/mac.sh](../tools/mac.sh). The playable browser build remains independent. Only development requires the following tools.
+
+- Install the arm64 .NET SDK 10.0.405 (runtime 10.0.16) on PATH or under `~/Library/Caches/reel-fishing/4.8/dotnet/`. NuGet restores Godot.NET.Sdk 4.8.0 and CosineKitty.AstronomyEngine 2.1.19. First restore and the self-contained runtime pack need network access or a populated cache.
+- Use the Godot 4.8 stable .NET arm64 editor (6b1d9928d). Set `GODOT_DOTNET` to its executable if it is outside `~/Library/Caches/reel-fishing/4.8/Godot_mono.app/Contents/MacOS/Godot`. Install the matching .NET macOS template at `~/Library/Application Support/Godot/export_templates/4.8.stable.mono/macos.zip`.
+- Export also uses standard Godot 4.8 stable on PATH as `godot`, with macOS `codesign`. Use the script for export. On the development Mac the .NET editor picked a system SDK 9 before the selected SDK 10 and reported success with missing assemblies.
+
+| Command | What it checks or creates |
+| --- | --- |
+| `tools/mac.sh test` | Compare tracked grids with [browser samples](../native-tests/terrain.json), exercise malformed data, construct the mesh and check [water, sky, weather, gait, navigation, ecology, landing, catch persistence, notes and seasonal maps](../native-tests/README.md) without starting Godot. |
+| `tools/mac.sh ecology check` | Run the [native calibration, public field and simulated trips](../native-tests/README.md#ecology). |
+| `tools/mac.sh catches EXPORT.json NATIVE.json` | Preview a [private history import](../native-tests/README.md#catch-history). |
+| `tools/mac.sh import` | Stage and byte-compare the four grids, GIS file, four GLBs, shoreline data, surface textures and sound bank with clip times. Generate the 24 reference maps in C#, test the data, build C# and initialize the editor cache. |
+| `tools/mac.sh run` | Import and launch the [third-person scene](../godot/Bowl.cs). |
+| `tools/mac.sh export` | Stage and test inputs, include the reader JSON and illustrations, publish self-contained arm64, package, ad hoc sign, verify and check the lake, guide and sound bank headlessly before replacing `dist/Reel Fishing.app`. |
+| `tools/mac.sh package` | Build and verify the same app, create an arm64 ZIP and SHA-256 sidecar in `dist/`, extract, verify the signature and compare the contents. Leave the installed preview in place. |
+
+Both release commands stage data in a temporary project. Only `import` and `run` replace the editor’s staged data and regenerate its import files. The app’s `Contents/Resources/` includes [game notices](../godot/Notices.txt), sound and texture credits, [Godot notices](../tools/mac-notices.gd) and .NET license files. In `dist/` run `shasum -a 256 -c "Reel Fishing 0.10.0-arm64.zip.sha256"` before testing that ZIP. Each clean build can generate different scene node IDs, so verify the checksum supplied with that build.
+
+[Lake.cs](../godot/Lake.cs) owns the survey and grades. [Terrain.cs](../godot/Terrain.cs) builds the indexed mesh and provides camera clearance. Keep water depth on the 2 m survey. [WaterMaps.cs](../godot/WaterMaps.cs) derives both depth channels and a monthly 600 × 600 plant map from those inputs. See [the native view](ARCHITECTURE.md#native-water-and-sky) for rendering and time.
+
+[Weather.cs](../godot/Weather.cs) requests the same Open-Meteo lake forecast on launch and every 15 minutes. A validated response replaces `user://weather-v1.json` through a temporary file. Disk readings show their age until a successful refresh. Failed refreshes keep the last good reading for less than 24 hours. Older or missing data uses offline defaults. The browser cache stays separate.
+
+The Lincoln, angling, fleet and relic GLBs, ash and [land textures](../data/land/README.md), MP3 and clip bounds come from the same tracked files as the HTML. The script turns off tangent generation for all four GLBs. Some vertex-colored surfaces have no UVs. The standard editor imports the assets before the C# scene is added to the pack. The headless release check loads the skeleton, verifies bind pivots, skin weights, UVs and expressions, and opens the sound bank.
+
+[angling.glb](../data/angling.glb) contains six detailed catches, six school meshes and six lures. To refresh it while the browser sources exist, run `node tools/export-fish.mjs` with the locked browser dependencies, Chrome and a local Playwright install. Set `PLAYWRIGHT_MODULE` to its absolute module path if needed. The conversion overwrites the GLB. The native build consumes it directly. [Specimens.cs](../godot/Specimens.cs) varies proportions with catch length and shares the baked markings within each species. [Fish.gdshader](../godot/Fish.gdshader) animates the gills, fins and tail.
+
+[shore.bin](../data/shore.bin) is the compressed source of fixed scenery for the Mac build. The [one-time exporter](../tools/export-shore.mjs) uses Node 24, the locked browser dependencies, Chrome and Playwright. Set `PLAYWRIGHT_MODULE` to the local Playwright ESM entry point if needed. Run `node tools/export-shore.mjs /tmp/shore-candidate.bin` to write a separate candidate before replacing the tracked copy. Omitting the path overwrites the tracked file. Rebuild when the [authoring inputs](../tools/shore-scene.js), GIS or grading change. Recheck the native suite, both access routes and seasonal views. Keep the source recipe recoverable at browser retirement. Normal Mac builds use the tracked asset directly.
+
+The pack contains the scene, shaders and shared include, staged inputs, Godot metadata and empty script placeholders. The Mono template needs the `dotnet` feature and assemblies in `Contents/Resources/data_ReelFishing_macos_arm64`. Omission can crash before the scene loads. Keep tests, source text, symbols and captures out of the package. Check a graphical launch after the headless test. The local build uses `com.bldgtyp.reelfishing` and `~/Library/Application Support/Reel Fishing/`. Native saves live there. Ed has no browser catches to migrate. This [local test build](../planning/refactor/godot-port/STATUS.md#phase-10-results) is ad hoc signed. Transfer and first launch on Lincoln’s Mac remain unverified.
+
 ## Build and data layout
 
 [build.mjs](../tools/build.mjs) bundles game.js with esbuild and WebP materials for [land](../data/land/README.md) and [timber](BOATS.md#wooden-rowboat) as data URLs, inserts CSS, JavaScript, four gzip/base64 payloads and a separate base64 MP3 into game.html, and includes the Three.js and Astronomy Engine licenses. The output `Stockbridge Bowl.html` is ignored. The inputs below are tracked so a clone can build offline after dependency installation.

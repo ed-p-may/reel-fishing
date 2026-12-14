@@ -1,11 +1,12 @@
 # Decisions and rationale
 
-These are the working decisions as of December 13, 2026. Update the relevant entry when a decision changes. Keep numerical tuning and control bindings in the [player guide](../README.md).
+These are the working decisions as of December 14, 2026. Update the relevant entry when a decision changes. Keep numerical tuning and control bindings in the [player guide](../README.md).
 
 | Decision | Reason and consequence |
 | --- | --- |
-| Keep Three.js for now and use Blender for detailed assets | Preserve the browser game, existing water rendering and movement. Improve geometry, textures, shading and rigging within that workflow. Lincoln is the first editable Blender asset. |
-| Deliver a self-contained HTML file | Lincoln can play locally without installing a game engine or running a service. Keep processed data and exported models in version control. Rebuild the HTML when inputs change. |
+| Keep Three.js playable during the port | Preserve the HTML reference and Blender sources until the native game passes acceptance. Retire the browser implementation in a separate change. |
+| Use C# and Godot 4.8 Forward+ on Metal for the Mac preview | Plain .NET tests can compare the survey and Astronomy Engine directly. The [export script](TECH-STACK.md#mac-preview) bundles the runtime and checks the actual app before replacing a build. This increases bundle size and requires a matching SDK and template. |
+| Deliver the browser game as a self-contained HTML file | Lincoln can play locally without installing a game engine or running a service. Keep processed data and exported models in version control. Rebuild the HTML when inputs change. |
 | Start with one real lake | The survey and familiar approaches matter more than the number of levels. Use the west ramp and east beach for visual comparisons. Distinguish measured features from illustrative details. |
 | Always follow the lake's current time and weather | Practicing today's conditions is central to the game. Use Eastern time regardless of the player's location. Label stale or missing weather. Keep lighting overrides confined to development studies. |
 | Keep dive discoveries separate from the survey | Magical passages and lost objects reward exploration without changing the lake chart, fishing habitat or depth readings. Bubbles give a local clue. |
