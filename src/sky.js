@@ -2,6 +2,7 @@ import { underwater, turbidity } from './underwater.js'
 import { mouths } from './water.js'
 import { plants } from './habitat.js'
 import * as T from 'three'
+import { ramp } from './access.js'
 import { clamp, depthPixels } from './lake.js'
 
 const noise = `
@@ -124,6 +125,7 @@ const waterShader =
   `
 uniform sampler2D mirror, growth, bathy;
 uniform bool topo;
+uniform vec4 launch;
 uniform float runoff;
 uniform vec3 mouthA,mouthB;
 uniform vec2 size,hit,hull,heading;
@@ -287,6 +289,16 @@ void main(){
    float close=1.-smoothstep(.19,.65,distance(p,swimmerHead.xy));
    col=mix(col,deep,.34*close*swimmerHead.z*(1.-min(foam,1.)));
  }
+ // Keep the first submerged ribs visible through the launch shallows.
+ vec2 delta=p-launch.xy;
+ float apron=abs(dot(delta,launch.wz));
+ float toe=abs(dot(delta,vec2(-launch.z,launch.w)));
+ float shallows=(1.-smoothstep(4.9,5.8,apron))*(1.-smoothstep(.8,2.27,toe+.22*b));
+ // Depth pixels clamp dry samples to zero before filtering. At this
+ // apron the first wet triangles interpolate to 20–24 cm on the chart.
+ float contact=smoothstep(.22,.45,shallow+.08*(bubbles-.5)+.061*(b-.84));
+ float film=.22+.28*fres+.32*foam+.18*bubbles;
+ opacity=mix(opacity,film*(.046+.954*contact),shallows*(1.-smoothstep(16.,34.,dist)));
  if(topo) opacity=mix(.19+.08*fres,opacity,smoothstep(75.,180.,dist));
  gl_FragColor=vec4(col,opacity);
 }`
@@ -317,6 +329,7 @@ export function lighting(scene, renderer, camera) {
     silt: 0,
     grotto: new T.Vector3(0, 0, 1e4),
     treasure: new T.Vector4(),
+    launch: new T.Vector4(ramp.x, ramp.z, Math.sin(ramp.yaw), Math.cos(ramp.yaw)),
     mouthA: new T.Vector3(...mouths[0]),
     mouthB: new T.Vector3(...mouths[1]),
     beam: 0.62,
@@ -615,7 +628,7 @@ export function lighting(scene, renderer, camera) {
     grotto: u.grotto.value,
     treasure: u.treasure.value,
     survey: {
-      time: u.time, wind: u.wind, topo: u.topo, bathy: u.bathy, day: u.day, rain: u.rain,
+      launch: u.launch, time: u.time, wind: u.wind, topo: u.topo, bathy: u.bathy, day: u.day, rain: u.rain,
       bedLight: u.sun, grotto: u.grotto, shadeAt: { value: new T.Vector4(0, 1e4, 1, 0) },
       shadeSize: { value: new T.Vector3(1, 1, 0) },
     },
