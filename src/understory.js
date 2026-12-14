@@ -120,10 +120,99 @@ function fern() {
   return g
 }
 
+// Flowers share a draw call. The instance tint selects ivory or yellow,
+// while the vertex colours carry the darker stems and warm pollen.
+function wildflowers() {
+  const pts = [], colors = [], faces = []
+  const r = random(347), shape = random(761)
+  function vertex(p, rgb, light) {
+    pts.push(...p)
+    for (const channel of rgb) colors.push(channel * light)
+    return pts.length / 3 - 1
+  }
+  function join(i, stride) {
+    faces.push(i - stride - 1, i - stride, i, i, i - 1, i - stride - 1)
+  }
+  const green = [0.19, 0.27, 0.064]
+  for (let j = 0; j < 5; j++) {
+    const a = 2.4 * j + r() * 0.6
+    const dx = Math.sin(a), dz = Math.cos(a)
+    const reach = 0.16 + 0.55 * r()
+    const tall = 1.06 - 0.77 * reach + 0.21 * r()
+    const end = reach * 0.47
+    const stalk = (t) => {
+      const bend = (0.55 + 0.25 * Math.sin(j * 5)) * t * (1 - t)
+      return [dx * end * t - dz * bend * 0.29, (tall + 0.052) * t - 0.052, dz * end * t + dx * bend * 0.29]
+    }
+    for (let s = 0; s <= 6; s++) {
+      const t = s / 6
+      const [x, y, z] = stalk(t)
+      const width = 0.0068 - 0.003 * t
+      for (let k = 0; k <= 3; k++) {
+        const theta = k * Math.PI * 2 / 3
+        const i = vertex([x + width * Math.cos(theta), y, z + width * Math.sin(theta)], green, 0.25 + t)
+        if (s && k) join(i, 4)
+      }
+    }
+    for (let k = 0; k < 5; k++) {
+      const [x, y, z] = stalk((k + 1) / 7)
+      const b = a + k * 2.67, u = Math.sin(b), v = Math.cos(b)
+      const length = (0.19 - 0.023 * k) * (0.82 + 0.42 * shape())
+      for (const t of [0, 0.46, 1]) {
+        for (const side of [-1, 0, 1]) {
+          const w = side * (t === 0.46 ? 0.029 : 0.001)
+          const h = y + length * t * (1.52 - t) - Math.abs(w) * 0.46
+          const i = vertex([x + u * t * length - v * w, h, z + v * t * length + u * w],
+            green, (0.36 + t) * (side ? 0.88 : 1.19))
+          if (t && side !== -1) join(i, 3)
+        }
+      }
+    }
+    const [x, y, z] = stalk(1)
+    const slope = shape() * 0.63 - 0.315
+    const head = (b, u, v, h) => {
+      const p = Math.cos(b) * u - Math.sin(b) * v
+      const q = Math.sin(b) * u + Math.cos(b) * v
+      return [x + p, y + h + slope * (p * dx + q * dz), z + q]
+    }
+    for (let k = 0; k < 5; k++) {
+      const b = a + k * 1.257 + shape() * 0.12
+      const length = 0.044 + 0.012 * shape()
+      const lift = 0.012 + 0.019 * r()
+      const curl = 0.004 + 0.009 * r()
+      const shade = 0.83 + shape() * 0.36
+      for (const t of [0, 0.39, 0.76, 0.94, 1]) {
+        const w = length * (0.074 + 0.43 * Math.sin(Math.PI * t ** 1.4) ** 0.48)
+        for (const side of [-1, 0, 1]) {
+          const h = lift * t + curl * Math.abs(side) * Math.sin(t * Math.PI)
+          const p = head(b, length * t, side * w, h)
+          const i = vertex(p, [1.07, 0.98, 0.68 + t * 0.24], shade * (0.55 + t * 0.71))
+          if (t && side !== -1) join(i, 3)
+        }
+      }
+    }
+    for (let layer = 0; layer < 3; layer++) {
+      for (let k = 0; k <= 8; k++) {
+        const b = k * Math.PI / 4
+        const p = head(b, [0.011, 0.014, 0][layer], 0, [-0.007, 0.007, 0.016][layer])
+        const i = vertex(p, layer ? [1.12, 0.49, 0.045] : green, 0.62 + 0.29 * layer)
+        if (layer && k) join(i, 9)
+      }
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pts, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setIndex(faces)
+  g.computeVertexNormals()
+  return g
+}
+
 // Each plant is one reusable clump. Lay blades on arcs and fold leaves down
 // the midrib so that backlit plants have a fine, broken silhouette.
 function clump(kind, winter) {
   if (kind === 1) return fern()
+  if (kind === 2) return wildflowers()
   const r = random(345 + kind)
   const pts = [],
     colors = [],
@@ -159,41 +248,20 @@ function clump(kind, winter) {
       }
     }
   } else
-    for (let j = 0; j < (kind === 2 ? 5 : 14); j++) {
+    for (let j = 0; j < 14; j++) {
       const a = 2.4 * j + r() * 0.6,
         dx = Math.sin(a),
         dz = Math.cos(a)
       const reach = 0.16 + 0.55 * r()
       const tall = 1.06 - 0.77 * reach + 0.21 * r()
       const point = (s, y, w) => [dx * s + dz * w, y, dz * s - dx * w]
-      if (kind === 2) {
-        const end = reach * 0.47
-        leaf(
-          point(0, -0.04, -0.009),
-          point(0, -0.04, 0.009),
-          point(end, tall, 0.003),
-          0.62,
-          point(end, tall, -0.003),
-        )
-        const tip = point(end, tall, 0)
-        for (let i = 0; i < 5; i++) {
-          const phi = i * 1.257
-          const petal = (t) => [
-            tip[0] + 0.055 * Math.cos(t),
-            tall + 0.023 + r() * 0.02,
-            tip[2] + 0.055 * Math.sin(t),
-          ]
-          leaf(tip, petal(phi - 0.53), petal(phi + 0.53), 1.33)
-        }
-      } else {
-        const w = (0.008 + 0.015 * r()) * (winter ? 0.84 : 1)
-        const x = r() * 0.99
-        const base = point(x, -0.09, -w)
-        const mid = point(x + reach * 0.39, tall * 0.67, -w * 0.62),
-          pair = point(x + reach * 0.39, tall * 0.67, w * 0.62)
-        leaf(base, point(x, -0.09, w), pair, 0.86, mid)
-        leaf(mid, pair, point(x + reach, tall, 0), 0.93 + r() * 0.4)
-      }
+      const w = (0.008 + 0.015 * r()) * (winter ? 0.84 : 1)
+      const x = r() * 0.99
+      const base = point(x, -0.09, -w)
+      const mid = point(x + reach * 0.39, tall * 0.67, -w * 0.62),
+        pair = point(x + reach * 0.39, tall * 0.67, w * 0.62)
+      leaf(base, point(x, -0.09, w), pair, 0.86, mid)
+      leaf(mid, pair, point(x + reach, tall, 0), 0.93 + r() * 0.4)
     }
   // Short, fine blades help the clumps taper into the surrounding sod.
   if (kind === 0)
