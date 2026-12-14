@@ -176,7 +176,8 @@ test('shore paths stay open through shadow stamps and steps stay above water', (
   }
 })
 
-test('return trips restore the same shoreline planting and open water clears it', () => {
+test('return trips restore the same shoreline planting and open water clears it', (t) => {
+  mockCanvas(t)
   const { worn } = groundMarks([], height)
   for (const month of [7, 12]) {
     const scene = new Scene()
@@ -193,6 +194,27 @@ test('return trips restore the same shoreline planting and open water clears it'
     const snapshot = () => scene.children.map((m) => m.instanceMatrix.array.slice(0, 16 * m.count))
     const original = snapshot()
     assert.ok(original[0].length)
+    assert.equal(original[1].length > 0, month === 7, 'ferns die back in winter')
+    if (month === 7) {
+      const rock = new Scene()
+      const x = original[1][12], z = original[1][14]
+      const clear = (a, b) => Math.hypot(a - x, b - z) > 0.42
+      understory(rock, month, height, () => false, {}, worn, clear)(bank)
+      const ferns = rock.children[1]
+      assert.ok(ferns.count)
+      for (let i = 0; i < ferns.count; i++) {
+        const pos = ferns.instanceMatrix.array
+        assert.ok(clear(pos[i * 16 + 12], pos[i * 16 + 14]))
+      }
+      for (const k of [0, 2, 3]) {
+        const m = rock.children[k]
+        assert.deepEqual(m.instanceMatrix.array.slice(0, m.count * 16), original[k])
+      }
+    }
+    const fronds = scene.children[1].geometry
+    assert.ok(fronds.attributes.position.array.every(Number.isFinite))
+    assert.ok(fronds.attributes.normal.array.every(Number.isFinite))
+    assert.ok(fronds.index.array.every((i) => i < fronds.attributes.position.count))
     for (const matrices of original) {
       for (let i = 0; i < matrices.length; i += 16) {
         const x = matrices[i + 12],

@@ -501,7 +501,8 @@ export function shrubClearance(rocks) {
         cells.get(id).push(bounds)
       }
   }
-  return (x, z) => !cells.get(key(x, z))?.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < r * r)
+  return (x, z, scale = 1) =>
+    !cells.get(key(x, z))?.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < (r * scale) ** 2)
 }
 
 // Share the atlas when the beach and gardens are in the same season.

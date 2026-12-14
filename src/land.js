@@ -984,6 +984,8 @@ function shoreline(scene, dormant, maps, marks, rain) {
   }
   mesh(scene, pts, idx, colors).receiveShadow = true
   shoreStones(scene, rocks, rng, grade, marks, maps.lichen, rain)
+  // Fern crowns fit closer to a ledge than woody canes.
+  return (x, z) => clear(x, z, 0.53)
 }
 // Sixteen different boards share one atlas, including the recessed fixings.
 function deckTexture() {
@@ -1124,7 +1126,7 @@ export function landscape(scene, month, survey, maps) {
     cover.setX(i, Math.max(cover.getX(i) * 0.87, (1 - k) * 1.52 * (cover.getZ(i) < 0.5 ? 1 : 0)))
     if (k < 1) color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
   }
-  shoreline(scene, month >= 10 || month < 5, maps, marks, survey.rain)
+  const offRock = shoreline(scene, month >= 10 || month < 5, maps, marks, survey.rain)
   buildSites(scene, month, terrain, maps, survey.rain, marks.root, marks.stamp)
   const mounds = new T.Mesh(rootMounds(marks.roots, grade), material)
   mounds.layers.set(1)
@@ -1134,7 +1136,7 @@ export function landscape(scene, month, survey, maps) {
   piers(scene, map, survey.rain)
   const lawn = sod(scene, month >= 11 || month < 4, grade, marks, survey.rain)
   const patch = understory(scene, month, grade, occupied, survey,
-    (x, z) => marks.worn(x, z) || maps.streets.paved(x, z))
+    (x, z) => marks.worn(x, z) || maps.streets.paved(x, z), offRock)
   const nearby = scene.children.filter((mesh) => mesh.userData.shoreSection)
   return (position) => {
     patch(position)
