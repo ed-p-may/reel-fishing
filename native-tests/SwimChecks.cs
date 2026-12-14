@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Numerics;
 using static System.Math;
 
 internal static class SwimChecks
@@ -29,10 +30,76 @@ internal static class SwimChecks
     public static void Run(Lake lake)
     {
         StrokeAndBreath();
+        DeepWater(lake);
         WadeAndRescue(lake);
         RoofsAndChest(lake);
         JumpAndClimb(lake);
         Console.WriteLine("Wading, stroke, air, escape, surveys, treasure, rescue and all seven hull transfers passed.");
+    }
+
+    private sealed class Sightings(int side) : Random
+    {
+        public int Rolls { get; private set; }
+        public override double NextDouble() => ++Rolls == 2 ? .9 : .1;
+        public override int Next(int maxValue) => side < 0 ? 0 : 1;
+    }
+
+    private static void DeepWater(Lake lake)
+    {
+        var player = new Walker(lake, new Casting(lake)) { Yaw = 0 };
+        var ahead = -Vector3.UnitZ;
+        var eye = new Vector3(-150, -11, -100);
+        var rolls = new Sightings(1);
+        var pass = new DeepPass(rolls);
+        void Frame() => pass.Tick((float)Dt, player, true, eye, ahead, .9f);
+
+        Place(player, -150, -100);
+        Frame(); // Submerged camera over the deepest water, swimmer on the surface.
+        Place(player, -150, -100, 8);
+        Frame();
+        Place(player, -40, -600, 11);
+        Frame(); // Deep dive over the shallower northern basin.
+        Place(player, -150, -100, 11);
+        pass.Tick((float)Dt, player, false, eye, ahead, .9f);
+        Check(rolls.Rolls == 0 && pass.Opacity == 0, "Depth, basin and free camera must gate the pass");
+
+        float distance = 0;
+        for (int i = 0; i < 240; i++)
+        {
+            Frame();
+            if (i == 40) Check(pass.Opacity == 1, "A quiet dive gets a passing glimpse");
+            if (pass.Opacity == 0) continue;
+            var offset = pass.Position - eye;
+            Check(offset.X > -.45f * offset.Z && offset.Length() > Max(distance, 17),
+                "A pass stays peripheral and travels away");
+            distance = offset.Length();
+        }
+        Check(rolls.Rolls == 1 && pass.Opacity == 0, "No second pass while submerged");
+        Place(player, -150, -100);
+        Frame();
+        Place(player, -150, -100, 11);
+        for (int i = 0; i < 240; i++) Frame();
+        Check(rolls.Rolls == 2 && pass.Opacity == 0, "A missed roll lasts until surfacing");
+
+        foreach (int side in new[] { -1, 1 })
+        foreach (string action in new[] { "turn", "swim", "snap", "free", "close" })
+        {
+            Place(player, -150, -100, 11);
+            pass = new DeepPass(new Sightings(side));
+            for (int i = 0; i < 45; i++) Frame();
+            Check(pass.Opacity == 1, "Pursuit starts during a pass");
+            float course = pass.Heading.Z;
+            var gaze = action == "snap" ? Vector3.Normalize(pass.Position - eye) :
+                action == "turn" ? Vector3.Normalize(ahead + side * .04f * Vector3.UnitX) : ahead;
+            if (action == "swim") player.Tick(Dt, 1, side, false, false, 0);
+            var camera = action == "close" ? eye + ahead * 9 : eye;
+            pass.Tick((float)Dt, player, action != "free", camera, gaze, .9f);
+            if (action is "turn" or "swim")
+                Check(pass.Heading.Z < course && pass.Opacity is > 0 and < 1, "Pursuit turns the pass away immediately");
+            else Check(pass.Opacity == 0, "No single-frame reveal on a snap turn or camera change");
+            for (int i = 0; i < 18; i++) Frame();
+            Check(pass.Opacity == 0, "Looking back cannot undo the escape");
+        }
     }
 
     private static void StrokeAndBreath()

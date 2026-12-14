@@ -60,6 +60,8 @@ Pool individual fish from three months per season. Both the smoothed 40 m grid a
 
 ### Underwater discoveries
 
+[DeepPass.cs](../godot/DeepPass.cs) gives a level view one 30% chance per dive once Lincoln is at least 9 m down over a bed at least 14.5 m deep. That contour isolates the deepest basin on the current survey. [GreatWhite.cs](../godot/GreatWhite.cs) draws the silhouette between the dive pass and bubbles. Keep the path fixed in world space and check both the swimmer and the camera as it recedes. Turning or swimming toward it starts a one-way fade. The encounter has its own random source and no collision, ecology or save state.
+
 The [discovery volumes](../godot/Discoveries.cs) constrain swimming, escape and camera placement independently of the survey. Keep those volumes out of bed and lure depth calculations. [DiveWorld.cs](../godot/DiveWorld.cs) places the nine sites from the shared models and animates the chest. Its open state lasts for the session. [Benthos.cs](../godot/Benthos.cs) builds nearby 8 m patches using the lake grade and habitat. Seed by patch so revisiting a patch reproduces the same cover.
 
 ## Sound timing

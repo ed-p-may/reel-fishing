@@ -106,6 +106,7 @@ public sealed partial class Fishing
         }
         caption.AddThemeFontSizeOverride("font_size", 20);
         SetupDiveHud();
+        SetupGreatWhite();
         SetUpDesk();
         log = new CatchLog(panel, book, models);
         scene.GetWindow().FocusExited += () => { away = true; Interrupt(); };
@@ -338,6 +339,7 @@ public sealed partial class Fishing
     public void Scenery(double delta)
     {
         visitors.Frame(delta, camera.Position);
+        DeepGlimpse((float)Math.Min(delta, .1));
         if (Active && !Paused && visitorWeather != null)
             audio.Environment((float)Math.Min(delta, .1), lake, altitude, visitorWeather,
                 new Vector3((float)player.X, (float)player.Feet, (float)player.Z), camera.Basis.X, boat.Aboard, visitors.NearestGoose, visitors.Boat);
