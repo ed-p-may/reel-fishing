@@ -1,3 +1,4 @@
+import { hillEdge, hillHeight, hillStep, joinHills, surveyEdge } from './hills.js'
 import { walkRuns } from './pier-walk.js'
 import { streetMap, distantRoads } from './streets.js'
 import { shoreStones } from './stone.js'
@@ -102,9 +103,10 @@ if(topo && site.y<0.){
   }
 }
 function ground(scene, survey, winter, maps) {
+  let ring
   for (const [extent, step, hole] of [
-    [8000, 64, 1472],
-    [1500, 4, 0],
+    [8000, hillStep, hillEdge],
+    [surveyEdge, 4, 0],
   ]) {
     const pts = [],
       colors = [],
@@ -114,33 +116,25 @@ function ground(scene, survey, winter, maps) {
     const detailCells = [], verge = []
     for (let z = -extent; z <= extent; z += step)
       for (let x = -extent; x <= extent; x += step) {
-        let h = height(x, z)
-        if (step > 6) h += 11
-        const c =
-          h < 0
-            ? tint(0x827958).lerp(tint(0x0e3640), clamp(-h * 0.7))
-            : tint(
-                sand(x, z)
-                  ? 0xe7c999
-                  : h < 1
-                    ? 0xa28b68
-                    : step > 6
-                      ? winter
-                        ? 0x555447
-                        : 0x34534d
-                      : forest(x, z) > 0.34
-                        ? winter
-                          ? 0x64533f
-                          : 0x4e5834
-                        : winter
-                          ? 0xa4936c
-                          : 0x899658,
-                (0.81 + rng() * 0.32) * brightness(x, z),
-              )
+        const h = hole ? hillHeight(x, z) : height(x, z)
         const i = pts.length / 3
         pts.push(x, h, z)
-        if (!hole) cover.push(forest(x, z), 0, -1, 1)
-        colors.push(...c)
+        if (hole) {
+          // Retain tint samples from the previous canopy-height grid,
+          // including the unused vertices inside its cutout.
+          if (height(x, z) + 11 >= 0) rng()
+          const light = brightness(x, z)
+          colors.push(light, light, light)
+        } else {
+          const woods = forest(x, z)
+          cover.push(woods, 0, -1, 1)
+          if (h < 0) colors.push(...tint(0x827958).lerp(tint(0x0e3640), clamp(-h * 0.7)))
+          else {
+            const shade = woods > 0.34 ? (winter ? 0x64533f : 0x4e5834) : (winter ? 0xa4936c : 0x899658)
+            const color = sand(x, z) ? 0xe7c999 : h < 1 ? 0xa28b68 : shade
+            colors.push(...tint(color, (0.81 + rng() * 0.32) * brightness(x, z)))
+          }
+        }
         if (
           x === extent ||
           z === extent ||
@@ -186,9 +180,18 @@ function ground(scene, survey, winter, maps) {
           }
         }
     }
+    if (hole) joinHills(pts, colors, idx, extent)
     const ground = mesh(scene, pts, idx, colors, { side: T.FrontSide })
-    if (hole) distantRoads(ground.material, maps.streets)
-    else {
+    if (hole) {
+      ring = ground.geometry.attributes
+      distantRoads(ground.material, maps, winter, survey)
+    } else {
+      // Share the survey slope as well as elevation across the join.
+      for (let i = ring.position.count - 4 * (len - 1); i < ring.position.count; i++) {
+        const u = (ring.position.getX(i) + extent) / step
+        const v = (ring.position.getZ(i) + extent) / step
+        ring.normal.copyAt(i, ground.geometry.attributes.normal, v * len + u)
+      }
       drawSurvey(ground.material, survey, maps, winter)
       ground.geometry.setAttribute('cover', new T.Float32BufferAttribute(cover, 4))
       ground.geometry.userData.firstDetail = len * len

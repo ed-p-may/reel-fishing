@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { sand, clearing } from './access.js'
 import { height, gis, forest, offset, woodedDocks, clamp } from './lake.js'
 import { landmarkTrees } from './sites.js'
+import { hillFog, hillShade, hillTrees, winterCrown, woodlot } from './hills.js'
 import { crown } from './woodland.js'
 
 // A coarse exclusion mask avoids testing every candidate against all
@@ -35,25 +36,26 @@ function clearings() {
 
 // Overlap the tree and its silhouette briefly, using multisample coverage
 // for the transition. Horizontal distance stays the same in the reflection.
-function vegetation(options, rain, far = false, lichen = null) {
+function vegetation(options, rain, far = false, lichen = null, stand = false) {
   const foliage = !options.normalMap
   const stem = !foliage && !options.vertexColors
   const mat = new T.MeshLambertMaterial({
     ...options,
-    alphaToCoverage: true,
-    ...(foliage ? { alphaTest: far ? 0.28 : 0.29, side: T.DoubleSide } : {}),
+    alphaToCoverage: !stand,
+    ...(foliage ? { alphaTest: stand ? 0.37 : far ? 0.28 : 0.29, side: T.DoubleSide } : {}),
   })
-  mat.customProgramCacheKey = () => (far ? 'treeline' : foliage ? 'sprays' : stem ? 'bole' : 'bark')
+  mat.customProgramCacheKey = () => (stand ? 'woodlot' : far ? 'treeline' : foliage ? 'sprays' : stem ? 'bole' : 'bark')
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.rain = rain
     if (stem) shader.uniforms.lichen = { value: lichen }
     shader.vertexShader =
-      'varying float treeFade, crownY;\n' +
+      'varying float treeFade, crownY, outskirts;\n' +
       shader.vertexShader.replace(
         '#include <project_vertex>',
         `#include <project_vertex>
       vec2 eye = cameraPosition.xz - instanceMatrix[3].xz;
       crownY = position.y;
+      outskirts = step(1450.,max(abs(instanceMatrix[3].x),abs(instanceMatrix[3].z)));
       treeFade = smoothstep(56., 62., length(eye));
       ${far ? `
       // Keep the tree vertical in both the main view and its water reflection.
@@ -64,8 +66,11 @@ function vegetation(options, rain, far = false, lichen = null) {
       gl_Position=projectionMatrix*mvPosition;` : ''}
       if (treeFade == ${far ? '0.' : '1.'}) gl_Position = vec4(2., 2., 2., 1.);`,
       )
+    if (far) shader.vertexShader = shader.vertexShader.replace(
+      '#include <fog_vertex>', 'float outerRange=max(abs(instanceMatrix[3].x),abs(instanceMatrix[3].z));\n' + hillFog,
+    )
     shader.fragmentShader =
-      'uniform float rain; uniform sampler2D lichen; varying float treeFade, crownY;\n' +
+      'uniform float rain; uniform sampler2D lichen; varying float treeFade, crownY, outskirts;\n' +
       shader.fragmentShader.replace(
         '#include <alphatest_fragment>',
         `float coverage = ${far ? 'treeFade' : '(1. - treeFade)'};
@@ -83,7 +88,7 @@ function vegetation(options, rain, far = false, lichen = null) {
       if (diffuseColor.a < cutoff-.04) discard;
       // Correct the dark fringe from averaging unassociated black texels.
       diffuseColor.rgb*=1.0+.43*(1.-diffuseColor.a);
-      diffuseColor.a=smoothstep(cutoff-.04,cutoff+.06,diffuseColor.a);`
+      diffuseColor.a=mix(smoothstep(cutoff-.04,cutoff+.06,diffuseColor.a),1.,outskirts);`
           : 'if (coverage < .16) discard;'
       }`,
       )
@@ -91,6 +96,7 @@ function vegetation(options, rain, far = false, lichen = null) {
       '#include <opaque_fragment>',
       (foliage ? `
       float light=smoothstep(.43,.94,crownY);
+      ${stand ? 'light=.37+.18*light;' : 'light=mix(light,.69+.1*light+.09*sin(vMapUv.x*11.+vMapUv.y*13.),outskirts);'}
       outgoingLight*=mix(.53,1.47,light)*(1.-rain*.17);
       outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.32,.56,.12))),.14+.12*rain);
       #if NUM_DIR_LIGHTS > 0
@@ -98,17 +104,26 @@ function vegetation(options, rain, far = false, lichen = null) {
         float low=1.-smoothstep(.13,.48,dot(sun,viewMatrix[1].xyz));
         float back=max(0.,dot(-normalize(vViewPosition),sun));
         float shoots=smoothstep(.61,.95,vMapUv.y);
+        ${stand ? 'shoots*=.08+.095*back*low;' : 'shoots*=1.-.67*outskirts;'}
         float rim=1.-abs(dot(normal,normalize(vViewPosition)));
         outgoingLight+=reflectedLight.indirectDiffuse*directionalLights[0].color*
-          vec3(.89,.76,.44)*(.11+shoots)*(.27+low*(.57+.73*rim*rim)+back*back*.64)*(1.-rain);
+          vec3(.89,.76,.44)*(${stand ? '.035' : '.11'}+shoots)*(.27+low*(.57+.73*rim*rim)+back*back*.64)*(1.-rain);
+        ${stand ? `
+        float sunset=low*pow(back,5.)*(1.-rain);
+        outgoingLight*=1.-.24*back*low;
+        outgoingLight+=directionalLights[0].color*vec3(.027,.016,.007)*sunset*pow(back,9.)*smoothstep(200.,520.,length(vViewPosition));
+        ` : ''}
         float direct=max(0.,dot(normal,sun));
-        outgoingLight+=rain*irradiance*vec3(.0026,.0029,.0022)*pow(rim,8.)*shoots;
+        outgoingLight+=rain*(1.-outskirts)*irradiance*vec3(.0026,.0029,.0022)*pow(rim,8.)*shoots;
         outgoingLight+=direct*directionalLights[0].color*vec3(.028,.032,.023)
           *(.35+.65*light)*shoots*(1.-rain);
       #endif
       ${far ? `
-      float haze=.22*smoothstep(56.,110.,length(vViewPosition))*(.3+.7*smoothstep(.14,.56,crownY));
-      outgoingLight=mix(outgoingLight,(reflectedLight.indirectDiffuse*.46+.078*ambientLightColor+vec3(.019,.023,.032)*length(irradiance)),haze);` : ''}
+      float haze=mix(.22,${stand ? '.025' : '.091'},outskirts)*smoothstep(56.,110.,length(vViewPosition))*(.3+.7*smoothstep(.14,.56,crownY));
+      outgoingLight=mix(outgoingLight,(reflectedLight.indirectDiffuse*.46+.078*ambientLightColor+vec3(.019,.023,.032)*length(irradiance)),haze);
+      outgoingLight*=mix(vec3(1.),vec3(1.05,1.01,.9),outskirts);
+      ${stand ? '' : `
+      outgoingLight+=vec3(.0038,.0043,.002)*length(irradiance)*(1.-smoothstep(.2,.74,crownY))*outskirts;`}` : ''}
       ` : `
       float edge=1.-abs(dot(normal,normalize(vViewPosition)));
       outgoingLight*=vec3(.84,1.04,1.16)*(1.-.58*rain);
@@ -305,10 +320,46 @@ export function forestMeshes(scene, month, shade, maps, grade, rng, rain) {
   }
   landmarkTrees(sets)
   const shapes = sets.map((_, i) => crown(i, winter, month === 10))
+  const hills = hillTrees(maps.streets, occupied, grade)
+  const canopy = shapes.map((shape, i) => winter && maps.streets && i >= 3 ? winterCrown(i) : shape)
+  if (maps.streets) maps.hillShade = hillShade(hills, winter)
   const base = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0)
-  sets.forEach((trees, i) => {
-    const mat = vegetation({ map: shapes[i].atlas }, rain, true)
-    const m = new T.InstancedMesh(base, mat, trees.length)
+  hills.forEach((group, i) => {
+    const trees = sets[i] ?? []
+    if (!trees.length && !group.length) return
+    const map = shapes[i]?.atlas ?? woodlot(canopy, i - 6, winter)
+    const mat = vegetation({ map }, rain, true, null, i >= 6)
+    const hillTint = new T.Color(i < 3 ? 0xe6efcb : winter ? 0xdad6de : 0xe9efe4)
+    function addHills(mesh, stands, offset) {
+      const tint = new T.Color()
+      stands.forEach(([x, y, z, size, rot, scale, light], j) => {
+        position.position.set(x, y, z)
+        position.scale.set(size * (canopy[i]?.width ?? 1) * scale, size, 1)
+        position.rotation.y = rot
+        position.updateMatrix()
+        mesh.setMatrixAt(offset + j, position.matrix)
+        mesh.setColorAt(offset + j, tint.copy(hillTint).multiplyScalar(i < 3 ? 0.34 + light : light))
+      })
+      scene.add(mesh)
+    }
+    if (i >= 6) {
+      // A single ring surrounds both cameras and can never be culled.
+      // Give each octant its own bounds in the main and reflected views.
+      const sectors = Array.from({ length: 8 }, () => [])
+      for (const tree of group) {
+        const angle = Math.atan2(tree[2], tree[0])
+        sectors[Math.floor(angle * 4 / Math.PI + 8) % 8].push(tree)
+      }
+      for (const sector of sectors)
+        if (sector.length) addHills(new T.InstancedMesh(base, mat, sector.length), sector, 0)
+      return
+    }
+    if (canopy[i] !== shapes[i]) {
+      const bare = vegetation({ map: canopy[i].atlas }, rain, true)
+      addHills(new T.InstancedMesh(base, bare, group.length), group, 0)
+      group = []
+    }
+    const m = new T.InstancedMesh(base, mat, trees.length + group.length)
     trees.forEach(([x, y, z, size, rot], j) => {
       const u = (x + 1500) / 4,
         v = (z + 1500) / 4,
@@ -331,7 +382,7 @@ export function forestMeshes(scene, month, shade, maps, grade, rng, rain) {
       m.setMatrixAt(j, position.matrix)
       m.setColorAt(j, distant)
     })
-    scene.add(m)
+    addHills(m, group, trees.length)
   })
   localTrees(scene, sets, shapes, maps, grade, rain)
   for (let i = 0; i < shade.length; i++) {

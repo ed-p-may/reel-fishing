@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Matrix4, Scene, Texture, Vector3 } from 'three'
+import { hillEdge, hillStep, hillTrees, joinHills, surveyEdge } from '../src/hills.js'
 import { streetMap } from '../src/streets.js'
 import { shoreStones } from '../src/stone.js'
 import { cottages } from '../src/cottages.js'
@@ -17,6 +18,69 @@ initLake(
   ).buffer,
 )
 siteDocks()
+
+test('each survey segment joins the hills with no open seams or overturned triangles', () => {
+  const extent = 8000
+  const pts = [], colors = [], indices = []
+  for (let z = -extent; z <= extent; z += hillStep)
+    for (let x = -extent; x <= extent; x += hillStep) pts.push(x, height(x, z), z)
+  const start = pts.length / 3
+  joinHills(pts, colors, indices, extent)
+  const count = pts.length / 3
+  assert.equal(count - start, 8 * surveyEdge / 4)
+  const edges = new Map()
+  let area = 0
+  for (let k = 0; k < indices.length; k += 3) {
+    const [a, b, c] = indices.slice(k, k + 3)
+    const dx = (i) => pts[i * 3] - pts[a * 3], dz = (i) => pts[i * 3 + 2] - pts[a * 3 + 2]
+    const twice = dz(b) * dx(c) - dx(b) * dz(c)
+    assert.ok(twice > 0)
+    area += twice / 2
+    for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+      const key = Math.min(u, v) * count + Math.max(u, v)
+      edges.set(key, (edges.get(key) ?? 0) + 1)
+    }
+  }
+  assert.equal(area, 4 * (hillEdge ** 2 - surveyEdge ** 2))
+  for (const [key, n] of edges) {
+    const a = Math.floor(key / count), b = key % count
+    if (a < start && b >= start) assert.equal(n, 2)
+    else {
+      assert.equal(n, 1)
+      const x = pts[a * 3], z = pts[a * 3 + 2]
+      assert.equal(Math.max(Math.abs(x), Math.abs(z)), a < start ? hillEdge : surveyEdge)
+      assert.equal(Math.hypot(x - pts[b * 3], z - pts[b * 3 + 2]), a < start ? hillStep : 4)
+      assert.equal(pts[a * 3 + 1], height(x, z))
+    }
+  }
+})
+
+test('the outer forest stays beyond the walking range and clears mapped roads', () => {
+  const streets = streetMap(gis.roads)
+  const segments = []
+  for (const path of gis.roads) {
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = path[i - 1], [c, d] = path[i]
+      if (Math.max(Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(d)) < 1440) continue
+      const u = c - a, v = d - b
+      segments.push({ a, b, u, v, length2: u * u + v * v })
+    }
+  }
+  let nearest = Infinity
+  const groves = hillTrees(streets, () => false, height)
+  for (const trees of groves) {
+    assert.ok(trees.length)
+    for (const [x, y, z] of trees) {
+      assert.ok(Number.isFinite(y))
+      assert.ok(Math.max(Math.abs(x), Math.abs(z)) > 1450)
+      for (const { a, b, u, v, length2 } of segments) {
+        const t = Math.min(1, Math.max(0, ((x - a) * u + (z - b) * v) / (length2 || 1)))
+        nearest = Math.min(nearest, (x - a - t * u) ** 2 + (z - b - t * v) ** 2)
+      }
+    }
+  }
+  assert.ok(Number.isFinite(nearest) && nearest >= 8 ** 2, '3 m half-width plus 5 m setback')
+})
 
 test('mapped roads share the terrain across bends and junctions without closing the verge', () => {
   const { paved } = streetMap([
@@ -272,6 +336,27 @@ test('porch returns land on the deck and the underside spans both ends', (t) => 
     edges.add(Math.round(aboveCurb * 1000))
   }
   assert.deepEqual(edges, new Set([0, 172]))
+})
+
+test('distant woodlots render beyond play with finite transforms and shade beneath the crowns', (t) => {
+  mockCanvas(t)
+  const scene = new Scene()
+  const maps = {
+    bark: new Texture(), barkNormal: new Texture(), lichen: new Texture(), streets: streetMap(gis.roads),
+  }
+  forestMeshes(scene, 12, new Float32Array(751 ** 2), maps, height, random(709), { value: 0 })
+  const groups = scene.children.filter((m) => m.geometry.type === 'PlaneGeometry'
+    && m.material.map.image.width > m.material.map.image.height)
+  assert.equal(groups.length, 3 * 8, 'three woodland types in all eight sectors')
+  const { data, width } = maps.hillShade.image
+  for (const mesh of groups) {
+    assert.ok(mesh.count > 0)
+    assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
+    const [x, , z] = mesh.instanceMatrix.array.subarray(12, 15)
+    assert.ok(Math.max(Math.abs(x), Math.abs(z)) > hillEdge)
+    const u = Math.floor(x / 4 + width / 2), v = Math.floor(z / 4 + width / 2)
+    assert.ok(data[u + v * width] > 0)
+  }
 })
 
 test('distant trees keep their locations and the near roots follow a sloping bank', (t) => {

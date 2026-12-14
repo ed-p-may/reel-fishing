@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { walkRuns } from './pier-walk.js'
-import { streetLayer } from './streets.js'
+import { hillLayer, streetLayer } from './streets.js'
 import { docks, offset } from './lake.js'
 
 // A half-metre texel covers everything from the north launch to the
@@ -390,6 +390,12 @@ const shading = `
   float distant=road*smoothstep(-.91,-.35,street)*smoothstep(.0,.12,site.y);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.106,.094)*habitat.w,distant);
   diffuseColor.rgb=mix(diffuseColor.rgb,groundColor,(1.-farBank)*smoothstep(-.18-.62*road,.01,site.y));
+  float outer=smoothstep(1450.,1500.,max(abs(st.x),abs(st.y)));
+  if(outer>0.) {
+    vec4 hill=hillSurface(st,sx,sz,1.,street,edgeWidth,length(vViewPosition),(directionalLights[0].direction*mat3(viewMatrix)).xz);
+    diffuseColor.rgb=mix(diffuseColor.rgb,hill.rgb,outer);
+    sheen=mix(sheen,hill.a,outer);
+  }
 `
 
 export function paintGround(shader, maps, winter) {
@@ -408,6 +414,7 @@ export function paintGround(shader, maps, winter) {
   ])
     shader.uniforms[key] = { value: maps[key] }
   shader.uniforms.walk = { value: walkRuns().map((bounds) => new T.Vector4(...bounds)) }
+  shader.uniforms.hillShade = { value: maps.hillShade }
   shader.uniforms.streets = { value: maps.streets.map }
   shader.uniforms.roadGrid = { value: maps.streets.frame }
   shader.uniforms.dormant = { value: winter ? 1 : 0 }
@@ -418,7 +425,7 @@ export function paintGround(shader, maps, winter) {
       '#include <begin_vertex>\nhabitat=cover;',
     )
   shader.fragmentShader =
-    layers + shader.fragmentShader
+    layers + hillLayer + shader.fragmentShader
       .replace('#include <normal_fragment_maps>', shading)
       .replace('#include <opaque_fragment>', `
         outgoingLight+=vec3(.19,.23,.28)*sheen*(.14+.86*day);
