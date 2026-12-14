@@ -29,6 +29,16 @@ export function height(x, z) {
       (far ? 10 : 100),
   )
 }
+// Rendered triangles inside the two half-metre access patches, away from
+// the two-metre perimeter blend. Use for detail contact, never for depth.
+export function patchHeight(x, z) {
+  const a = Math.floor(x * 2) / 2, b = Math.floor(z * 2) / 2
+  const i = (x - a) * 2, j = (z - b) * 2
+  return i + j < 1
+    ? height(a, b) * (1 - i - j) + height(a + 0.5, b) * i + height(a, b + 0.5) * j
+    : height(a + 0.5, b + 0.5) * (i + j - 1) + height(a + 0.5, b) * (1 - j) + height(a, b + 0.5) * (1 - i)
+}
+
 export const depth = (x, z) => Math.max(0, -height(x, z) / 0.3048)
 export const forest = (x, z) => cover[Math.floor(x / 8 + 200) + 400 * Math.floor(z / 8 + 200)] / 255
 export const start = { x: -480, z: -745, yaw: 1.855 }

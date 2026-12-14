@@ -246,6 +246,7 @@ export function shoreStones(scene, rocks, rng, grade, marks, lichen, rain) {
       obj.scale.set(0.29 + rng() * 0.68, 0.16 + rng() * 0.48, 0.21 + rng() * 0.68)
       obj.scale.multiplyScalar(!scale ? 0.075 + rng() ** 3 * 0.21 : scale)
       obj.position.set(x, grade(x, z) - obj.scale.y * 0.31, z)
+      if (!scale) marks.shadeSand?.(x, z, Math.max(obj.scale.x, obj.scale.z))
       if (scale > 0.29) marks.stamp(x, z, 0.69 + 1.18 * Math.max(obj.scale.x, obj.scale.z), -126)
       obj.updateMatrix()
       // Small angular fragments where an exposed ledge meets the bank.

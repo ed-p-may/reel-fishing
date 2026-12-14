@@ -3,7 +3,7 @@ import { pierWalk } from './pier-walk.js'
 import * as T from 'three'
 import { bankSlope, glacialStone, stoneMaterial } from './stone.js'
 import { timber } from './timber.js'
-import { height, offset, random } from './lake.js'
+import { height, offset, patchHeight, random } from './lake.js'
 import { surface, ramp, east, west as westBounds } from './access.js'
 import { shrubs } from './woodland.js'
 
@@ -209,7 +209,7 @@ function wagon(k, p, a, body, pickup = false) {
 // Last year's dry stems north of the bathing strip, and a loose wash
 // of leaves, bark and pebbles where the waves reach the sand.
 function waterEdge(k, month) {
-  const { face, rand } = k
+  const { face, rand, washPiece } = k
   const dormant = month < 5 || month > 9
   for (let i = 0; i < 1450; i++) {
     const z = 914 + 22 * rand(),
@@ -228,19 +228,36 @@ function waterEdge(k, month) {
       )
     }
   }
+  // Keep the original scatter stream intact for all later beach props.
+  const detail = random(17247)
   for (let j = 0; j < 4500; j++) {
     const x = 47 + rand() * 25,
       z = 942 - (x - 60) * 0.616 + rand() * 2.1 - 1.2
     const y = height(x, z)
     if (y < 0.012 || y > 0.119 + rand() * 0.044) continue
     const r = 0.009 + rand() ** 2 * 0.051
-    face(
-      rand() < 0.55 ? 0x6e573a : 0x4f4131,
-      V(x - r, y + 0.012, z),
-      V(x, y + 0.009, z + r),
-      V(x + r, y + 0.014, z),
-      V(x + 0.008, y + 0.018, z - r * 0.2),
-    )
+    const warm = rand() < 0.55
+    const kind = detail()
+    const angle = detail() * Math.PI
+    const c = Math.cos(angle), s = Math.sin(angle)
+    const length = r * (kind < 0.1 ? 2.37 : kind < 0.38 ? 1.36 : 0.78 + detail() * 0.37)
+    const width = kind < 0.1 ? 0.004 : length * (kind < 0.38 ? 0.34 : 0.68)
+    const rise = kind < 0.38 ? 0.0049 : 0.003 + width * (0.16 + 0.27 * detail())
+    k.shadeSand?.(x, z, Math.sqrt(length * width))
+    const top = V(x, patchHeight(x, z) + rise, z)
+    const tone = kind < 0.1 ? 0x67492e : kind < 0.38 ? (warm ? 0xb18d4d : 0x795b32)
+      : warm ? 0x917a66 : 0x695745
+    const col = new T.Color(tone).multiplyScalar(0.49 + detail() * 0.77)
+    const rim = []
+    const sides = kind < 0.38 ? 7 : 9
+    for (let i = 0; i < sides; i++) {
+      const a = i * 2 * Math.PI / sides
+      const u = length * Math.cos(a) * (0.8 + detail() * 0.35)
+      const v = width * Math.sin(a) * (0.86 + detail() * 0.27)
+      const X = x + u * c + v * s, Z = z + u * s - v * c
+      rim.push(V(X, patchHeight(X, Z) - (kind < 0.38 ? 0.0015 : 0.0027), Z))
+    }
+    washPiece(col, top, rim)
   }
 }
 
@@ -294,6 +311,19 @@ function kit(scene, material, maps, winter, rain) {
     }
     indices.push(i, i + 1, i + 2)
     if (points.length === 4) indices.push(i, i + 2, i + 3)
+  }
+  function washPiece(col, top, rim) {
+    const base = pts.length / 3
+    pts.push(...top)
+    colors.push(...col)
+    barkUV.push(0, -1, -1)
+    for (let i = 0; i < rim.length; i++) {
+      pts.push(...rim[i])
+      const shade = 0.48 + 0.14 * Math.sin(i * 3.49 + top.x * 4)
+      colors.push(col.r * shade, col.g * shade, col.b * shade)
+      barkUV.push(0, -1, -1)
+      indices.push(base, base + 1 + i, base + 1 + (i + 1) % rim.length)
+    }
   }
   const cube = new T.BoxGeometry(),
     unit = V(0, 1, 0)
@@ -430,6 +460,12 @@ function kit(scene, material, maps, winter, rain) {
    float edge=1.-abs(dot(normal,normalize(vViewPosition)));
    diffuseColor.rgb*=1.-.57*rain;
    diffuseColor.rgb+=vec3(.046,.052,.057)*rain*pow(edge,3.);
+ }
+ if(collar<-.5) {
+   float chip=texture2D(lichen,pSite.xz*2.87).r;
+   float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+   diffuseColor.rgb*=clamp(.48+3.44*chip,.51,1.52)*(1.-rain*.41);
+   diffuseColor.rgb+=vec3(.08,.065,.04)*edge*edge*(.42+.9*rain);
  }
  vec3 p = pSite*vec3(83.,11.,87.);
  p.xz += sin(p.y*.35+p.zx*.18)*.72;
@@ -621,7 +657,7 @@ function kit(scene, material, maps, winter, rain) {
     rocks.castShadow = rocks.receiveShadow = true
     scene.add(rocks)
   }
-  return { boulders, winter, spray, at, point, box, beam, board, bolt, contact, solid, face, finish, rail, sign, rand }
+  return { boulders, shadeSand: maps?.shadeSand, winter, spray, at, point, box, beam, board, bolt, contact, solid, face, washPiece, finish, rail, sign, rand }
 }
 
 // A forked trunk, irregular secondary limbs and a root flare at the water.

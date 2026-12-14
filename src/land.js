@@ -66,7 +66,7 @@ function drawSurvey(material, survey, maps, winter) {
 #include <fog_fragment>
 if(site.y>=0.) {
   float tide=.075+.046*(1.-smoothstep(15.,21.,length(site.xz-vec2(55.,939.))))+.039*sin(site.x*.95-site.z*1.43)+.022*sin(site.z*5.);
-  gl_FragColor.rgb*=mix(.58+.42*smoothstep(tide,tide+.14,site.y),1.,apron);
+  gl_FragColor.rgb*=mix(.58+.42*smoothstep(tide,tide+.14,site.y),1.,max(apron,beach*.76));
 }
 if(topo && site.y<0.){
  // Decode before interpolation to avoid stepped edges at byte transitions.
@@ -1088,7 +1088,8 @@ export function landscape(scene, month, survey, maps) {
   const entries = cottages(scene, shade, survey.day, maps, grade, rng, month, survey.rain)
   const marks = groundMarks(entries, grade)
   maps.marks = marks.map
-  maps.thatch = thatchMap()
+  Object.assign(maps, thatchMap())
+  marks.shadeSand = maps.shadeSand
   for (const group of sets)
     for (const [x, , z, size] of group) {
       marks.stamp(x, z, size * 0.19, -69)

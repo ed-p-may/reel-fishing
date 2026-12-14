@@ -215,12 +215,51 @@ export function thatchMap() {
   for (let i = 0; i < leaves.length; i += 4) {
     packed.data[i + 1] = leaves[i + 1]
     packed.data[i + 2] = leaves[i + 2]
+    packed.data[i + 3] = 128
   }
-  ctx.putImageData(packed, 0, 0)
-  const map = new T.CanvasTexture(canvas)
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.anisotropy = 2
-  return map
+  // A raw RGBA upload keeps the lawn RGB independent of alpha. The
+  // fourth channel stores contact at the beach, at 4 × 2 cm per texel.
+  const bytes = new Uint8Array(packed.data.buffer)
+  const thatch = new T.DataTexture(bytes, n, n)
+  thatch.flipY = thatch.generateMipmaps = true
+  thatch.wrapS = thatch.wrapT = T.RepeatWrapping
+  thatch.magFilter = T.LinearFilter
+  thatch.minFilter = T.LinearMipmapLinearFilter
+  thatch.anisotropy = 2
+  thatch.needsUpdate = true
+  // Above neutral is contact under stones. Below is shallow wear in the
+  // dry sand. Drag each scuff through a short broken arc.
+  for (let i = 0; i < 287; i++) {
+    const a = rng() * Math.PI * 2
+    const x = 56 + rng() * 656, y = 107 + rng() * 399
+    const len = 0.09 + 0.72 * rng() ** 2
+    const r = 0.028 + rng() * 0.078
+    const pressure = 57 + rng() * 68
+    for (let k = 0; k < 14; k++) {
+      const t = k / 14, u = Math.round(x + 25 * len * t * Math.cos(a + 0.3 * t))
+      const v = Math.round(y + 50 * len * t * Math.sin(a + 0.3 * t))
+      const force = pressure * (1 - t * t) * (0.74 + 0.26 * rng())
+      for (let j = -5; j <= 5; j++)
+        for (let h = -3; h <= 3; h++) {
+          const d = (h * h * 0.0016 + j * j * 0.0004) / (r * r)
+          const b = ((v + j) * n + u + h) * 4 + 3
+          if (d < 1) bytes[b] = Math.min(bytes[b], 128 - force * (1 - d))
+        }
+    }
+  }
+  function shadeSand(x, z, r) {
+    if (x < 44 || x > 77 || z < 931 || z > 953) return
+    const u = n / 2 + (0.86 * (x - 60) - 0.51 * (z - 942)) * 25 - 0.5
+    const v = n * 0.75 - (0.51 * (x - 60) + 0.86 * (z - 942)) * 50 - 0.5
+    const reach = 0.95 * r + 0.012
+    for (let j = Math.max(0, Math.ceil(v - 50 * reach)); j <= v + 50 * reach && j < n; j++)
+      for (let i = Math.max(0, Math.ceil(u - 25 * reach)); i <= u + 25 * reach && i < n; i++) {
+        const d = ((i - u) * 0.04) ** 2 + ((j - v) * 0.02) ** 2
+        const k = 4 * (j * n + i) + 3
+        if (d < reach * reach) bytes[k] = Math.max(bytes[k], 255 - 127 * d / (reach * reach))
+      }
+  }
+  return { thatch, shadeSand }
 }
 
 // World-scale materials keep their grain across both terrain resolutions.
@@ -256,8 +295,8 @@ const shading = `
   float woods=smoothstep(.16,.88,habitat.x-min(0.,tracks)*2.4+.4*(broad-.5)+.44*(patchiness-.5)+fringe*.44);
   // Positive cover is beach sand, negative cover is worn soil.
   float sandCover=max(0.,habitat.y);
-  float border=sandCover+.92*fringe+.76*(patchiness-.5);
-  float beach=smoothstep(.21,.65,mix(sandCover,border,4.*sandCover*(1.-sandCover)));
+  float border=sandCover+1.42*fringe+1.41*(patchiness-.5)+.96*(broad-.5);
+  float beach=smoothstep(.08,.91,mix(sandCover,border,4.*sandCover*(1.-sandCover)));
   float street=roadMargin(st);
   // Round the turns without extending the drive's paint onto the street.
   float drive=2.*habitat.z-1.;
@@ -330,8 +369,17 @@ const shading = `
   ripples*=smoothstep(.17,.74,patchiness+.69*fringe)*(.34+.66*broad);
   grains*=1.+.055*ripples*(1.-smoothstep(.07,.52,site.y));
   float debris=1.-smoothstep(.02,.17,site.y+fringe*.06+patchiness*.065);
-  groundColor=mix(groundColor,mix(grains,gravel,.69*debris),beach);
-  groundColor*=1.-.23*beach*(1.-smoothstep(.14,.29,site.y+.032*ripples+.13*fringe));
+  // Narrow wash lines follow the actual grade. Preserve the original sand
+  // sample for the paths and lakebed, which share this material.
+  float runup=site.y+.086*fringe+.074*(patchiness-.5)+.057*(broad-.5);
+  float wrack=1.-smoothstep(.025,.145,abs(runup-.077)*2.7);
+  float edgeWet=1.-smoothstep(.093,.157,runup+.09*(fineTurf.r-.16)+.21*(bits.g-.17));
+  float dampBeach=mix(edgeWet,1.,rain);
+  float scuff=smoothstep(.36,.74,broad+.72*(patchiness-.5)+.35*fringe);
+  vec3 quartz=mix(grains*vec3(1.26,1.19,1.13),gravel*.92,.068+.35*debris);
+  quartz*=1.+(.081*fringe+.19*(.5-scuff))*(1.-dampBeach);
+  quartz*=1.-.31*wrack-.51*edgeWet-.48*rain*(1.-.68*edgeWet);
+  groundColor=mix(groundColor,quartz,beach);
   float path=smoothstep(.018,.30,tracks+.14*fringe+.11*(patchiness-.5));
   groundColor=mix(groundColor,mix(grains*.83,gravel,.64),path*.92);
   float fine=texture2D(wash,st*1.29).r;
@@ -343,7 +391,33 @@ const shading = `
   float u=lane.x, r=lane.y;
   vec2 pixel=max(fwidth(lane),vec2(.001));
   vec2 sx=dFdx(st), sz=dFdy(st);
-  float apron=0., sheen=0.;
+  float apron=0., sheen=0., drag=0., glint=0.;
+  if(beach>.001 && site.y>-.1 && farBank<1.) {
+    mat2 brush=mat2(1.37,1.91,-1.91,1.37);
+    vec3 grit=textureGrad(sand,brush*st,brush*sx,brush*sz).rgb;
+    mat2 shoreUV=mat2(.86/30.72,.51/15.36,-.51/30.72,.86/15.36);
+    vec2 uv=shoreUV*(st-vec2(60.,942.))+vec2(.5,.25);
+    float mark=(textureGrad(thatch,uv,shoreUV*sx,shoreUV*sz).a-.502)*2.;
+    mark*=1.-smoothstep(.47,.50,max(abs(uv.x-.5),abs(uv.y-.5)));
+    float contact=max(0.,mark);
+    drag=max(0.,-mark)*beach*sod;
+    float mineral=clamp(.73+.86*grit.r,.68,1.31);
+    float fleck=smoothstep(.16,.32,fine+.13*fringe+.15*(broad-.5));
+    float seam=smoothstep(.15,.38,bits.r+.16*fringe);
+    float packedSand=smoothstep(.31,.73,scuff+.61*fringe+.68*(bits.g-.17));
+    float scale=mix(.94-.68*packedSand,1.27,edgeWet);
+    vec3 sandBed=groundColor*mix(1.,mineral,scale)*(1.-(.1+.33*edgeWet)*fleck*seam);
+    sandBed=mix(sandBed,gravel*vec3(.8,.67,.5),edgeWet*fleck*.41);
+    sandBed*=1.-.38*contact;
+    sandBed*=mix(vec3(1.),vec3(1.22,1.02,.82),edgeWet);
+    sandBed=mix(sandBed,sandBed*(.44+.82*grit.g),drag);
+    sandBed*=1.-.19*edgeWet*seam+.11*(.5-packedSand);
+    groundColor=mix(groundColor,sandBed,beach*(1.-path)*sod);
+    float angle=1.-abs(dot(normal,normalize(vViewPosition)));
+    float luster=smoothstep(.36,.66,broad+.72*(patchiness-.5)+.45*(fine-.17)+.26*drag);
+    float gloss=mix(.3,.63,edgeWet)+rain*(.68+1.06*luster);
+    glint=beach*dampBeach*gloss*(.11+1.07*angle*angle)*(.38+.66*fleck)*(1.-contact)*smoothstep(-.04,.028,site.y);
+  }
   if(edge>-.91 && farBank<1.) {
     // Explicit gradients keep the mip level stable at the edge of this branch.
     vec2 distort=vec2(broad-.5,patchiness-.5);
@@ -538,11 +612,12 @@ const shading = `
   slopes=mix(slopes,stones,max(shore,crag));
   float wild=(1.-shore)*(1.-road)*(1.-beach)*(1.-path);
   slopes=mix(slopes,texture2D(duffNormal,st*.67).rg-.5,wild*sod*max(thin,max(woods,crag*pocket))*.94);
-  slopes=mix(slopes,texture2D(sandNormal,st*.62).rg-.5,beach);
+  slopes=mix(slopes,(texture2D(sandNormal,st*.62).rg-.5)*(1.12-.55*dampBeach),beach);
+  slopes+=beach*(1.-dampBeach)*sod*(.21+.24*scuff)*stones;
   slopes=mix(slopes,stones,max(path,road*.82));
   slopes+=groundNear*(1.-max(max(beach,road),shore))*.54*(texture2D(turfNormal,st*1.3).rg-.5);
-  slopes*=1.-.52*pressed*wild;
-  float relief=dot(groundColor,vec3(.25,.6,.15))+wild*sod*(.32*straw+.41*bits.r*woods*(1.-pressed)
+  slopes*=1.-.52*pressed*wild-.72*drag;
+  float relief=dot(groundColor,vec3(.25,.6,.15))-.44*drag+wild*sod*(.32*straw+.41*bits.r*woods*(1.-pressed)
     -.31*thin-.33*root+scatter*(.53*clippings.g-.22*clippings.b));
   vec3 dx=dFdx(-vViewPosition), dz=dFdy(-vViewPosition);
   vec3 rx=cross(dz,normal), rz=cross(normal,dx);
@@ -607,6 +682,7 @@ export function paintGround(shader, maps, winter) {
     layers + hillLayer + shader.fragmentShader
       .replace('#include <normal_fragment_maps>', shading)
       .replace('#include <opaque_fragment>', `
+        outgoingLight+=vec3(.233,.211,.186)*glint*(.14+.86*day);
         outgoingLight+=vec3(.16,.123,.083)*dampSoil*(.14+.86*day);
         outgoingLight+=vec3(.19,.23,.28)*sheen*(.14+.86*day);
         #include <opaque_fragment>`)

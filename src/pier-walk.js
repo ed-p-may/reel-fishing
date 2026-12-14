@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { across, pavementCover, ramp, uphill, west } from './access.js'
-import { height, offset, random, start } from './lake.js'
+import { offset, patchHeight, random, start } from './lake.js'
 
 // Bounds in the launch axes, in metres. Sample the deck after siteDocks
 // has located the pier. Slabs, contact shadows and grass use this outline.
@@ -29,16 +29,6 @@ export function pavingClearance(x, z, runs) {
   return Math.min(1, margin)
 }
 
-// Match the triangles of the half-metre launch patch, including the
-// abrupt change of crossfall beside the paved drive.
-function bank(x, z) {
-  const a = Math.floor(x * 2) / 2, b = Math.floor(z * 2) / 2
-  const i = (x - a) * 2, j = (z - b) * 2
-  return i + j < 1
-    ? height(a, b) * (1 - i - j) + height(a + 0.5, b) * i + height(a, b + 0.5) * j
-    : height(a + 0.5, b + 0.5) * (i + j - 1) + height(a + 0.5, b) * (1 - j) + height(a, b + 0.5) * (1 - i)
-}
-
 // Seed just the exposed sides of the walk. Use the moving grass patch's
 // clump mesh and eight-metre cells so the blades share its wind and fade.
 export function walkTufts(winter) {
@@ -53,7 +43,7 @@ export function walkTufts(winter) {
       const key = Math.floor(x / 8) + 1024 * Math.floor(z / 8)
       if (!cells.has(key)) cells.set(key, [])
       cells.get(key).push({
-        kind: 0, X: x, Z: z, h: bank(x, z), size: (along ? 0.124 : 0.092) + rng() * 0.097, spread: 0.49,
+        kind: 0, X: x, Z: z, h: patchHeight(x, z), size: (along ? 0.124 : 0.092) + rng() * 0.097, spread: 0.49,
         angle: rng() * 6.28, tint: winter ? 0xb5955f : 0x768437, brightness: 0.68 + rng() * 0.52,
       })
     }
@@ -78,7 +68,7 @@ export function pierWalk(maps, rain = { value: 0 }) {
   // Both arms meet the same inclined plane through the two landings.
   const sample = (u, v) => {
     const { x, z } = offset(ramp, -u, -v)
-    return bank(x, z)
+    return patchHeight(x, z)
   }
   const datum = sample(left, turn)
   const uphillSlope = (sample(right, turn) - datum) / (right - left)
@@ -103,7 +93,7 @@ export function pierWalk(maps, rain = { value: 0 }) {
       const span = along ? h : w
       const ground = samples.map((t) => {
         const { x, z } = at(s, t)
-        return bank(x, z)
+        return patchHeight(x, z)
       })
       const slope = (ground.at(-1) - ground[0]) / span
       const base = Math.max(...samples.map((t, i) => ground[i] - t * slope))
@@ -131,7 +121,7 @@ export function pierWalk(maps, rain = { value: 0 }) {
         // Each vertical face uses distance along its edge and depth below
         // the pour. Height above the bank controls the soil line.
         joints.push(edge, Math.min(edge, length - edge), -skirtDepth, tone)
-        falls.push(y - skirtDepth - bank(x, z))
+        falls.push(y - skirtDepth - patchHeight(x, z))
       } else {
         joints.push(along ? a : b, along ? m : n, along ? n : m, tone)
         falls.push(lines.get(s)((along ? h : w) / 2) - y)

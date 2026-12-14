@@ -5,7 +5,7 @@ import { Box3, Float32BufferAttribute, Matrix4, Raycaster, Scene, Triangle, Vect
 import { pierWalk, walkRuns, walkTufts } from '../src/pier-walk.js'
 import { timber } from '../src/timber.js'
 import { accessHeight, beachStart, rampStart, patches, ramp, leftEdge, rightEdge, pavementCover, uphill, across } from '../src/access.js'
-import { height, depth, initLake, siteDocks, start, offset } from '../src/lake.js'
+import { height, patchHeight, depth, initLake, siteDocks, start, offset } from '../src/lake.js'
 import { sod } from '../src/sod.js'
 import { groundMarks, rootMounds } from '../src/ground.js'
 import { buildSites, obstructed } from '../src/sites.js'
@@ -163,6 +163,27 @@ test('regrading keeps all submerged samples, the waterline and patch joins', () 
   }
 })
 
+// The middle of the swimming beach excludes the reeds and furniture.
+// A loose fragment must emerge from the rendered triangles, even on a slope.
+function checkBeachWash(scene) {
+  let count = 0
+  for (const { geometry } of scene.children) {
+    const { position, barkUV } = geometry.attributes
+    if (!barkUV) continue
+    const indices = geometry.index.array
+    const rise = (j) => position.getY(j) - patchHeight(position.getX(j), position.getZ(j))
+    for (let i = 0; i < indices.length; i += 3) {
+      const j = indices[i]
+      const x = position.getX(j), z = position.getZ(j)
+      if (x < 50 || x > 65 || z < 938 || z > 950 || position.getY(j) > 0.2) continue
+      const a = rise(j), b = rise(indices[i + 1]), c = rise(indices[i + 2])
+      assert.ok(Math.min(a, b, c) < 0 && Math.max(a, b, c) > 0, 'wash must meet the sand')
+      count++
+    }
+  }
+  assert.ok(count > 1000)
+}
+
 // Check the sign against the actual rendered glacial stone. The seeded
 // rock transform and the slope matter here, not just the collision radius.
 function checkLaunchNotice(scene) {
@@ -260,6 +281,7 @@ test('the two walking routes reach fishable water in leaf-off and summer scenes'
       if (before[i] !== map.image.data[i]) assert.ok(before[i] <= 154 && map.image.data[i] < before[i])
     }
     checkLaunchNotice(scene)
+    checkBeachWash(scene)
     assert.ok(cover.getW(0) < cover.getW(1) * 0.35, 'contact shade stays close to the boulder')
     assert.equal(position.getY(0), Math.fround(height(106, 981)))
     const swingFeet = new Set()
