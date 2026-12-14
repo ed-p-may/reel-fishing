@@ -42,18 +42,20 @@ function leaf(ctx, x, y, size, angle, color) {
 function spray(pine, winter, fall, variant, shrub = false) {
   const ctx = paint(512, 512)
   const r = random(3945 + variant)
-  const hue = pine ? [110, 126, 138][variant] : fall ? [15, 32, 44][variant] : shrub ? 79 + variant * 9 : 84 + variant * 5
+  const hue = pine ? [110, 126, 138][variant] : fall ? [15, 32, 44][variant] : shrub ? 69 + variant * 4 : 84 + variant * 5
   function fork(x, y, a, len, n) {
     const X = x + Math.sin(a) * len,
       Y = y - Math.cos(a) * len
+    if (shrub && (X < 26 || X > 486 || Y < 28 || (winter && !n && r() < 0.48))) return
     line(
       ctx,
       x,
       y,
       X,
       Y,
-      1.5 + n ** 2 * 0.52,
-      winter && !pine ? '#574f49' : n ? '#604937' : '#715039',
+      (shrub && winter ? 2.6 : 1.5) + n ** 2 * 0.52,
+      shrub && winter ? ['#ac9171', '#937761', '#81624c', '#6f5644', '#68503f'][n]
+        : winter && !pine ? '#574f49' : n ? '#604937' : '#715039',
     )
     if (n) {
       fork(X, Y, a * 0.76 + r() * 0.54 - 0.27, len * (0.67 + r() * 0.12), n - 1)
@@ -68,17 +70,43 @@ function spray(pine, winter, fall, variant, shrub = false) {
         )
       }
     }
-    if (n < 2 && (!winter || r() < (shrub ? 0.27 : 0.012))) {
-      for (let j = 0; j < (winter ? 3 : shrub ? 14 : 8); j++) {
+    if (shrub && n < 2) {
+      if (winter && r() > 0.055) return
+      for (let j = 0; j < (winter ? 2 : 7); j++) {
+        const b = a + (j % 2 ? -1 : 1) * (0.26 + r() * 1.48)
+        const radius = 7 + r() * 9
+        const t = r()
+        const u = X - t * (X - x) + radius * Math.sin(b)
+        const v = Y - t * (Y - y) - radius * Math.cos(b)
+        if (u < radius || u > 512 - radius || v < radius || v > 512 - radius) continue
+        const tone = 6 + (500 - v) * 0.059 + r() * 34
+        const ink = 'hsl(' + (winter ? 28 : hue + 9 * r()) + ',29%,'
+        const turn = b - Math.PI / 2
+        const breadth = radius * (0.46 + r() * 0.36)
+        ctx.fillStyle = ink + tone + '%)'
+        ctx.beginPath()
+        ctx.ellipse(u, v, radius, breadth, turn, 0, tau)
+        ctx.fill()
+        ctx.fillStyle = ink + (tone + 8) + '%)'
+        ctx.beginPath()
+        ctx.ellipse(u, v, radius, breadth * 0.89, turn, 0, Math.PI)
+        ctx.fill()
+        line(ctx, u, v, u - radius * Math.sin(b), v + radius * Math.cos(b), 1.4, ink + (tone + 27) + '%)')
+        leaf(ctx, u + 0.35 * breadth, v - 0.22 * breadth, radius * 0.2, turn, ink + (tone - 5) + '%)')
+      }
+      return
+    }
+    if (n < 2 && (!winter || r() < 0.012)) {
+      for (let j = 0; j < (winter ? 3 : 8); j++) {
         const b = r() * tau,
           d = r() * (winter ? 9 : 35)
-        const lit = shrub || winter ? 18 + (500 - Y) * 0.036 + 21 * r()
+        const lit = winter ? 18 + (500 - Y) * 0.036 + 21 * r()
           : 15 + (500 - Y) * 0.036 + 21 * r() + 7 * Math.cos(0.069 * X + 0.012 * Y)
         leaf(
           ctx,
           X + d * Math.sin(b),
           Y + d * Math.cos(b),
-          shrub || winter ? 6 + r() * 11 : 6.2 + r() * 9.6,
+          winter ? 6 + r() * 11 : 6.2 + r() * 9.6,
           b,
           `hsl(${winter ? 29 : hue + r() * 14 - 7},${fall ? 65 : 39}%,${lit}%)`,
         )
@@ -110,7 +138,7 @@ function spray(pine, winter, fall, variant, shrub = false) {
     }
   } else if (winter && !shrub) fork(256, 512, 0, 153, 3)
   else if (shrub) {
-    for (const side of [-1, 0, 1]) fork(256, 512, side * 0.58, side ? 108 : 133, 4)
+    for (const side of [-1, 0, 1]) fork(256, 512, side * 0.58 - 0.1 + r() * 0.2, side ? 112 : 138, 4)
   } else {
     fork(256, 512, -0.14, 152, 4)
     fork(256, 474, 0.73, 124, 3)
@@ -457,35 +485,124 @@ export function sections(scene, locations, shape, material, place) {
   for (const group of sectionGroups(locations)) shoreSection(scene, group, shape, material, place)
 }
 
-// A compact rosette of bent stems reads in the round at walking height.
-export function shrubs(scene, locations, winter) {
+// Keep new stems out of the ledges. The neighbour search is bounded
+// by the largest rock rather than the number of houses on the lake.
+export function shrubClearance(rocks) {
+  const cells = new Map()
+  const key = (x, z) => Math.floor(x / 4) + 1024 * Math.floor(z / 4)
+  for (const [x, , z, span] of rocks) {
+    if (span < 0.42) continue
+    const radius = span * 0.84 + 0.13
+    const bounds = [x, z, radius]
+    for (let i = Math.floor((x - radius) / 4); i <= (x + radius) / 4; i++)
+      for (let j = Math.floor((z - radius) / 4); j <= (z + radius) / 4; j++) {
+        const id = i + 1024 * j
+        if (!cells.has(id)) cells.set(id, [])
+        cells.get(id).push(bounds)
+      }
+  }
+  return (x, z) => !cells.get(key(x, z))?.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < r * r)
+}
+
+// Share the atlas when the beach and gardens are in the same season.
+const shrubMaps = new WeakMap()
+function shrubMap(scene, winter) {
+  const cached = shrubMaps.get(scene)
+  if (cached?.winter === winter) return cached.map
+  const atlas = paint(1024, 1024)
+  for (let j = 0; j < 4; j++) {
+    const map = spray(false, winter, false, j, true)
+    atlas.drawImage(map.image, j % 2 * 512, Math.floor(j / 2) * 512)
+  }
+  const map = texture(atlas)
+  shrubMaps.set(scene, { winter, map })
+  return map
+}
+
+export function shrubs(scene, locations, winter, rain = { value: 0 }) {
   const r = random(9745)
   const shoots = batch()
+  const bend = random(762)
   for (let j = 0; j < 9; j++) {
-    const angle = j * 2.4
-    const reach = 0.12 + 0.43 * (j / 9)
-    const height = 1.14 - reach * 0.84 + r() * 0.18
-    for (const t of [0, 0.5, 1]) {
-      const p = radial(angle, reach * (1 - (1 - t) ** 2), t * height)
+    const angle = j * 2.4 + bend() * 0.69
+    const reach = 0.07 + 0.44 * (j / 9) + bend() * 0.13
+    const height = 1.21 - reach * 0.91 + r() * 0.21 - bend() * 0.14
+    // Tapered canes support the forked sprays even after leaf drop.
+    const start = 0.075 + bend() * 0.16
+    const foot = radial(angle, 0.027, -0.13)
+    const elbow = radial(angle + 0.5 * Math.sin(j * 7), 0.053, start * height * 0.45)
+    const fork = radial(angle, reach * 0.43, start * height)
+    for (const [p, radius] of [[foot, 0.018], [elbow, 0.012], [fork, 0.006]]) {
+      for (let k = 0; k <= 3; k++) {
+        const v = p.clone().add(radial(k * tau / 3, radius, 0))
+        const i = shoots.vertex(v, -1, 0, p === foot ? 0.34 : 0.86)
+        if (k && p !== foot) shoots.join(i, 4)
+      }
+    }
+    const twist = 0.31 + bend() * 0.47
+    const width = 0.29 + bend() * 0.1
+    for (const t of [0, 0.48, 1]) {
+      const p = radial(angle, reach * (0.43 + 0.65 * Math.sin(2.04 * t)), height * (start + (1 - start) * t))
       for (const s of [-1, 0, 1]) {
-        const side = radial(angle + Math.PI / 2, s * (0.28 + 0.1 * t), -0.07 * Math.abs(s))
-        const k = shoots.vertex(p.clone().add(side), (s + 1) / 2, t, 0.41 + t * 0.69)
+        const arc = angle + Math.PI / 2 + s * 0.43 + (t - 0.52) * twist
+        const side = radial(arc, s * width * (0.77 + 0.24 * Math.sin(t * Math.PI)), -0.067 * t * Math.abs(s))
+        const u = (j % 2 + (s + 1) / 2) / 2
+        const v = (Math.floor(j / 2) % 2 + t) / 2
+        const k = shoots.vertex(p.clone().add(side), u, v, 0.13 + t * t * 1.26)
+        if (t && s !== -1) shoots.join(k, 3)
+      }
+    }
+    // Short side branches fill the lower skirt between tall canes.
+    if (j < 4 || winter) continue
+    const a = angle + 0.57
+    const tip = radial(a, reach + 0.065, 0.37 + 0.24 * bend())
+    for (const t of [0, 1]) {
+      const p = t ? tip : fork
+      for (const s of [-1, 0, 1]) {
+        const v = p.clone().add(radial(a + Math.PI / 2 + s * 0.66, s * 0.22, s * 0.052 * t))
+        const k = shoots.vertex(v, (j % 2 + (1 + s) / 2) / 2, t / 2, t ? 0.63 : 0.14)
         if (t && s !== -1) shoots.join(k, 3)
       }
     }
   }
   const mat = new T.MeshLambertMaterial({
-    map: spray(false, winter, false, 0, true),
+    map: shrubMap(scene, winter),
     side: T.DoubleSide,
     vertexColors: true,
-    alphaTest: 0.29,
-    alphaToCoverage: true,
+    alphaTest: 0.43,
   })
   mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.uniforms.rain = rain
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+       vec2 lean = fract(instanceMatrix[3].xz * vec2(17.68, 4.11)) - .5;
+       transformed.xz += lean * .49 * max(0., position.y);
+       transformed.y *= 1. + .62 * dot(lean, position.xz);`,
+    )
+    shader.fragmentShader = 'uniform float rain;\n' + shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `diffuseColor *= vMapUv.x < 0. ? vec4(.15,.092,.051,1.) : texture2D(map,vMapUv);
+       diffuseColor.rgb *= 1. - rain * .36;
+       if (vMapUv.x >= 0.) {
+         vec3 face = normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
+         diffuseColor.a *= smoothstep(.045,.31,abs(dot(face,normalize(vViewPosition))));
+       }`,
+    ).replace(
       '#include <normal_fragment_begin>',
       `#include <normal_fragment_begin>
-       normal = normalize(normal * .48 + mat3(viewMatrix) * vec3(0., 1., 0.));`,
+       if (vMapUv.x >= 0.) normal = normalize(normal * .62 + mat3(viewMatrix) * vec3(0., 1., 0.));`,
+    ).replace(
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+       #if NUM_DIR_LIGHTS > 0
+         if (vMapUv.x >= 0.) {
+           vec3 sun = directionalLights[0].direction;
+           float shimmer = pow(max(0., dot(normal,normalize(sun+normalize(vViewPosition)))), 12.);
+           reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb *
+             (vec3(.26,.18,.082)*max(0.,-dot(sun,normal)) + (.035+.67*rain)*shimmer);
+         }
+       #endif`,
     )
   }
   const obj = new T.Object3D(),
@@ -495,9 +612,10 @@ export function shrubs(scene, locations, winter) {
     obj.rotation.y = r() * tau
     obj.scale.set(size, size * (0.78 + r() * 0.28), size * (0.83 + r() * 0.44))
     obj.updateMatrix()
+    bushes.userData.shrub = true
     bushes.setMatrixAt(i, obj.matrix)
     tint
-      .set([0xffcf86, 0xbbdfc7, 0x9db6ab, 0xdef5d1][Math.floor(r() * 4)])
+      .set([0xffddac, 0xd5ddd2, 0xbac3b2, 0xece9cb][Math.floor(r() * 4)])
       .multiplyScalar(0.52 + r() * 0.65)
     bushes.setColorAt(i, tint)
   })

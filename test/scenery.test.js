@@ -8,6 +8,7 @@ import { shoreStones } from '../src/stone.js'
 import { cottages } from '../src/cottages.js'
 import { forestMeshes } from '../src/forest.js'
 import { gis, initLake, siteDocks, docks, height, pier, random } from '../src/lake.js'
+import { shrubClearance } from '../src/woodland.js'
 import { trailSteps } from '../src/land.js'
 import { groundMarks } from '../src/ground.js'
 import { understory } from '../src/understory.js'
@@ -275,6 +276,14 @@ test('a turning handrail bears on strapped posts at every splice', () => {
     assert.ok(contacts[i].distanceTo(seat) < 0.03)
     assert.equal(ends.filter((end) => end.distanceTo(seat) < 0.015).length, i === 1 ? 2 : 1)
   }
+})
+
+test('woody stems avoid ledges across cell boundaries and still grow in gravel', () => {
+  const clear = shrubClearance([[-4.1, 1, -0.3, 1.8], [6, 2, 8.1, 0.8], [0, 0, 0, 0.2]])
+  assert.equal(clear(-3.7, 0.7), false)
+  assert.equal(clear(6, 7.8), false)
+  assert.equal(clear(-4, 1.6), true)
+  assert.equal(clear(0, 0), true)
 })
 
 function mockCanvas(t) {

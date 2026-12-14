@@ -9,7 +9,7 @@ import { understory } from './understory.js'
 import { groundMarks, paintGround, rootMounds, thatchMap } from './ground.js'
 import { sand, patches, surface, uphill, across, pavementCover, clearing, bathhouse } from './access.js'
 import { buildSites } from './sites.js'
-import { sectionGroups, sections, shrubs } from './woodland.js'
+import { sectionGroups, sections, shrubClearance, shrubs } from './woodland.js'
 import { beach } from './habitat.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -850,6 +850,10 @@ function shoreline(scene, dormant, maps, marks, rain) {
   }
   // Broken ledges on steep residential banks. Set clustered stone into
   // grade and leave the trails open, including the toe of porch stairs.
+  function besideRock(x, z, size) {
+    const base = grade(x, z)
+    if (base > 0.26 && !clearing(x, z)) hedges.push([x, base, z, size])
+  }
   const ledge = random(2753)
   for (const [x, z, w, l, a] of gis.houses) {
     if (height(x, z) > 23) continue
@@ -864,8 +868,9 @@ function shoreline(scene, dormant, maps, marks, rain) {
       if (slope < 0.8) continue
       const span = 0.54 + ledge() ** 2 * 2.63
       rocks.push([X, y, Z, span])
-      hedges.push([X + 0.6, grade(X + 0.6, Z), Z, 0.6 + ledge() * 1.45])
-      if (ledge() < 0.58) hedges.push([X - 0.69, grade(X - 0.69, Z), Z, 1.29 + ledge() * 1.83])
+      const shift = span + 0.25
+      besideRock(X + shift, Z, 0.6 + ledge() * 1.45)
+      if (ledge() < 0.58) besideRock(X - shift, Z, 1.29 + ledge() * 1.83)
     }
   }
   // Fractured fieldstone and low planting where the downhill facade
@@ -887,8 +892,13 @@ function shoreline(scene, dormant, maps, marks, rain) {
         Math.hypot(grade(X + 1, Z) - y, grade(X, Z + 1) - y) < 0.34
       )
         continue
-      rocks.push([X, y, Z, 0.6 + toe() * 1.81])
-      if (toe() < 0.61) hedges.push([X, y, Z, 0.92 + toe() * 1.24])
+      const span = 0.6 + toe() * 1.81
+      rocks.push([X, y, Z, span])
+      if (toe() < 0.61) {
+        const size = 0.92 + toe() * 1.24
+        const shift = (u < 0 ? -1 : 1) * (span + 0.25)
+        besideRock(X + shift * Math.cos(a), Z + shift * Math.sin(a), size)
+      }
     }
   }
   const scatter = random(149)
@@ -910,9 +920,11 @@ function shoreline(scene, dormant, maps, marks, rain) {
     const y = grade(p.x, p.z)
     if (y > 0.42 && !clearing(p.x, p.z)) hedges.push([p.x, y, p.z, 0.3 + scatter() ** 2 * 1.53])
   }
+  const clear = shrubClearance(rocks)
   const borders = hedges.filter(([x, , z, r]) => {
     const w = 0.45 + r * 0.52
     return (
+      clear(x, z) &&
       !marks.worn(x, z) &&
       !marks.worn(x + w, z) &&
       !marks.worn(x - w, z) &&
@@ -921,7 +933,7 @@ function shoreline(scene, dormant, maps, marks, rain) {
     )
   })
   for (const [x, , z, r] of borders) marks.stamp(x, z, 0.64 + r * 0.85, -91)
-  shrubs(scene, borders, dormant)
+  shrubs(scene, borders, dormant, rain)
   for (let i = 0; i < 990; i++) {
     const x = 47 + scatter() * 26,
       z = 942 - (x - 60) * 0.616 + (scatter() - 0.5) * 2.6
@@ -1113,7 +1125,7 @@ export function landscape(scene, month, survey, maps) {
     if (k < 1) color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
   }
   shoreline(scene, month >= 10 || month < 5, maps, marks, survey.rain)
-  buildSites(scene, month, terrain, maps, survey.rain, marks.root)
+  buildSites(scene, month, terrain, maps, survey.rain, marks.root, marks.stamp)
   const mounds = new T.Mesh(rootMounds(marks.roots, grade), material)
   mounds.layers.set(1)
   mounds.receiveShadow = true

@@ -573,7 +573,7 @@ export function cottages(scene, shade, day, maps, grade, rng, month, rain) {
       }
     }
   })
-  shrubs(scene, beds, month >= 10 || month < 5)
+  shrubs(scene, beds, month >= 10 || month < 5, rain)
   // One shared shader and one culled draw per occupied 300 m cell.
   const material = cottageMaterial(day, maps, rain)
   for (const { walls, paint, details, bays, faces } of cells.values()) {

@@ -259,7 +259,19 @@ test('the two walking routes reach fishable water in leaf-off and summer scenes'
     const root = (2048 + 2 * 943) * 4096 + 2048 + 2 * 90
     const before = map.image.data.slice()
     const terrain = { attributes: { position, color, cover }, userData: { firstDetail: 0 } }
-    buildSites(scene, month, terrain, undefined, undefined, marks.root)
+    buildSites(scene, month, terrain, undefined, undefined, marks.root, marks.stamp)
+    const beds = scene.children.filter((m) => m.userData.shrub)
+    assert.equal(beds.reduce((n, group) => n + group.count, 0), 208)
+    for (const plants of beds) {
+      const matrix = new Matrix4()
+      for (let i = 0; i < plants.count; i++) {
+        plants.getMatrixAt(i, matrix)
+        const { x, z } = new Vector3().setFromMatrixPosition(matrix)
+        assert.ok(marks.sample(x, z) < 100, 'ground darkens around the hedge canes')
+        const t = Math.min(1, Math.max(0, ((x - 49) * 18 + (z - 960) * 14) / 520))
+        assert.ok(Math.hypot(x - 49 - 18 * t, z - 960 - 14 * t) > 1, 'keep the rail clear')
+      }
+    }
     assert.equal(marks.roots.length, 15 * 9)
     const bank = rootMounds(marks.roots, height).attributes
     assert.ok(bank.normal.array.every(Number.isFinite))

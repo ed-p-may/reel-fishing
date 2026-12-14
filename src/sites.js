@@ -1268,13 +1268,15 @@ function playground({ at, solid, point, contact, face }) {
   }
 }
 
+const beachRail = new T.Line3(V(49, 0, 960), V(67, 0, 974))
+
 function townBeach(k, month) {
   const { at, box, beam, sign, rail, solid, rand } = k
   pavilion(k)
   lifeguard(k)
   waterEdge(k, month)
   wagon(k, { x: 126, z: 981 }, 1.62, 0x364046)
-  rail({ x: 49, z: 960 }, { x: 67, z: 974 })
+  rail(beachRail.start, beachRail.end)
   for (const [x, z, a] of [
     [61.7, 946.64, -2.07],
     [80, 950, -1.97],
@@ -1419,7 +1421,7 @@ function townBeach(k, month) {
   ])
     hardwood(k, { x, z }, h)
 }
-export function buildSites(scene, month, terrain, maps, rain, soil) {
+export function buildSites(scene, month, terrain, maps, rain, soil, stamp) {
   const winter = month < 4 || month >= 11
   const material = winter ? null : sprayMaterial(month, rain)
   limits.length = 0
@@ -1493,8 +1495,15 @@ export function buildSites(scene, month, terrain, maps, rain, soil) {
     for (let i = 0; i < 26; i++) {
       const X = x + rand() * span - span / 2,
         Z = z + rand() * span - span / 2
-      hedges.push([X, height(X, Z), Z, 1.03 + rand() * 0.93])
+      const size = 1.03 + rand() * 0.93
+      const centre = V(X, 0, Z)
+      const edge = beachRail.closestPointToPoint(centre, true, V())
+      const space = 0.24 + 0.83 * size
+      if (centre.distanceTo(edge) < space) centre.sub(edge).setLength(space).add(edge)
+      const { x: bx, z: bz } = centre
+      hedges.push([bx, height(bx, bz), bz, size])
+      stamp?.(bx, bz, size * 0.69, -124)
     }
   }
-  shrubs(scene, hedges, month < 4 || month >= 11)
+  shrubs(scene, hedges, month < 4 || month >= 11, rain)
 }
