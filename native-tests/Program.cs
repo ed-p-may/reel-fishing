@@ -47,7 +47,7 @@ if (area != 16000 * 16000 || mesh.Indices.Count != 1548212 * 3)
     throw new InvalidDataException($"Unexpected terrain area {area} or count {mesh.Indices.Count / 3}");
 Console.WriteLine($"Verified {mesh.Indices.Count / 3} triangles covering {area} square metres.");
 
-// game.test.js (basin and island) and sites.test.js (access grading).
+// Basin, island and access grading.
 if (lake.Depth(-150, -100) <= 49 || lake.Depth(-362, 720) != 0)
     throw new InvalidDataException("Basin or island changed.");
 foreach (var (left, top, right, bottom) in Lake.Patches)
@@ -59,7 +59,7 @@ for (int z = top; z <= bottom; z += 2)
         throw new InvalidDataException($"Grading changed shoreline or patch boundary at {x}, {z}");
 }
 
-// scenery.test.js: every 4 m or 64 m boundary edge occurs once in the
+// Every 4 m or 64 m boundary edge occurs once in the
 // transition. A shared inner-to-outer edge must occur twice.
 var strip = mesh.JoinTriangles();
 var edges = new System.Collections.Generic.Dictionary<(int, int), int>();

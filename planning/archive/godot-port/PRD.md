@@ -1,16 +1,18 @@
 # What the port must preserve
 
-- DATE: 2026-12-13
-- STATUS: Scoped
+- DATE: 2026-12-14
+- STATUS: Complete
 - AUTHOR: Codex
 - ISSUE: none (local planning request, no migration issue filed)
+
+Archived December 14. The original scope below records the migration plan. See [Phase 11](STATUS.md#phase-11-results) for the approved change to device testing and the [current build](../../../context/TECH-STACK.md#mac-build) for development.
 
 The scope is the single-player [Stockbridge Bowl game](../../../context/PRD.md) and the [player guide](../../../README.md) at the agreed reference revision. Change the delivery format to one private macOS app. Preserve the quiet pace, recognizable terrain, difficulty, controls and reward of seeing the catch in Lincoln's hand. Treat visual improvements as follow-up work unless they fix a difference introduced by the port.
 
 ## Proposed technical choices
 
 - **Godot 4.8, Forward+ and Metal on Apple Silicon.** Phase 01 targets the M1 Max. Verify Lincoln’s actual chip, macOS version, display, input devices and transfer method before accepting delivery.
-- **C# for gameplay and simulation.** [The tested toolchain](../../../context/TECH-STACK.md#mac-preview) supports desktop export, Astronomy Engine and independent numerical tests. Use Godot shaders for graphics. The disposable GDScript study remains reference material only.
+- **C# for gameplay and simulation.** [The tested toolchain](../../../context/TECH-STACK.md#mac-build) supports desktop export, Astronomy Engine and independent numerical tests. Use Godot shaders for graphics. The disposable GDScript study remains reference material only.
 - **Keep state independent of drawing.** Start with plain lake, clock, water, fish and casting calculations. The scene owns input, camera, visuals, audio and UI. All displays and actions read the same simulation state. Keep the real-time clock separate from elapsed play time, including menu pauses, focus changes and resume. Preserve existing behavior before considering physics replacements.
 - **One asset pipeline.** Keep `data/` as the source of runtime files and `assets/` for editable Blender projects. Before import, stage an explicit allowlist under `godot/` using a repeatable local command with checksum and stale-file checks. Ignore generated copies and cache files. Retain necessary import settings and stable resource references. Verify [non-resource export filters](https://docs.godotengine.org/en/stable/tutorials/export/exporting_projects.html) for binary grids and JSON. Never stage the repository recursively. Fresh builds must work without Blender, raw surveys, private studies or the old JS build.
 - **One private application.** Provisional name `Reel Fishing.app`. Keep its bundle identity and [user data location](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html) stable from the first export. Use separate save locations for tests. Allow the weather request only. Require no developer tools, network login, server, browser or external runtime installation on Lincoln's Mac.

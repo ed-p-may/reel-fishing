@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 internal static class SkyChecks
 {
     private const double Degrees = 180 / Math.PI;
-    // game.test.js uses these seven completed days. The eighth entry is today.
+    // The weather fixture uses these seven completed days. The eighth entry is today.
     private const string Rain = """
         {
           "daily": {
@@ -36,7 +36,7 @@ internal static class SkyChecks
 
     private static void CheckAstronomy()
     {
-        // astronomy.test.js: airless Horizons, targets 10 and 301, coord@399,
+        // Airless Horizons, targets 10 and 301, coord@399,
         // geodetic -73.318,42.335,0.27797, UTC, quantities 4,10,13.
         foreach (var (time, azimuth, elevation, diameter) in new[]
         {

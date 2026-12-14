@@ -115,7 +115,7 @@ static class Seasonal
                     throw new InvalidDataException($"{article.Id} {Names[q]}");
             }
         }
-        // Browser tools/seasonal.mjs, [lo, hi, ...pixels] per map, species first.
+        // Original seasonal plates, [lo, hi, ...pixels] per map, species first.
         string hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
         if (hash != "3661abf2f57b447588bb0f4b55f3a7f0c9715fd2fec98d5d85fe4da5f942341a")
             throw new InvalidDataException("Seasonal survey changed: " + hash);

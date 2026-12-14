@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 
 // Stockbridge Bowl Alliance / GEI June 2026 dense plant patches.
-// Segment endpoints and approximate radius in local metres (src/habitat.js).
+// Segment endpoints and approximate radius in local metres.
 public sealed class WaterMaps(Lake lake)
 {
     private static readonly (double X, double Z, double EndX, double EndZ, double Radius)[] Beds = {

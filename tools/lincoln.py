@@ -422,7 +422,7 @@ def complexion(surface, columns, rows):
     image = bpy.data.images.new("Lincoln skin", width=size, height=size, alpha=False)
     rgba = np.ones((size, size, 4), dtype=np.float32)
     # Blender byte images accept sRGB sample values. Encode the linear
-    # paint here so the browser decodes it exactly once.
+    # paint here so the renderer decodes it exactly once.
     rgb = np.clip(rgb, 0, 1)
     rgba[:, :, :3] = np.where(
         rgb <= 0.0031308, rgb * 12.92, 1.055 * rgb ** (1 / 2.4) - 0.055

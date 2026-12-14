@@ -1,10 +1,8 @@
 # Active work
 
 - DATE: 2026-12-14
-- STATUS: In progress
+- STATUS: Complete
 - AUTHOR: Codex
-- ISSUE: none (local planning request, no migration issue filed)
+- ISSUE: none (local migration requested by Ed)
 
-| Item | Kind | State | Issue | Plan |
-| --- | --- | --- | --- | --- |
-| Port Stockbridge Bowl to Godot for macOS | Refactor | In progress | None opened | [Overview](refactor/godot-port/README.md) · [Next step](refactor/godot-port/STATUS.md) |
+No active implementation phase. The [Godot migration](archive/godot-port/STATUS.md#phase-11-results) is complete locally. The [delivery test on Lincoln’s Mac](../context/TECH-STACK.md#delivery-and-recovery) is deferred until the device and transfer route are known.

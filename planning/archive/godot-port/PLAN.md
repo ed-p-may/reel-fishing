@@ -1,9 +1,11 @@
 # Port sequence
 
-- DATE: 2026-12-13
-- STATUS: Scoped
+- DATE: 2026-12-14
+- STATUS: Complete
 - AUTHOR: Codex
 - ISSUE: none (local planning request, no migration issue filed)
+
+Archived December 14. The original scope below records the migration plan. See [Phase 11](STATUS.md#phase-11-results) for the approved change to device testing and the [current build](../../../context/TECH-STACK.md#mac-build) for development.
 
 Work in order, one phase at a time. Each phase starts from the last accepted build. Within it, split changes into small playable steps in the listed order. [Status](STATUS.md) holds the actual revisions, outcomes and next action. The final two phases have their own [cutover checklist](CUTOVER.md).
 

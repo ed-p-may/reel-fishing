@@ -55,8 +55,8 @@ internal static class CastChecks
         var tip = new Vector3((float)(x + 0.4), 2.4f, (float)(z + 0.2));
         Span<Vector3> line = stackalloc Vector3[Casting.LinePointCount];
 
-        // Goldens from src/fishing.js with population encounters disabled,
-        // and src/play.js line equations at t = 5.6 and a fixed rod tip.
+        // Goldens from the original cast simulation with population encounters disabled,
+        // and its line equations at t = 5.6 and a fixed rod tip.
         Check(sim.OnDock(x, z) && !sim.OnDock(x + 6 * Math.Sin(yaw), z - 6 * Math.Cos(yaw)),
             "Dock includes the player start and excludes points beyond the boards.");
         sim.Press();

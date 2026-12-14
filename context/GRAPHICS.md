@@ -15,9 +15,9 @@ The [rowboat](BOATS.md#wooden-rowboat) is the first worked example. Its referenc
 
 ## Performance checks
 
-Use the same device, GPU backend, browser, drawing-buffer size, route, clock and weather on both builds. Retain the old build and record checksums. Test a typical encounter and a busy view with shared assets. Measure real frame intervals independently of the simulation step. Include all render passes. Keep initial load and first appearance separate from warmed samples. Verify depth cues, controls and motion while playing.
+Use the same device, Metal renderer, Godot version, framebuffer size, route, clock and weather on both builds. Retain the old build and record checksums. Test a typical encounter and a busy view with shared assets. Measure real frame intervals independently of the simulation step. Include all render passes. Keep initial load and first appearance separate from warmed samples. Verify depth cues, controls and motion while playing.
 
-For the rowboat, the repeatable route starts at the fishing dock, boards with E, then holds W. Test the normal departure and seven extra visual hulls ahead. Run each twice in reverse order, measure 240 warmed frames per run at 1920 × 1080 and compare p95 frame intervals, slow frames above 25 ms and GPU time. A 60 Hz cap can hide a GPU regression. Inspect texture count, decoded bytes, draw calls, triangles and standalone size too. Treat these as comparisons on the measured machine. Recheck the finished model after synthetic load tests.
+For the rowboat, the repeatable route starts at the fishing dock, boards with E, then holds W. Test the normal departure and seven extra visual hulls ahead. Run each twice in reverse order, measure 240 warmed frames per run at 1920 × 1080 and compare p95 frame intervals, slow frames above 25 ms and GPU time. A 60 Hz cap can hide a GPU regression. Inspect texture count, decoded bytes, draw calls, triangles and app size too. Treat these as comparisons on the measured machine. Recheck the finished model after synthetic load tests.
 
 ## Where to make a change
 
@@ -25,9 +25,9 @@ For the rowboat, the repeatable route starts at the fishing dock, boards with E,
 | --- | --- | --- |
 | Boats | [Fleet and export](BOATS.md#editing-the-fleet) → [hand contact](ARCHITECTURE.md#boats-and-hand-contact) | Other hulls in the shared export, origins, waterlines, boarding and grips |
 | Underwater finds | [Blender export](TECH-STACK.md#build-and-data-layout) → [placement and shading](ARCHITECTURE.md#underwater-discoveries) | Scale, contact with the bed, clearances, hinges and regional visibility |
-| Lakebed | [Sediment](../src/ground.js), [stone and plant patches](../src/benthos.js) → [dive pass](../src/underwater.js) | Survey grade, contact across 8 m patch boundaries, day and rain, plant motion and shadows |
-| Water and bubbles | [Dive pass](../src/underwater.js) and [discovery markers](../src/relics.js) | Clear and turbid water, overcast surface, occlusion behind the swimmer and the above-water clue |
-| Swimming fish | [Body sections and skin](../src/fish.js) → [instanced shoals](../src/shoals.js) | Compare all six species, including fin motion, at simulated lengths. Check the catch model separately if changing shared sections or skin. |
+| Lakebed | [Sediment](../godot/Relief.gdshader), [stone and plant patches](../godot/Benthos.cs) → [dive pass](../godot/Dive.gdshader) | Survey grade, contact across 8 m patch boundaries, day and rain, plant motion and shadows |
+| Water and bubbles | [Dive pass](../godot/Dive.gdshader) and [discovery markers](../godot/DiveWorld.cs) | Clear and turbid water, overcast surface, occlusion behind the swimmer and the above-water clue |
+| Swimming fish | [Body sections and skin](../godot/Specimens.cs) → [swimming animation](../godot/Fish.gdshader) | Compare all six species, including fin motion, at simulated lengths. Check the catch model separately if changing shared sections or skin. |
 | Lincoln | [Rig and export](../README.md#editing-lincoln) → [existing follow-ups](../README.md#deferred-character-refinements) | Likeness, proportions, joints, poses and equipment contact |
 | Shoreline | [Scenery ownership](ARCHITECTURE.md#shore-detail) → [texture inventory](../data/land/README.md) | Ground elevations, paths, seasonal response and texture provenance |
 
@@ -57,4 +57,4 @@ On the original machine, open `_private/graphics-review/snowmobile-2026-12-13/co
 
 The source was 1200 × 740 and the CLI result was 1248 × 832 despite instructions to preserve the frame. Both redraws kept the sled recognizable and gave the skis and track more convincing contact with the bed. They separated clear glass, faded paint, rubber and metal. They differed in damage and light shafts. Pixel differences against either redraw would confound surface changes with reframing.
 
-At the time of the study, [the exporter](../tools/relics.py) grouped finishes into Patina and Glimmer and [the runtime](../src/relics.js) gave most vehicle parts one patina. The later sled upgrade separates those finishes. Use the pilot image to judge contact, scale and material contrast. Compare the two in-game sites for regional haze and check the top of the saddle from behind.
+At the time of the study, [the exporter](../tools/relics.py) grouped finishes into Patina and Glimmer and [the runtime](../godot/DiveWorld.cs) gave most vehicle parts one patina. The later sled upgrade separates those finishes. Use the pilot image to judge contact, scale and material contrast. Compare the two in-game sites for regional haze and check the top of the saddle from behind.

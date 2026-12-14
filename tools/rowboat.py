@@ -151,7 +151,7 @@ def build(cleat):
                     for dy in (-0.028, 0.028)
                 ],
             )
-        # The deployed oar pivots at (+/- .713, -.34, .59) in motion.js.
+        # Blender (+/- .713, -.34, .59) maps to (+/- .713, .59, .34) in Rowing.cs.
         x = side * 0.713
         box(BRASS, x, -0.34, 0.47, 0.068, 0.158, 0.012, 0.005, "Socket plate")
         for y in (-0.398, -0.282):

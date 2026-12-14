@@ -14,4 +14,4 @@ The standalone build embeds these local WebP derivatives. All sources are from [
 | [Slate roof](https://polyhaven.com/a/roof_slates_02) | 768 | — |
 | [Asphalt](https://polyhaven.com/a/asphalt_02) | 768 | — |
 
-To replace a map, start with the 1K JPEG for the listed channel. Use `cwebp -q 73 -resize N N source.jpg -o name.webp` with the edge length above. For normals use the `-n.webp` suffix and quality 82, except for bark at 73. The [loader](../../src/textures.js) treats diffuse maps as sRGB and normals as linear. Keep new source images in local scratch space. Test the rebuilt HTML directly from disk.
+To replace a map, start with the 1K JPEG for the listed channel. Use `cwebp -q 73 -resize N N source.jpg -o name.webp` with the edge length above. For normals use the `-n.webp` suffix and quality 82, except for bark at 73. Match the [shoreline loader](../../godot/Shoreline.cs) and [shader](../../godot/Shore.gdshader) when changing channels. Keep new source images in local scratch space. Check the exported app on Metal.

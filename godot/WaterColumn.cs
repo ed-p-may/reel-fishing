@@ -48,7 +48,7 @@ public sealed class WaterColumn
     private static readonly (double X, double Z, double Load)[] Mouths = [(580, -92, 1), (-315, -905, .5)];
     private static readonly int[] Fetch = [12, 32, 75, 160, 320];
 
-    // Siting matches src/lake.js. The shore shade affects habitat lakewide even
+    // The shore shade affects habitat lakewide even
     // before every dock is present in the native scene.
     private static readonly (int X, int Z, double Yaw)[] DockSeeds =
     [

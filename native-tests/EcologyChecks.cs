@@ -38,7 +38,7 @@ internal static class EcologyChecks
         var winter = Summer with { Month = 1, Altitude = .45 };
         var late = Summer with { Month = 10, Day = 24 };
         var wind = Clear with { Trend = -10, Winds = [30, 34, 35], Wind = 26 };
-        // Exact A–K variants from tools/ecology-check.mjs. Each browser hash covers
+        // Exact A–K variants from the archived calibration. Each browser hash covers
         // ordered keys, sizes, school sizes, spawning and nests. It also covers
         // mean depth and oxygen to .01, and activity to .0001, for all six species.
         (string Id, EcologyConditions Conditions, string Hash)[] cases =
@@ -120,7 +120,7 @@ internal static class EcologyChecks
             return WaterColumn.Sample(state, column.Station(state, -150, -100), feet);
         }
 
-        // Historical test cases from test/ecology.test.js, with depths in feet.
+        // Historical test cases for the six species, with depths in feet.
         var spring = new EcologyConditions(4, 21, Calm);
         Require(Abs(At(spring, 0).Temp - At(spring, 40).Temp) < .2, "April mixing changed.");
         var august = new EcologyConditions(8, 24, Calm);

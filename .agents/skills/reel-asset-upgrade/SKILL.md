@@ -24,7 +24,7 @@ study="_private/graphics-review/rowboat-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$study"
 ```
 
-- A supplied frame suffices for visual review. For a new capture or implementation, save a clean `before.png` from the built WebGL 2 game. Record the build revision and local changes, site, camera pose and FOV, viewport and pixel ratio, Eastern timestamp, weather, water state and animation phase in `notes.md`. Use controlled conditions only in private studies. Mark unknown camera settings as missing.
+- A supplied frame suffices for visual review. For a new capture or implementation, save a clean `before.png` from the exported Godot app on Metal. Record the build revision and local changes, site, camera pose and FOV, viewport and pixel ratio, Eastern timestamp, weather, water state and animation phase in `notes.md`. Use controlled conditions only in private studies. Mark unknown camera settings as missing.
 - Reuse the chosen target across revisions. Skip generation if a suitable reference exists or the task only calls for local review.
 - For implementation, retain a copy of the current offline build and affected exports. Check that the worktree contains the intended game revision and any local skill files. When the game has advanced since approval, preserve the reference and capture a new baseline separately for regression checks.
 - Keep the capture and route scripts with the study. Save exact pose, simulation step and seed, and verify matching landmarks and animation time. Never put study clocks, cameras or hooks in the shipping game.

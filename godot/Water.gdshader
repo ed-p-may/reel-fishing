@@ -146,7 +146,7 @@ void fragment(){
  vec2 span=(0.54+1.42*smoothstep(4.0,42.0,dist))/vec2(textureSize(mirror,0));
  vec2 flip=span*vec2(-1.0,1.0);
  vec3 blurred=(texture(mirror,uv+span).rgb+texture(mirror,uv-span).rgb+texture(mirror,uv+flip).rgb+texture(mirror,uv-flip).rgb)*0.25;
- // The viewport stores display RGB. The browser applies its 0.59 lift here.
+ // The viewport stores display RGB. Apply the 0.59 lift in display space.
  vec3 reflected=pow(max(blurred,vec3(0.0)),vec3(0.59));
  vec3 deep=mix(vec3(0.013,0.115,0.176),vec3(0.035,0.337,0.316),0.18+0.52*value_noise(p*0.14));
  deep*=0.27+day*0.73;

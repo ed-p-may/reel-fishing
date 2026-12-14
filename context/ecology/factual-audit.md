@@ -8,20 +8,7 @@ The revised model fits winter surface saturation and removes an unsupported summ
 
 ## Repeat the comparison
 
-With the [project dependencies](../../AGENTS.md#local-loop) installed, run `node tools/ecology-check.mjs` from the checkout root. To compare against the original code using the identical protocol and unchanged lake grid, run the following in the revised checkout.
-
-```sh
-mkdir -p _private
-base=$(mktemp -d _private/compare.XXXXXX)
-git archive 682b059 src data/gis.json package.json | tar -x -C "$base"
-mkdir -p "$base/tools"
-cp tools/ecology-*.mjs "$base/tools/"
-node "$base/tools/ecology-check.mjs" > "$base/before.log"
-node tools/ecology-check.mjs > "$base/after.log"
-diff -u "$base/before.log" "$base/after.log"
-```
-
-A nonzero diff is expected. The [script](../../tools/ecology-check.mjs) contains the observations, fixed weather, game locations and seeds. It runs outside the build. No player log, private fishing location or clock override enters the game.
+With the [Mac setup](../TECH-STACK.md#mac-build), run `tools/mac.sh ecology check` from the project root. [CalibrationChecks.cs](../../native-tests/CalibrationChecks.cs) and [TripsChecks.cs](../../native-tests/TripsChecks.cs) keep the observations, weather cases, locations and seeds outside the game. The historical before-and-after procedure is preserved in this document at the `browser-final` tag. No personal log or clock override enters the app.
 
 ## Water comparisons
 

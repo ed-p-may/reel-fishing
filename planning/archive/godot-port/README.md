@@ -1,9 +1,11 @@
 # Reel Fishing for Mac
 
 - DATE: 2026-12-14
-- STATUS: In progress
+- STATUS: Complete
 - AUTHOR: Codex
 - ISSUE: none (local planning request, no migration issue filed)
+
+Archived December 14. The original scope below records the migration plan. See [Phase 11](STATUS.md#phase-11-results) for the approved change to device testing and the [current build](../../../context/TECH-STACK.md#mac-build) for development.
 
 **Keep the existing private repository. Build Godot alongside the playable browser game, then remove the browser implementation in one final change.** A new checkout after that change should have exactly one way to build and play Reel Fishing.
 

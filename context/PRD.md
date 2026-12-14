@@ -10,7 +10,7 @@ The first level is **Stockbridge Bowl in Stockbridge, Massachusetts**, near Leno
 
 | Player goal | Observable behavior |
 | --- | --- |
-| Visit the Bowl | Open one local HTML file in a desktop browser. Walk from the ramp or Town Beach, or cast from the opening dock. The third-person camera can orbit, aim and zoom. |
+| Visit the Bowl | Double-click the self-contained Mac app. Play offline with seasonal weather defaults. Walk from the ramp or Town Beach, or cast from the opening dock. The third-person camera can orbit, aim and zoom. |
 | Fish today's conditions | Eastern time and season drive the light. The sky and guide use available weather at the lake. Show cached or unavailable conditions clearly. A failed weather request leaves the lake playable. |
 | Learn the water | The optional survey view reveals contours on the submerged terrain. The cast profile shows the lure sinking, bottom clearance and estimated cover. Five optional book markers explain local habitat and suggest a species, depth, lure and retrieve. The chart can show the same lessons. Turning off contours restores the ordinary water view. |
 | Explore the ecology | The optional, searchable Lake Ecology book explains all six species, their habitat and how encounters work. Compare each species across four seasons with lake maps and depth ranges. Label survey examples and simulated conditions separately. Reading pauses the action and leaves tackle unchanged. All articles work offline. |

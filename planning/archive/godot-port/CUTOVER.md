@@ -1,9 +1,11 @@
 # Acceptance and retirement
 
 - DATE: 2026-12-14
-- STATUS: In progress
+- STATUS: Complete
 - AUTHOR: Codex
 - ISSUE: none (local planning request, no migration issue filed)
+
+Ed approved the M1 Max build for local cutover on December 14 and deferred Lincoln’s device check. The original acceptance criteria below distinguish the remaining delivery checks from completed work. See [results](STATUS.md#phase-11-results).
 
 Use two separate changes. Ship the accepted native build first. Retire the browser game only when the evidence below is recorded in [status](STATUS.md) and Ed confirms the switch. No deletion is part of planning.
 
@@ -26,7 +28,7 @@ Ed confirmed on December 14 that there are no browser catches to transfer. Phase
 - [ ] Agree on how Ed will transfer the app. Test the actual route to the intended Mac, including [macOS signing and notarization](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_macos.html) where required. A local editor run does not establish first-launch behavior on a second Mac. Document any setup Ed must perform. Do not rely on disabling system protections.
 - [ ] With a clean account and no development tools, confirm normal Finder and Dock launch, offline startup, audio, current Eastern time, weather recovery, window switching, sleep and resume, and quit. Test replacement with a newer build using the same identity, then open an earlier catch. No command file or editor should be needed to play.
 - [ ] Complete a normal outing and the controlled reference routes on the target Mac. Include the full fleet, populated shoreline, surface and underwater transitions, chest, failed and successful fishing, map travel and offline reading. Compare against the agreed budget and log device, render size, stalls and memory after repeated trips. Record Ed's play review or any specifically accepted differences.
-- [ ] Account for every row of the browser verification table, the new native tests, the final save reconciliation and all unresolved regressions. Confirm there is a verified fallback for both app and saves. If any required evidence is missing, keep the browser version playable and list the exact gap.
+- [x] Account for every row of the browser verification table, the new native tests, the final save reconciliation and all unresolved regressions. Confirm there is a verified fallback for both app and saves. If any required evidence is missing, keep the browser version playable and list the exact gap.
 
 ## 11 Retire the browser game
 
@@ -43,3 +45,20 @@ Ed confirmed on December 14 that there are no browser catches to transfer. Phase
 **Final proof.** Inspect the deletion diff, tracked files, active docs, scripts and exported contents. Resolve remaining active browser paths or dependencies. Archive this plan by slug and update the index. From a fresh checkout without Node, pnpm, Three.js, the private prototype or the browser source, import, test, export and repeat the offline launch, catch, save and update checks. The current tree should contain one game, one player guide and one build path.
 
 **Rollback.** If cleanup breaks anything, revert that isolated change while preserving later work. For a player regression restore the previous accepted app and compatible backup, or use the tagged HTML at its original location if still needed. Keep newer native saves separate. Recover older sources from the tag only when needed. No browser copy remains in the normal checkout.
+
+## Historical recovery
+
+Restore the private annotated tag outside the active checkout. Run these commands from a separate parent directory with Node 24 and pnpm 10.
+
+```sh
+git clone --single-branch --branch browser-final https://github.com/ed-p-may/reel-fishing.git bowl-recovery
+cd bowl-recovery
+pnpm install --frozen-lockfile
+pnpm test
+pnpm build
+shasum -a 256 "Stockbridge Bowl.html"
+```
+
+The original standalone SHA-256 is `805bfa124d9149da8da177eeb9851930824bde7dab8953826a5868017dbc46a7`. The archived `tools/export-catches.js` reads only the original tab’s catch log. There was no history to transfer at cutover.
+
+To reconstruct the baked assets in this separate clone, install Chrome and point `PLAYWRIGHT_MODULE` at a local Playwright ESM entry point. Run `node tools/export-fish.mjs` to write `data/angling.glb` there. Run `node tools/export-shore.mjs /tmp/shore-candidate.bin` to bake the fixed scenery using `tools/shore-scene.js`. For changed survey or GIS inputs, supply matching inputs in the isolated clone first. Inspect placement, names, rigging and material assignments before replacing anything in the active game. Run the native tests and compare both access areas, seasonal views and catch inspection.

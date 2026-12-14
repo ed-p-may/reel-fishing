@@ -1,9 +1,6 @@
 # Dependencies and local build products
-node_modules/
-.pnpm-store/
 dist/
 coverage/
-/Stockbridge Bowl.html
 *.log
 
 # Private references, working files and camera originals
@@ -38,7 +35,7 @@ Thumbs.db
 *.swp
 *~
 
-# Native preview, staged inputs and managed build output
+# Godot, staged inputs and managed build output
 /godot/.godot/
 /godot/data/
 /godot/bin/

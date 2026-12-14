@@ -4,7 +4,7 @@ December 13, 2026 · [Issue 7](https://github.com/ed-p-may/reel-fishing/issues/7
 
 **Keep the current parameters.** Two independent June visits show a large oxygen error in opposite directions. A single seasonal adjustment would improve one year at the expense of the other. Local size measurements cover two species. Abundance, angler catch rates and the recovery of the Lily Brook plume still lack comparable field samples.
 
-Run `node tools/ecology-check.mjs` from the project root. Lines beginning with `field` come from the [offline comparison](../../tools/ecology-field.mjs). Errors are modeled minus observed. Mean absolute error (MAE) uses the absolute differences before rounding. The historical comparison uses `682b059` before issues 2 and 6 and `87e25d3` after them. Issue 7 changes the measurements and checks only. No runtime coefficients changed, so errors before and after this work are identical.
+Run `tools/mac.sh ecology check` from the project root. Lines beginning with `field` come from the [offline comparison](../../native-tests/FieldChecks.cs). Errors are modeled minus observed. Mean absolute error (MAE) uses the absolute differences before rounding. The historical comparison uses `682b059` before issues 2 and 6 and `87e25d3` after them. Issue 7 changes the measurements and checks only. No runtime coefficients changed, so errors before and after this work are identical.
 
 ## Two independent June visits
 
@@ -30,11 +30,11 @@ The two oxygen misses give a deceptively small mean bias of +0.30 mg/L. The 2006
 
 Only the first two rows are new independent water observations. The last two reuse [previous dates and depths](factual-audit.md#water-comparisons). Readings at adjacent depths share conditions. The results do not justify a confidence interval or a new weather coefficient.
 
-[NOAA GHCN-Daily](https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt) supplies a regional air proxy. Use [Great Barrington 2N](https://www.ncei.noaa.gov/pub/data/ghcn/daily/all/USC00193213.dly) for 1988–89 and [Pittsfield Municipal Airport](https://www.ncei.noaa.gov/pub/data/ghcn/daily/all/USW00014763.dly) for 2006, 2008 and 2020. For each of the seven dates preceding a visit, take the midpoint of unflagged TMAX and TMIN in tenths of °C, converted to °F. Reject missing values and nonblank quality flags. Average the seven midpoints and round the difference between the final and first three-day means to whole °F as in [weather decoding](../../src/weather.js). Station reporting times, elevation and daily extrema introduce uncertainty. Keep wind, sun, snow and precipitation at the seasonal defaults. The replay isolates the air signal.
+[NOAA GHCN-Daily](https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt) supplies a regional air proxy. Use [Great Barrington 2N](https://www.ncei.noaa.gov/pub/data/ghcn/daily/all/USC00193213.dly) for 1988–89 and [Pittsfield Municipal Airport](https://www.ncei.noaa.gov/pub/data/ghcn/daily/all/USW00014763.dly) for 2006, 2008 and 2020. For each of the seven dates preceding a visit, take the midpoint of unflagged TMAX and TMIN in tenths of °C, converted to °F. Reject missing values and nonblank quality flags. Average the seven midpoints and round the difference between the final and first three-day means to whole °F as in [weather decoding](../../godot/Weather.cs). Station reporting times, elevation and daily extrema introduce uncertainty. Keep wind, sun, snow and precipitation at the seasonal defaults. The replay isolates the air signal.
 
 ## Which depths pass the trout screen?
 
-At each paired [Lycott Appendix D](https://archives.lib.state.ma.us/server/api/core/bitstreams/46a1bc30-dbb8-4a6f-83d5-180e0d50d1b9/content#page=175) reading, require temperature below 21.1°C and oxygen at least 5 mg/L. This uses the [refuge thresholds](../../src/ecology.js) at observed metre marks including the surface. The game separately scans 1–52 ft and chooses habitat. Winter rows test the same water criteria. All four dates are historical checks in previously examined years.
+At each paired [Lycott Appendix D](https://archives.lib.state.ma.us/server/api/core/bitstreams/46a1bc30-dbb8-4a6f-83d5-180e0d50d1b9/content#page=175) reading, require temperature below 21.1°C and oxygen at least 5 mg/L. This uses the [refuge thresholds](../../godot/Ecology.cs) at observed metre marks including the surface. The game separately scans 1–52 ft and chooses habitat. Winter rows test the same water criteria. All four dates are historical checks in previously examined years.
 
 | Visit | Usable pairs | Extra qualifying metres in model | Qualifying metres missed |
 | --- | ---: | --- | --- |
@@ -93,7 +93,7 @@ For a future matched study, predeclare the validation years, planned outings and
 | `fall-5` | October dock, daylight | Jig, wait 4 s, jiggle | 9.1 ft |
 | `weeds-2` | July inlet weeds, boat at dusk, light wind, mostly clear | Minnow, twitch immediately | 3.8 ft |
 
-Replace the numeric suffix with `4` for an immediate fast surface popper in each condition. Match the [fixed scenarios](../../tools/ecology-check.mjs) as closely as possible. January, May and October use seasonal defaults for weather. Record actual weather and differences privately. These coarse comparisons cannot isolate a weather effect. Each year uses the same three simulation seeds per protocol.
+Replace the numeric suffix with `4` for an immediate fast surface popper in each condition. Match the [fixed scenarios](../../native-tests/CalibrationChecks.cs) as closely as possible. January, May and October use seasonal defaults for weather. Record actual weather and differences privately. These coarse comparisons cannot isolate a weather effect. Each year uses the same three simulation seeds per protocol.
 
 Keep the original logs, personal details, photographs and locations outside Git. Create only an anonymous extract in the ignored `_private/ecology-trips.json`. This example is synthetic.
 
@@ -105,7 +105,7 @@ Keep the original logs, personal details, photographs and locations outside Git.
 
 Use a unique integer trial ID across years. Count active seconds from cast preparation through landing or line return on every cast, including failures. Exclude handling, breaks and travel. Depth is mean lure depth in feet while fishing, including pauses. The simulation samples every 0.08 s. Estimated field depths are descriptive. Use the order rainbow trout, yellow perch, chain pickerel, largemouth bass, black crappie and bluegill. Count other species separately.
 
-Run `node tools/ecology-check.mjs --trips > _private/comparison.log`. Keep the output private because a one-trip group can expose an entire record. [The comparison](../../tools/ecology-trips.mjs) pools landed fish over total angler hours by year and protocol, reports individual trip rate ranges for the six species combined, and subtracts field rates from simulated rates by species. A six-species blank may still contain other fish. Only the six-species blank fraction is directly comparable. Report the number of independent trips alongside any rate.
+Run `tools/mac.sh ecology trips _private/ecology-trips.json > _private/comparison.log`. Keep the output private because a one-trip group can expose an entire record. [The comparison](../../native-tests/TripsChecks.cs) pools landed fish over total angler hours by year and protocol, reports individual trip rate ranges for the six species combined, and subtracts field rates from simulated rates by species. A six-species blank may still contain other fish. Only the six-species blank fraction is directly comparable. Report the number of independent trips alongside any rate.
 
 ## Records still needed
 

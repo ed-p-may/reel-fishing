@@ -15,7 +15,7 @@ RULES = (
 
 
 def screenshot(path: Path) -> bytes:
-    """Accept ordinary browser PNGs without forwarding text, EXIF or attachments."""
+    """Accept ordinary PNG screenshots without forwarding text, EXIF or attachments."""
     data = path.read_bytes()
     if not data.startswith(b'\x89PNG\r\n\x1a\n\0\0\0\rIHDR'):
         raise ValueError('Expected a PNG screenshot in before.png')
@@ -29,7 +29,7 @@ def screenshot(path: Path) -> bytes:
                 return data
             break
         if kind not in (b'IHDR', b'PLTE', b'IDAT', b'tRNS', b'sRGB', b'gAMA', b'cHRM', b'pHYs'):
-            raise ValueError(f'Unexpected PNG chunk {kind!r}. Capture a clean browser PNG.')
+            raise ValueError(f'Unexpected PNG chunk {kind!r}. Capture a clean PNG screenshot.')
     raise ValueError('Incomplete PNG or extra data after the image')
 
 
