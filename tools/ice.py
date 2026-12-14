@@ -12,34 +12,49 @@ rust, teal = '91412b', '059892'
 sides = (-1, 1)
 
 
+def finish(part, color):
+    if part.startswith(('Rack', 'Guard', 'Bash bar', 'Beam', 'Marker frame')):
+        return 'Alloy'
+    if part.startswith(('Cooler', 'Bobber', 'Float', 'Webbing')):
+        return 'Rubber'
+    if part.startswith(('Hardtop pillar', 'Bonnet', 'Hood', 'Pressed roof rib', 'Wimbledon white roof')):
+        return 'Coachwork'
+    if part.startswith(('Drip rail', 'Bumper.', 'Bright grille surround', 'Grille slat', 'Beltline')) or part == 'Bumper':
+        return 'Brightwork'
+    if part.startswith(('Vanity plate', 'Enamel letter')):
+        return 'Badge'
+    if part.startswith(('Quarter light', 'Hatch glass')):
+        return 'AutoGlass'
+    if part.startswith(('Scarf', 'Lucky dice', 'Pleated insert', 'Bucket seat')):
+        return None
+    if part.startswith('Canary cowl'):
+        return 'Cowl'
+    if color == glass:
+        return 'Glazing'
+    if color in (tire, ink):
+        return 'Rubber'
+    if color in (steel, chrome, '94412b', '776e60', '829487'):
+        return 'Alloy'
+    if color in (orange, yellow, teal, ivory, red):
+        return 'Enamel'
+    return None
+
+
 def panel(c, x, width, outline, name):
     """Side elevation in y,z extruded across the chassis."""
     loft(name, c, [[(x + s * width / 2, y, z) for y, z in outline] for s in sides])
 
 
-def fairing(c, stations, name):
+def fairing(c, stations, name, smooth=False):
     # Slab sides below the shoulder, rolled over to the crown.
-    loft(
-        name,
-        c,
-        [
-            [
-                (x * w, y, low + (high - low) * k)
-                for x, k in [
-                    (-0.75, 0),
-                    (0.75, 0),
-                    (1, 0.24),
-                    (1, 0.65),
-                    (0.76, 0.94),
-                    (0, 1),
-                    (-0.76, 0.94),
-                    (-1, 0.65),
-                    (-1, 0.24),
-                ]
-            ]
-            for y, w, low, high in stations
-        ],
-    )
+    if name == 'Canary cowl':
+        shoulder = [(1, .62), (.996, .65), (.79, .986), (.77, 1)]
+    else:
+        shoulder = [(1, .65), (.76, .94)]
+    half = [(.75, 0), (1, .24), *shoulder]
+    profile = [(-.75, 0)] + half + [(0, 1)] + [(-x, z) for x, z in reversed(half[1:])]
+    loft(name, c, [[(x*w, y, low + (high-low)*k) for x, k in profile]
+                   for y, w, low, high in stations], smooth)
 
 
 def weeds(x, y, z, size):
@@ -117,10 +132,6 @@ def wheel(x, y, z, r, w, s, spare=False, quad=False):
 def lettering(word, y, z, h, c):
     """Raised block letters. Keep the export independent of installed fonts."""
     alphabet = {
-        'F': '111100110100100',
-        'O': '111101101101111',
-        'R': '110101110101101',
-        'D': '110101101101110',
         'I': '111010010010111',
         'C': '111100100100111',
         'E': '111100110100111',
@@ -143,8 +154,28 @@ def bronco():
     box(tire, 0, 0.376, 1.068, 1.489, 0.198, 0.201, 0.028, 'Dash')
     for s in sides:
         box(orange, s * 0.792, 0, 0.98, 0.156, 3.81, 0.35, 0.032, 'Shoulder')
-    box(orange, 0, 1.16, 1.161, 1.47, 1.43, 0.087, 0.037, 'Hood')
-    box(orange, 0, 1.14, 1.204, 1.04, 1.29, 0.048, 0.024, 'Hood crown')
+    # One stamped lid with a shallow raised centre and a turned-down hem.
+    section = [(0, 1.217), (.47, 1.212), (.52, 1.202), (.57, 1.184),
+               (.694, 1.18), (.733, 1.17), (.745, 1.144)]
+    crown = [(-x, z) for x,z in reversed(section[1:])] + section
+    loft('Hood', orange, [[(x, y, z - fall) for x,z in crown] +
+         [(.745, y, 1.12), (-.745, y, 1.12)]
+         for y, fall in [(.451, .01), (.47, 0), (1.69, .012), (1.843, .023), (1.87, .04)]], True)
+    box('292728', 0, -1.31, 1.16, 1.45, .91, .026, .009, 'Cargo liner')
+    for j in range(-5, 6):
+        box(tire, j*.12, -1.31, 1.176, .04, .82, .014, .005, 'Cargo rib')
+    for s in sides:
+        path(rust, [(s*.734, .48, 1.172), (s*.734, 1.835, 1.172),
+                    (s*.698, 1.865, 1.17)], .008)
+        for j in range(8):
+            box('513d2d', s*(.113 + .046*j), .567, 1.216, .016, .089, .004, .002, 'Cowl vent')
+        for y in (.516, 1.754):
+            rod('695849', (s*.667,y,1.194), (s*.667,y,1.211), .019, 8, 'Catch')
+        for z in (.715, .927):
+            box(orange, s*.885, .457, z, .015, .105, .039, .005, 'Door hinge')
+            rod(rust, (s*.902,.457,z-.028), (s*.902,.457,z+.028), .013, 7, 'Hinge pin')
+        for y in (-1.736, .208):
+            scale(s*.861, y, 1.688, .092)
     box(orange, 0, -1.8, 0.741, 1.73, 0.218, 0.38, 0.034, 'Tailgate')
     box(orange, 0, 1.794, 0.748, 1.72, 0.214, 0.37, 0.034, 'Valance')
     for y in (-1.15, 1.15):
@@ -166,7 +197,7 @@ def bronco():
             )
             path(ivory, [(x * 1.015, a, b) for a, b in outline], 0.021)
             box(
-                amber if y > 0 else stop,
+                '915529' if y > 0 else '813224',
                 x * 1.012,
                 y * 1.47,
                 0.82,
@@ -211,13 +242,13 @@ def bronco():
         path(chrome, [(x, 0.34, 1.115), (s * 1.011, 0.34, 1.241), (s * 1.011, 0.34, 1.34)], 0.016)
         box(chrome, s * 1.018, 0.34, 1.372, 0.141, 0.049, 0.126, 0.024, 'Wing mirror')
         box(ink, s * 1.018, 0.311, 1.372, 0.117, 0.011, 0.103, 0.005, 'Mirror glass')
-        box(ivory, s * 0.405, -0.066, 0.92, 0.52, 0.473, 0.134, 0.057, 'Bucket seat')
+        box('674c37', s * 0.405, -0.066, 0.92, 0.52, 0.473, 0.134, 0.057, 'Bucket seat')
         box('a96637', s * 0.405, -0.347, 1.088, 0.52, 0.134, 0.567, 0.061, 'Saddle vinyl', 0.146)
-        box(ivory, s * 0.405, -0.275, 1.11, 0.394, 0.054, 0.426, 0.021, 'Pleated insert', 0.146)
-        box(stop, s * 0.784, -1.917, 0.882, 0.105, 0.055, 0.239, 0.019, 'Tail lamp')
+        box('674c37', s * 0.405, -0.275, 1.11, 0.394, 0.054, 0.426, 0.021, 'Pleated insert', 0.146)
+        box('813224', s * 0.784, -1.917, 0.882, 0.105, 0.055, 0.239, 0.019, 'Tail lamp')
         box(chrome, s * 0.784, -1.945, 0.839, 0.106, 0.009, 0.024, 0, 'Divider')
         scale(s * 0.88, -0.48, 0.779, 0.167)
-        scale(s * 0.881, 1.72, 0.792, 0.101)
+        scale(s * 0.881, 1.72, 0.792, 0.063)
 
     box(ivory, 0, -0.762, 1.736, 1.715, 2.263, 0.134, 0.062, 'Wimbledon white roof')
     box(steel, 0, -0.762, 1.681, 1.764, 2.299, 0.034, 0.011, 'Drip rail')
@@ -229,6 +260,23 @@ def bronco():
     for x in (-0.342, 0.389):
         rod(ink, (x + 0.134, 0.367, 1.626), (x - 0.137, 0.49, 1.259), 0.012)
         rod(tire, (x - 0.344, 0.497, 1.248), (x + 0.076, 0.488, 1.279), 0.014)
+    # Dark seals and a branching fracture against the raked glass.
+    for sign in sides:
+        x = sign*.738
+        path(ink, [(x, .508, 1.191), (x, .357, 1.645), (0, .357, 1.645)], .026)
+        path(ink, [(x, .508, 1.191), (0, .508, 1.191)], .028)
+        path(ink, [(sign*.744,-1.831,1.188), (sign*.744,-1.831,1.663),
+                   (0,-1.831,1.663)], .013)
+        for end in (-1.747, -.66):
+            path(ink, [(sign*.817,end,1.181), (sign*.817,end,1.65)], .023)
+        for z in (1.181, 1.65):
+            path(ink, [(sign*.817,-1.747,z), (sign*.817,-.66,z)], .023)
+    for line in [[(.168,1.674),(.13,1.57),(.17,1.51),(.135,1.443),(.239,1.24)],
+                 [(.135,1.443),(.235,1.459),(.288,1.422),(.398,1.417)],
+                 [(.17,1.51),(.05,1.53),(-.037,1.48)]]:
+        path('c8d7c8', [(x,.429-(z-1.424)*.317,z) for x,z in line], .005)
+    path('adbfaf', [(x,-1.83,z) for x,z in [(-.53,1.66),(-.47,1.56),(-.52,1.482),
+                                            (-.48,1.4),(-.54,1.35)]], .0045)
     # Open side windows reveal fuzzy dice hanging from the mirror.
     box(tire, 0, 0.291, 1.593, 0.234, 0.055, 0.077, 0.013, 'Rear view mirror')
     for s in sides:
@@ -261,11 +309,28 @@ def bronco():
     for i in range(-3, 4):
         box(chrome, 0, 1.967, 0.922 + 0.043 * i, 1.14, 0.017, 0.018, 0, 'Grille slat')
     for s in sides:
-        for c, y, r in [(ink, 1.951, 0.133), (chrome, 1.968, 0.117), (lamp, 1.986, 0.095)]:
+        for c, y, r in [(ink, 1.951, 0.133), (chrome, 1.968, 0.117), ('829487', 1.986, 0.095)]:
             rod(c, (s * 0.703, y - 0.019, 0.952), (s * 0.703, y, 0.952), r, 24, 'Sealed beam')
-        box(amber, s * 0.704, 1.96, 0.765, 0.163, 0.039, 0.056, 0.012, 'Indicator')
+        for j in range(-4, 5):
+            h = (.095**2 - (.02*j)**2)**.5
+            x = s*.703 + .02*j
+            rod('b0af8f', (x,1.987,.952-h), (x,1.987,.952+h), .003, 6, 'Lens flute')
+        box('915529', s * 0.704, 1.96, 0.765, 0.163, 0.039, 0.056, 0.012, 'Indicator')
         box(ink, s * 0.524, 2.014, 0.598, 0.064, 0.054, 0.198, 0.02, 'Bumper guard')
-    lettering('FORD', 1.984, 0.923, 0.179, red)
+    # Exposed front seam traps rust and a run of water stains.
+    for i in range(17):
+        x = .783*sin(4.61*i)
+        drop = .01 + .063*(.5+.5*cos(i*3.4))
+        box(rust, x, 1.98, 1.11-drop/2, .009+.012*(i%3), .006, drop, .002, 'Grille oxide')
+    # Rounded cast strokes stand proud of the grille.
+    for center, strokes in zip((.248, .085, -.084, -.245), [
+        [[(-4,-7),(-4,7),(4,7)], [(-4,1),(2,1)]],
+        [[(-2,7),(2,7),(4,5),(4,-5),(2,-7),(-2,-7),(-4,-5),(-4,5),(-2,7)]],
+        [[(-4,-7),(-4,7),(2,7),(4,5),(4,2),(2,0),(-4,0)],[(0,0),(4,-7)]],
+        [[(-4,-7),(-4,7),(1,7),(4,4),(4,-4),(1,-7),(-4,-7)]],
+    ]):
+        for stroke in strokes:
+            path('ad4928', [(center-x*.011, 1.989, .924+z*.011) for x,z in stroke], .014)
     box(ivory, 0, 2.026, 0.58, 0.32, 0.017, 0.146, 0.006, 'Vanity plate')
     lettering('ICE', 2.039, 0.58, 0.089, teal)
     box(tire, 0.142, -1.968, 1.02, 0.623, 0.13, 0.106, 0.01, 'Swing away carrier')
@@ -288,11 +353,11 @@ def controls(y, z):
     box(tire, 0, y, z - 0.077, 0.236, 0.087, 0.097, 0.028, 'Bar pad')
 
 
-def spring(a, b):
+def spring(a, b, color=red):
     x, y, z = a
     rod(steel, a, b, 0.024)
     path(
-        red,
+        color,
         [
             (
                 x + (b[0] - x) * i / 36 + 0.048 * cos(i * tau / 6),
@@ -326,7 +391,8 @@ def sled():
         box(tire, 0, -1.217 + 0.063 * i, 0.033, 0.416, 0.026, 0.066, 0, 'Cleat')
     box(teal, 0, -0.56, 0.324, 0.477, 1.648, 0.109, 0.029, 'Tunnel')
     box(yellow, 0, -1.274, 0.409, 0.49, 0.341, 0.119, 0.026, 'Ducktail')
-    box(stop, 0, -1.45, 0.418, 0.256, 0.026, 0.068, 0.011, 'Tail light')
+    box(ink, 0, -1.448, .418, .287, .034, .083, .015, 'Tail light surround')
+    box('842f24', 0, -1.463, .418, .242, .023, .052, .01, 'Tail light')
     fairing(
         tire,
         [
@@ -337,7 +403,7 @@ def sled():
             (-0.178, 0.201, 0.337, 0.614),
             (0.086, 0.187, 0.328, 0.724),
         ],
-        'Long saddle',
+        'Long saddle', True,
     )
     fairing(
         ink,
@@ -355,12 +421,20 @@ def sled():
             (-0.058, 0.273, 0.389, 0.664),
             (0.096, 0.356, 0.37, 0.843),
             (0.334, 0.402, 0.373, 0.838),
-            (0.791, 0.379, 0.396, 0.71),
-            (1.068, 0.255, 0.439, 0.606),
-            (1.177, 0.151, 0.467, 0.525),
+            (.64, .391, .368, .758),
+            (.791, .379, .441, .71),
+            (.965, .309, .475, .635),
+            (1.068, .235, .454, .577),
+            (1.145, .156, .47, .538),
+            (1.204, .093, .483, .511),
         ],
-        'Canary cowl',
+        'Canary cowl', True,
     )
+    # A bead follows the stepped belly joint up to the nose.
+    for s in sides:
+        path('4b392b', [(s*x, y, z) for x, y, z in [
+            (.355,.096,.471),(.402,.334,.476),(.391,.64,.46),
+            (.379,.791,.502),(.309,.965,.513),(.235,1.068,.494)]], .009)
     # Scuffed paint and a broken racing stripe on each shoulder.
     for side in (-1, 1):
         for j in range(11):
@@ -383,16 +457,34 @@ def sled():
         'Racing stripe',
     )
     box(ink, 0, 0.633, 0.788, 0.393, 0.222, 0.111, 0.053, 'Light pod', -0.352)
-    box(lamp, 0, 0.747, 0.759, 0.314, 0.043, 0.074, 0.02, 'Headlamp', -0.352)
+    box('63574c', 0, .739, .753, .333, .048, .088, .022, 'Pitted bezel', -.352)
+    box('829487', 0, .752, .749, .292, .03, .057, .014, 'Headlamp', -.352)
+    for j in range(-6, 7):
+        rod('b8b997', (j*.021, .775, .765), (j*.021, .761, .721), .003, 5, 'Lens flute')
     controls(-0.182, 0.951)
+    # Stitched bolsters, a raised piping seam and slack control cables.
+    for s in sides:
+        path('645347', [(s * x, y, z) for x, y, z in [
+            (.14, -1.19, .591), (.165, -1.11, .64), (.166, -.79, .615),
+            (.15, -.505, .56), (.154, -.178, .602)]], .008)
+        path(ink, [(s * .28, -.17, .944), (s * .29, -.126, .914),
+                   (s * .22, -.105, .782), (s * .095, -.079, .704)], .009)
+    for y, z in [(-.924, .641), (-.862, .635), (-.8, .629)]:
+        rod(ink, (-.151, y, z), (.151, y, z), .007, 6, 'Saddle seam')
+    # Split saddle vinyl curled back over a narrow opening in the foam.
+    for x, y, z, angle in [(-.068, -.683, .608, .14), (.073, -.993, .646, .083)]:
+        for j in range(5):
+            u = x + .007 * sin(1.8*j)
+            v = y + (j - 2)*.027
+            h = z - angle*(v - y) - abs(u)*.062
+            ball('251c18', u, v, h, .037, .032, .006, 'Split', 8)
+            ball('a47c45', u, v, h+.004, .012+.005*sin(j), .025, .006, 'Foam', 8)
+            rod(tire, (u-.027, v-.014, h+.007), (u-.022, v+.014, h+.013), .007, 6, 'Curl')
     # Wraparound windshield.
-    screen = [
-        (-0.33, 0.044, 0.714),
-        (-0.26, 0.249, 1.087),
-        (0, 0.33, 1.147),
-        (0.26, 0.249, 1.087),
-        (0.33, 0.044, 0.714),
-    ]
+    screen = []
+    for i in range(-10, 11):
+        t = i / 10
+        screen.append((.33*t, .33 - .286*t*t, 1.147 - .1*t*t - .333*t**10))
     loft(
         'Windshield',
         glass,
@@ -402,16 +494,35 @@ def sled():
             for base in (0.445 - 1.19 * x * x,)
         ],
     )
-    path(chrome, screen, 0.013)
+    path(steel, screen, .007)
+    # Star fracture in the bent screen. Follow the front face as it curves.
+    def crack(points):
+        line = []
+        for x, z in points:
+            t = x / .33
+            top = 1.147 - .1*t*t - .333*t**10
+            low = .445 - 1.19*x*x
+            line.append((x, low + .014 + (.33 - .286*t*t - low)*(z - .688)/(top - .688), z))
+        path('a3b9ab', line, .0024)
+    crack([(-.205,.819),(-.172,.87),(-.181,.905),(-.143,.976),(-.15,1.03),(-.117,1.13)])
+    crack([(-.143,.976),(-.077,.956),(-.041,.967),(.021,.931)])
+    crack([(-.143,.976),(-.199,.99),(-.252,1.057)])
+    crack([(-.077,.956),(-.088,.921),(-.071,.889)])
+    for s in sides:
+        path(ink, [(s*.33,.044,.714), (s*.316,.194,.705), (s*.258,.365,.692)], .014)
+        for j in range(3):
+            x = s * (.15 + .05 * j)
+            y = .445 - 1.19 * x*x
+            rod(steel, (x,y,.704), (x,y+.024,.704), .012, 8, 'Windshield stud')
     for s in sides:
         for y in (-1.198, -0.902, -0.58, -0.263):
             for c, r, d in [(tire, 0.112, 0.216), (steel, 0.079, 0.224), (ink, 0.041, 0.23)]:
                 rod(c, (s * 0.189, y, 0.144), (s * d, y, 0.144), r, 14, 'Bogie')
-        box(steel, s * 0.302, -0.43, 0.282, 0.177, 1.372, 0.055, 0.012, 'Running board')
+        box('413b31', s * 0.302, -0.43, 0.282, 0.177, 1.372, 0.055, 0.012, 'Running board')
         for i in range(9):
-            box(tire, s * 0.305, -0.86 + i * 0.096, 0.316, 0.157, 0.034, 0.014, 0, 'Grip')
+            box(ink, s * 0.305, -0.86 + i * 0.096, 0.316, 0.157, 0.034, 0.014, 0, 'Grip')
         path(
-            chrome,
+            '776e60',
             [(s * 0.172, -0.312, 0.516), (s * 0.263, -0.933, 0.551), (s * 0.199, -1.227, 0.418)],
             0.018,
         )
@@ -475,10 +586,15 @@ def sled():
             ],
             'Ski',
         )
+        path(ink, [(x, .192, .057), (x, 1.233, .068), (x, 1.419, .135),
+                   (x, 1.536, .26)], .026)
         path(yellow, [(x, 1.575, 0.234), (x, 1.359, 0.291), (x, 1.141, 0.059)], 0.023)
         path(teal, [(s * 0.239, 0.348, 0.26), (x, 0.76, 0.111), (s * 0.246, 0.988, 0.331)], 0.027)
         rod(steel, (x, 0.76, 0.046), (x, 0.76, 0.192), 0.039)
-        spring((x, 0.76, 0.145), (0.331 * s, 0.76, 0.471))
+        rod(steel, (x-.058, .76, .119), (x+.058, .76, .119), .042, 10, 'Ski pivot')
+        for side in sides:
+            rod(rust, (x+side*.057,.76,.119), (x+side*.072,.76,.119), .026, 6, 'Pivot nut')
+        spring((x, 0.76, 0.145), (0.331 * s, 0.76, 0.471), '94412b')
         scale(s * 0.388, -0.632, 0.304, 0.093)
 
     # A peppermint scarf snagged on the left handgrip.
@@ -511,7 +627,7 @@ def quad():
             (0.524, 0.473, 0.493, 0.871),
             (0.917, 0.446, 0.557, 0.73),
         ],
-        'Tank and mudguards',
+        'Tank and mudguards', True,
     )
     fairing(
         tire,
@@ -522,52 +638,45 @@ def quad():
             (0.093, 0.151, 0.717, 0.846),
             (0.28, 0.139, 0.727, 0.934),
         ],
-        'Saddle',
+        'Saddle', True,
     )
     controls(0.257, 1.142)
     box(red, 0, 0.334, 1.013, 0.417, 0.22, 0.177, 0.065, 'Headlight shroud')
     box(ink, 0, 0.443, 1.014, 0.336, 0.044, 0.127, 0.015, 'Headlight bezel')
-    box(lamp, 0, 0.47, 1.014, 0.299, 0.031, 0.093, 0.012, 'Beam')
+    box('9eaa89', 0, 0.47, 1.014, 0.299, 0.031, 0.093, 0.012, 'Beam')
+    for i in range(-7,8):
+        x = .018*i
+        rod('c4c59c', (x,.486,.977), (x,.486,1.052), .0036, 6, 'Beam rib')
     for end in sides:
         y = end * 0.621
         rod(ink, (-0.46, y, 0.298), (0.46, y, 0.298), 0.046, 12, 'Axle')
         for s in sides:
             wheel(s * 0.467, y, 0.297, 0.297, 0.302, s, quad=True)
             spring((s * 0.369, y, 0.293), (s * 0.21, y, 0.652))
-            panel(
-                red,
-                s * 0.436,
-                0.331,
-                [
-                    (end * a, b)
-                    for a, b in [
-                        (0.197, 0.347),
-                        (0.341, 0.611),
-                        (0.503, 0.709),
-                        (0.916, 0.695),
-                        (0.937, 0.764),
-                        (0.804, 0.82),
-                        (0.427, 0.826),
-                        (0.293, 0.677),
-                        (0.151, 0.371),
-                    ]
-                ],
-                'Wing',
-            )
-            panel(
-                ivory,
-                s * 0.604,
-                0.012,
-                [
-                    (end * a, b)
-                    for a, b in [(0.267, 0.535), (0.445, 0.793), (0.845, 0.78), (0.487, 0.741)]
-                ],
-                'Stripe',
-            )
+            # Sweep a rolled edge along a curved, constant-thickness guard.
+            # The pinstripe follows the outer face, clear of the bend.
+            section = [(.27, .02), (.279, 0), (.548, 0), (.584, .004),
+                       (.598, .014), (.603, .031), (.603, .057), (.594, .072),
+                       (.575, .079), (.27, .079)]
+            spine = [(.162, .365, 1.14), (.301, .662, 1.05)]
+            for i in range(1, 10):
+                a = 1.05 * (1 - i/9)
+                spine.append((.514 - .246*sin(a), .54 + .246*cos(a), a))
+            spine += [(.694,.787,-.035), (.79,.78,-.116), (.874,.764,-.25),
+                      (.91,.751,-.46), (.928,.736,-.81)]
+
+            def fold(x, depth, station):
+                along, high, angle = station
+                return s*x, end*(along+depth*sin(angle)), high-depth*cos(angle)
+
+            loft('Wing', red, [[fold(x, drop, t) for x, drop in section] for t in spine], True)
+            loft('Stripe', 'd2bd89', [[fold(x, drop, t) for x, drop in
+                 [(.602,.031),(.605,.031),(.605,.047),(.602,.047)]] for t in spine[1:-2]])
+            box(ink, s*.452, end*.936, .731, .213, .039, .089, .016, 'Marker frame')
             box(
-                stop if end < 0 else amber,
+                '882321' if end < 0 else 'c48225',
                 s * 0.452,
-                end * 0.943,
+                end * 0.95,
                 0.737,
                 0.187,
                 0.032,
@@ -579,7 +688,7 @@ def quad():
             scale(s * 0.603, end * 0.713, 0.731, 0.073)
         for i in range(5):
             rod(
-                tire,
+                '797b77',
                 (-0.472, y - 0.208 + 0.104 * i, 0.908),
                 (0.472, y - 0.208 + 0.104 * i, 0.908),
                 0.017,
@@ -587,7 +696,9 @@ def quad():
                 'Rack',
             )
         for s in sides:
-            rod(tire, (s * 0.462, y - 0.228, 0.908), (s * 0.462, y + 0.228, 0.908), 0.02)
+            rod('797b77', (s*.462, y-.228, .908), (s*.462, y+.228, .908), .02, 12, 'Rack edge')
+            for j in (-1, 1):
+                rod(steel, (s*.34, y+j*.173, .79), (s*.34, y+j*.173, .899), .013, 8, 'Standoff')
     for s in sides:
         box(ink, s * 0.384, 0, 0.341, 0.344, 0.486, 0.054, 0.018, 'Footwell')
         path(
@@ -596,26 +707,34 @@ def quad():
         rod(ink, (s * 0.267, 0.759, 0.396), (s * 0.267, 0.975, 0.632), 0.031)
     box(ink, 0, 0.924, 0.602, 0.588, 0.11, 0.298, 0.034, 'Brush guard')
     for i in range(4):
-        box(steel, 0, 0.983, 0.531 + 0.049 * i, 0.484, 0.029, 0.017, 0, 'Guard')
-    box(tire, 0, 0.981, 0.434, 0.774, 0.099, 0.092, 0.029, 'Bumper')
+        box('90958a', 0, .983, .531 + .049*i, .484, .032, .022, .009, 'Guard')
+    rod('777d76', (-.387, .98, .434), (.387, .98, .434), .045, 18, 'Bash bar')
+    for sign in sides:
+        x = sign*.358
+        rod(ink, (x-.015,.98,.434), (x+.015,.98,.434), .049, 16, 'Cap band')
+        rod(tire, (sign*.261, .989, .47), (sign*.261, .989, .709), .022, 10, 'Brush guard')
+        for y in (-.16,-.08,0,.08,.16):
+            box(tire, sign*.39, y, .373, .25, .035, .018, .007, 'Foot grip')
     # Tackle cooler, with one oversize bobber still tied to the rack.
     box(teal, 0, -0.611, 1.052, 0.532, 0.359, 0.264, 0.024, 'Cooler')
     box(ivory, 0, -0.611, 1.186, 0.56, 0.389, 0.064, 0.019, 'Cooler lid')
     for s in sides:
-        path(
-            yellow,
-            [
-                (s * 0.194, -0.842, 0.911),
-                (s * 0.194, -0.802, 1.228),
-                (s * 0.194, -0.419, 1.228),
-                (s * 0.194, -0.397, 0.911),
-            ],
-            0.012,
-        )
+        # Flat canvas ties cinched around the carrier, with metal slides.
+        x = s*.194
+        box('967346', x, -.611, 1.224, .031, .403, .014, .005, 'Webbing')
+        for y in (-.809,-.412):
+            box('967346', x, y, 1.068, .031, .014, .318, .004, 'Webbing')
+            for z in (1.084,1.122):
+                box(steel, x,y,z,.048,.032,.009,.003, 'Buckle')
+            for dx in (-.022,.022):
+                box(steel,x+dx,y,1.103,.007,.031,.046,.002,'Buckle')
+        box(ink,s*.271,-.611,1.09,.017,.135,.083,.007,'Cooler handle')
+        rod(steel,(s*.283,-.674,1.11),(s*.283,-.548,1.11),.008)
+    box('3b564d',0,-.611,1.151,.543,.37,.013,.005,'Cooler seal')
     box(ink, 0, -0.798, 1.151, 0.077, 0.027, 0.097, 0.01, 'Latch')
     path(ivory, [(0.399, -0.668, 0.921), (0.384, -0.696, 1.118), (0.418, -0.654, 1.204)], 0.004)
     ball(ivory, 0.418, -0.654, 1.228, 0.072, 0.072, 0.071, 'Float')
-    ball(stop, 0.418, -0.654, 1.27, 0.066, 0.066, 0.052, 'Bobber')
+    ball('d94831', 0.418, -0.654, 1.27, 0.066, 0.066, 0.052, 'Bobber')
     disc(ink, 0.418, -0.654, 1.309, 0.011, 0.043)
     weeds(-0.435, -0.514, 0.908, 0.319)
     weeds(0.272, 0.965, 0.61, 0.241)

@@ -2,7 +2,7 @@
 The coffer and its hinged lid use independent local frames for animation.
 """
 
-from math import cos, sin, tau
+from math import atan2, cos, sin, tau
 from random import Random
 
 from mathutils import Vector
@@ -20,6 +20,48 @@ both = (-1, 1)
 
 def block(c, x, y, z, w, d, h, name='Board'):
     box(c, x, y, z, w, d, h, 0, name)
+
+
+def grain(part, index):
+    """Map the shared 450 mm ash tile along each member in its local frame."""
+    data = part.data
+    uv = data.uv_layers.new(name='Grain')
+    if part.name.startswith('Curved lid'):
+        for loop in data.loops:
+            x,y,z = data.vertices[loop.vertex_index].co
+            arc = .41*atan2(z/.94,y+.42)
+            uv.data[loop.index].uv = (x/.45+index*.37 % 2,arc/.45+index*.61 % 2)
+        return
+    axis = max(range(3), key=lambda i: part.dimensions[i])
+    if part.name.startswith(('Barrel', 'Stanchion', 'Mast')):
+        axis = 2
+    for face in data.polygons:
+        # Project end grain across the cut and carry the long grain round
+        # corners. Each face uses its two least foreshortened axes.
+        normal = max(range(3), key=lambda i: abs(face.normal[i]))
+        u, v = sorted((i for i in range(3) if i != normal), key=lambda i: i != axis)
+        for j in face.loop_indices:
+            pos = data.vertices[data.loops[j].vertex_index].co
+            uv.data[j].uv = (pos[u]/.45 + index*.37 % 2, pos[v]/.45 + index*.61 % 2)
+
+
+def ship_finish(part, color):
+    if part.startswith('Sediment'):
+        return 'Sediment'
+    if part.startswith('Lamp'):
+        return 'Lamplight'
+    if part.startswith(('Shredded canvas', 'Fly', 'Hoist', 'Jolly Roger', 'Fray')):
+        return 'Canvas'
+    if part.startswith(('Stanchion', 'Keel', 'Deck', 'Mast', 'Barrel', 'Yard',
+                        'Broken strake', 'Bowsprit', 'Stringer', 'Crow nest')):
+        return 'Timber'
+    if part.startswith(('Board', 'Rail')) and color in (*oak, pitch, sea):
+        return 'Timber'
+    if color == brass or part.startswith(('Hoop', 'Roof', 'Lantern', 'Tack')):
+        return 'Bronze'
+    if color == '47908e':
+        return 'CabinGlass'
+    return None
 
 
 def revolve(name, c, x, y, levels, n=12):
@@ -72,15 +114,18 @@ def hull(rng):
             y = rng.uniform(-5.5, 5.5)
             for k in range(rng.randrange(4, 9)):
                 x, v, z = shell(s, y + rng.uniform(-0.28, 0.28), rng.uniform(1.5, 1.86))
-                ball(rng.choice(('97ac72', '849263', 'dbc396')), x, v, z,
-                     0.07, 0.067, 0.06, 'Mussel', 5)
+                ball(rng.choice(('625a3c', '534e42', '74654e')), x, v, z,
+                     .046, .067, .036, 'Mussel', 7)
 
     for i in range(12):
         z = 0.8 + i * 0.14
         block(rng.choice(oak), 0, -6.4, z + 0.07, 2 * shell(1, -6.4, z)[0], 0.12, 0.14)
     for i in range(52):
         y = -6.4 + (i + 0.5) * 12.8 / 52
-        block(rng.choice(oak[1::2]), 0, y, 2.43, width(y) * 1.93, 0.24, 0.14, 'Deck')
+        box(rng.choice(oak[1::2]), 0, y, 2.43, width(y)*1.93, .232, .14, .012, 'Deck')
+        for sign in both:
+            x = sign*(width(y)*.91-.052)
+            rod(pitch, (x,y,2.481), (x,y,2.504), .021, 6, 'Treenail')
     for s in both:
         for ya, yb, h in ((-6.36, -3.7, 3.8), (-3.5, -1.0, 2.5), (2.36, 6.36, 2.5)):
             posts = []
@@ -106,7 +151,10 @@ def hull(rng):
 def lantern(x, y, z):
     revolve('Lamp', amber, x, y, [(z, 0.12), (z + 0.34, 0.17)], 6)
     revolve('Roof', brass, x, y, [(z + 0.33, 0.2), (z + 0.5, 0.055)], 6)
-    rod(tar, (x, y, z - 0.1), (x, y, z), 0.155, 6)
+    revolve('Lantern foot', pitch, x, y, [(z-.135,.088), (z-.064,.16), (z,.16)], 6)
+    for dz, r in ((0,.153), (.331,.20), (.471,.09)):
+        rod(brass, (x,y,z+dz-.019), (x,y,z+dz+.011), r, 6, 'Lantern rim')
+    ball(brass, x,y,z+.52,.046,.046,.06,'Lantern finial',6)
     for i in range(6):
         dx, dy = cos(i * tau / 6), sin(i * tau / 6)
         rod(tar, (x + dx * 0.12, y + dy * 0.12, z), (x + dx * 0.17, y + dy * 0.17, z + 0.34), 0.019, 4)
@@ -115,7 +163,7 @@ def lantern(x, y, z):
 def stern(rng):
     for i in range(12):
         y = -6.45 + 0.24 * i
-        block(rng.choice(oak), 0, y, 3.72, width(y) * 1.97, 0.236, 0.16)
+        box(rng.choice(oak), 0, y, 3.72, width(y)*1.97, .223, .16, .012, 'Board')
         block(sea if i % 4 else pitch, 0, y, 3.06, width(y) * 1.85, 0.24, 1.15)
     for y, z, h, c in ((-6.6, 3.07, 1.18, sea), (-6.68, 2.55, 0.12, brass),
                        (-6.68, 3.67, 0.15, brass), (-6.5, 4.4, 0.13, pitch)):
@@ -166,16 +214,24 @@ def patina(rng):
         for y in (-5.78, -4.86, -3.31, -2.86, -1.11, 1.97, 2.86, 4.18, 5.13):
             for _ in range(rng.randint(5, 9)):
                 x, t, z = shell(s, y + rng.uniform(-0.25, 0.25), 1.79, 0.03)
-                length, drift = rng.uniform(0.28, 1.31), rng.uniform(-0.12, 0.19)
-                leaf = []
-                for v in (0, 0.18, 0.5, 0.75, 1):
-                    sway = 0.12 * sin(3.07 * v) + 0.052 * sin(9 * v)
-                    for edge in both:
-                        leaf.append((x + s * (0.077 * v + sway + 0.021 * edge),
-                                     t + v * drift + 0.048 * edge * (1.07 - v),
-                                     z - length * v))
-                mesh('Pondweed', rng.choice(('47744c', '82964f', '375747', '6f8949')), leaf,
-                     [(k, k + 1, k + 3, k + 2) for k in range(0, 8, 2)])
+                length, drift = rng.uniform(0.28, 1.17), rng.uniform(-0.12, 0.19)
+                # Curl round the upper wale, tapering to a twisting tip.
+                leaf, faces = [], []
+                for j in range(13):
+                    v = j/12
+                    sway = .07*sin(5*v+t)*v + .15*sin(v*2.19)
+                    twist = v*4.6 + t*2
+                    span = .032*(1-v**3)
+                    for edge in (-1, 0, 1):
+                        leaf.append((x+s*(sway+span*edge*sin(twist)+.009*(1-abs(edge))),
+                                     t+v*drift+.097*sin(6*v+9*y)*v+span*edge*cos(twist),
+                                     z-length*v))
+                    if j:
+                        for k in (0,1):
+                            a = 3*(j-1)+k
+                            faces.append((a,a+1,a+4,a+3))
+                mesh('Pondweed', rng.choice(('394b32', '637743', '324544', '596f42')),
+                     leaf, faces, smooth=True)
         for _ in range(58):
             y, z = rng.uniform(-5.85, 5.85), rng.uniform(0.83, 1.71)
             if abs(y - s * 1.25) > 1.55:
@@ -193,11 +249,52 @@ def patina(rng):
             rod(pitch, (x, t, z + 0.13), (x, t, z + 0.144), r * 0.28, 6)
 
 
+def sediment():
+    # The survey varies by 3 cm along the wreck. Find the intersection
+    # of the listed hull and the bottom, and feather each berm into it.
+    def elevation(x,y,z):
+        return (z*cos(.195)-x*sin(.195))*cos(.051) + y*sin(.051)
+
+    for side in both:
+        verts, faces = [], []
+        for i in range(201):
+            y = -6.16 + i*.061
+            lower, upper = 0, 2.3
+            for _ in range(12):
+                h = (lower+upper)/2
+                if elevation(*shell(side,y,h)) < .73:
+                    lower = h
+                else:
+                    upper = h
+            x, _, z = shell(side,y,h)
+            height = .173+.049*sin(3*y)+.019*cos(8*y)+.011*sin(19*y)
+            width = .91+.23*sin(2.17*y)+.115*sin(7*y)
+            fade = min(1,i/26,(200-i)/24)
+            width *= .13 + .87*fade
+            height += .074*max(0,abs(y)-4.3)
+            for j,(offset, rise) in enumerate(((-.37,.47),(.12,1),(.32,.88),(.62,.44),(1,-.1))):
+                u = x+side*offset*width
+                level = .688+fade*(rise*height+.008*cos(i*2+j*11))
+                verts.append((u,y,z+(level-elevation(u,y,z))/(cos(.195)*cos(.051))))
+                if j and i:
+                    n = len(verts)-1
+                    faces.append((n-6,n-5,n,n-1))
+        mesh('Sediment', 'ffffff', verts, faces, smooth=True)
+
+
 def cargo():
     for x, y, z in ((-1.21, 0.24, 2.5), (-1.8, 0.89, 2.5), (-1.05, 1.24, 2.5),
                     (0.9, -5.67, 3.8), (1.14, 3.85, 2.5)):
         revolve('Barrel', oak[3], x, y, [(z + dz, r) for dz, r in (
             (0, 0.295), (0.36, 0.36), (0.51, 0.36), (0.87, 0.295))])
+        # Recessed head and seams between twelve bowed oak staves.
+        for i in range(12):
+            a = tau*i/12
+            path(pitch, [(x+r*cos(a), y+r*sin(a), z+h)
+                         for r,h in [(.296,0),(.362,.36),(.362,.51),(.296,.87)]], .008)
+        for d in (-.154,0,.154):
+            length = (.275**2-d*d)**.5
+            rod(pitch,(x+d,y-length,z+.871),(x+d,y+length,z+.871),.007,5,'Seam')
         for dz, r in ((0.052, 0.327), (0.39, 0.37), (0.76, 0.33)):
             rod(tar, (x, y, z + dz), (x, y, z + dz + 0.07), r + 0.014, 12, 'Hoop')
     lantern(-1.05, 1.24, 3.46)
@@ -307,8 +404,9 @@ def rigging(rng):
 
         def cloth(u, v):
             return mast(rise) + Vector((u * span * (1 - 0.06 * v),
-                0.16 + (0.74 if main else -0.46) * u + 0.57 * sin(v * 2.8) + 0.056 * cos(24 * u),
-                (0.22 if main else -0.77) * u - drop * v))
+                0.16 + (0.74 if main else -0.46) * u + 0.57 * sin(v * 2.8) + .12*cos(15*u+2*v)*v
+                + .079*cos(29*u + 2.3*sin(4*v+u))*(.42+v),
+                (0.22 if main else -0.77) * u - drop*v - .24*sin(3*u+1.2)*sin(v*3.14)))
 
         rod(oak[3], cloth(-1.08, 0), cloth(1.08, 0), 0.092, 8, 'Yard')
         for s in both:
@@ -317,18 +415,47 @@ def rigging(rng):
             line(cloth(s, 0), end, 0.021, 0.28)
         hem = [.76 + .17 * sin(i * .42) + .07 * cos(i * 1.24) + rng.uniform(-.042, .042)
                for i in range(35)]
+        # Wind-torn edges part around surviving cross threads. Keep shared
+        # vertices coincident across strips including the sag at the foot.
+        def node(col, row):
+            f = col/3
+            index = min(33, int(f))
+            height = hem[index] + (hem[index+1]-hem[index]) * (f-index)
+            u = -1 + f/17
+            v = height*row/27
+            v += (.016*sin(13*col+row*5) + .009*cos(row*7-col)) * row/27
+            u += .078*v*sin(6*v+4*u) + .061*sin(4*u+8*v)*v + .009*sin(5*row+col*7)*v
+            return cloth(u,v)
+
         for i in range(34):
-            u = -1 + i / 17
-            verts, faces = [], []
-            for j in range(10):
-                for k in range(2):
-                    v = hem[i + k] * j / 9
-                    verts.append(cloth(u + k / 17, v))
-                if j and not ((i - 8) ** 2 + 4 * (j - 5) ** 2 < 8 or
-                              (i in (24, 25, 26) and j >= 6) or (not main and 13 < i < 18 and j > 3)):
-                    faces.append((2 * j - 2, 2 * j - 1, 2 * j + 1, 2 * j))
-            colors = ('e5c18d', 'f1d4a5', 'd8b789') if main else ('a33838', 'be433a', '973139')
-            mesh('Shredded canvas', rng.choice(colors), verts, faces)
+            verts = [node(i*3+k, j) for j in range(28) for k in range(4)]
+            faces = []
+            for j in range(27):
+                for k in range(3):
+                    x = i*3+k
+                    ragged = .65*sin(5*j+2*x) + .43*cos(3*j-x)
+                    hole = ((x-24)/6)**2 + ((j-13)/3.6)**2 < 1 + .32*ragged
+                    tear = abs(x-76+.21*(j-16)) < (j-12)*.41 + ragged
+                    if hole or tear or (not main and 42+ragged < x < 54 and j>8+ragged):
+                        continue
+                    a = 4*j+k
+                    faces.append((a,a+1,a+5,a+4))
+            colors = ('e5c18d', 'efce9c', 'dfbf94') if main else ('a33838', 'b44139', 'a13c36')
+            mesh('Shredded canvas', rng.choice(colors), verts, faces, smooth=True)
+            if i % 7 == 0:
+                for a, _, _, b in faces:
+                    if a%4 == 0:
+                        rod('b09873', verts[a], verts[b], .007, 5, 'Fray')
+                tie = verts[0]
+                rod(rope, tie-Vector((.016,0,0)), tie+Vector((.016,0,0)), .106, 9, 'Tie')
+            # Torn yarns start at exposed lower edges, including the hole.
+            solid = {a for a, _, _, _ in faces}
+            for _, _, b, a in faces:
+                if a in solid or (i+a)%3 == 0:
+                    continue
+                start = verts[a].lerp(verts[b], .46)
+                rod('ac9676', start, start+Vector((.029,-.028,-.11-.086*sin(5*i+a))),
+                    .008, 4, 'Fray')
     line((0, -1.84, 8.09), (0, 3.83, 6.59), 0.032, 0.56)
     line((0, 3.83, 6.59), (0, 8.65, 4.45), 0.032, 0.41)
     jolly_roger()
@@ -526,54 +653,106 @@ def hoard(rng):
         loft('Chain link', gold if j % 2 else 'f3961b', rings, True)
 
 
+def chest_finish(part, color):
+    if part.startswith(('Coffer', 'Board', 'Curved lid', 'End cap', 'Seam')):
+        return 'Lacquer'
+    if part.startswith(('Doubloon', 'Sun stamp', 'Coin stack', 'Hoard', 'Chalice',
+                        'Chain link', 'Gilded lip')):
+        return 'Doubloons'
+    if part.startswith(('Ruby', 'Fire', 'Gem', 'Cabochon')):
+        return 'Jewel'
+    if color in (brass, honey):
+        return 'Gilt'
+    if color == ink:
+        return 'Shadow'
+    return None
+
+
 def treasure(rng):
     begin('Treasure')
-    lacquer = ('81301f', 'b34e28', '992f1d')
+    lacquer = ('7c3c2a', '89402b', '733626')
     block(pitch, 0, 0, 0.244, 1.26, 0.76, 0.47, 'Coffer')
     for s in both:
         for i in range(3):
-            block(lacquer[i], 0, s * 0.37, 0.122 + i * 0.175, 1.318, 0.082, 0.17)
-            block(lacquer[i], s * 0.618, 0, 0.122 + i * 0.175, 0.082, 0.72, 0.17)
+            box(lacquer[i], 0, s*.37, .122+i*.175, 1.318, .082, .164, .009, 'Board')
+            box(lacquer[i], s*.618, 0, .122+i*.175,.082,.72,.164,.009,'Board')
         for h in (0.056, 0.552):
-            block(brass, 0, s * 0.379, h, 1.36, 0.092, 0.071, 'Edging')
-            block(brass, s * 0.639, 0, h, 0.082, 0.84, 0.071, 'Edging')
+            box(brass, 0, s * 0.379, h, 1.36, 0.092, 0.071, .008, 'Edging')
+            box(brass, s * 0.639, 0, h, 0.082, 0.84, 0.071, .008, 'Edging')
         for x in (-0.512, 0.512):
-            block(brass, x, s * 0.41, 0.293, 0.105, 0.058, 0.55, 'Strap')
+            box(brass, x, s * 0.41, 0.293, 0.105, 0.058, 0.55, .009, 'Strap')
             for h in (0.12, 0.31, 0.486):
-                rod(honey, (x, s * 0.43, h), (x, s * 0.45, h), 0.027, 6, 'Stud')
+                rod(ink, (x,s*.436,h), (x,s*.443,h), .026, 10, 'Seat')
+                ball(honey,x,s*.444,h,.022,.015,.022,'Stud',9)
         rod(brass, (s * 0.654, 0, 0.37), (s * 0.706, 0, 0.37), 0.074, 8)
         path(brass, [(s * 0.71, 0.116 * cos(i * tau / 10), 0.269 + 0.116 * sin(i * tau / 10))
                      for i in range(11)], 0.023)
-    rod(brass, (0, -0.405, 0.425), (0, -0.471, 0.425), 0.158, 8, 'Lock')
-    rod(ink, (0, -0.467, 0.453), (0, -0.482, 0.453), 0.041, 9)
-    block(ink, 0, -0.477, 0.389, 0.046, 0.012, 0.091)
+        # Hinge barrels lie on the lid axis.
+        rod(brass, (s*.441,.42,.59), (s*.586,.42,.59), .031, 12, 'Hinge')
+        rod(ink, (s*.441,.42,.59), (s*.437,.42,.59), .018, 10, 'Pin')
+        for t in both:
+            box(pitch,s*.507,t*.317,.01,.192,.151,.036,.008,'Foot')
+
+    # Scalloped escutcheon, inset keyway and four peened fixings.
+    for radius, y, c in ((.158,-.451,ink),(.151,-.463,brass),(.126,-.469,'925727')):
+        loft('Lock', c, [[(r*cos(t),d,.414+r*sin(t)) for t,r in
+              ((i*tau/32,radius*(1+.082*cos(i*tau/8))) for i in range(32))]
+              for d in (y+.048,y)])
+    for s in both:
+        for t in both:
+            ball(honey,s*.088,-.474,.414+t*.088,.012,.01,.012,'Pin',7)
+    # A rolled rim picks up light on both sides of the recessed lock face.
+    rim = []
+    for i in range(41):
+        t = i*tau/40
+        r = .144*(1+.074*cos(t*8))
+        rim.append((r*cos(t),-.474,.414+r*sin(t)))
+    path(honey,rim,.008)
+    rod(brass,(0,-.468,.445),(0,-.476,.445),.048,16,'Keyway')
+    rod(ink,(0,-.468,.445),(0,-.479,.445),.039,16,'Keyhole')
+    mesh('Keyhole',ink,[(-.016,-.48,.431),(.016,-.48,.431),(.029,-.48,.351),
+                        (-.029,-.48,.351)],[(0,1,2,3)])
     hoard(rng)
     begin('Lid')
 
-    def arch(c, name, x, w, r, start, end):
-        loft(name, c, [[(x + s * w / 2, -0.42 + radius * cos(a), 0.94 * radius * sin(a))
-                        for s, radius in ((-1, r), (1, r), (1, r - 0.047), (-1, r - 0.047))]
-                       for a in (start, end)])
+    def arch(c, name, x, w, r, stations, smooth=False):
+        loft(name, c, [[(x+s*w/2, -.42+radius*cos(a), .94*radius*sin(a))
+                        for s,radius in ((-1,r-drop), (1,r-drop), (1,r-.037), (-1,r-.037))]
+                       for a,drop in stations], smooth)
 
     for i in range(12):
-        a, b = i * tau / 24, (i + 1) * tau / 24
-        arch(lacquer[i % 3], 'Curved lid', 0, 1.31, 0.41, a, b)
-        for s in both:
-            arch(brass, 'Edging', 0.647 * s, 0.062, 0.424, a, b)
-            arch(brass, 'Strap', 0.512 * s, 0.108, 0.431, a, b)
+        a, b = i*tau/24, (i+1)*tau/24
+        arch(lacquer[i%3], 'Curved lid', 0, 1.31, .41,
+             [(a+.004,.007), (a+.02,0), (b-.02,0), (b-.004,.007)])
+        if i<11:
+            arch(pitch, 'Seam', 0, 1.30, .399, [(b-.012,0),(b+.012,0)])
     for s in both:
+        # Continuous rolled stock bends across all twelve staves.
+        bend = [(i*tau/120,0) for i in range(61)]
+        arch(brass,'Edging',s*.647,.062,.424,bend,True)
+        arch(brass,'Strap',s*.512,.108,.431,bend,True)
+        for i in range(6):
+            angle = (i+.5)*tau/12
+            for color,r,rad in ((ink,.428,.024),(honey,.438,.018)):
+                ball(color,.512*s,-.42+r*cos(angle),.94*r*sin(angle),rad,rad,rad,'Stud',8)
         loft('End cap', lacquer[0], [[(x * s, -0.42 + 0.396 * cos(i * tau / 24),
                                        0.374 * sin(i * tau / 24)) for i in range(13)]
                                      for x in (0.599, 0.65)])
-    block(brass, 0, -0.821, 0.035, 1.34, 0.051, 0.075, 'Lip')
-    block(brass, 0, -0.849, 0.049, 0.124, 0.044, 0.192, 'Hasp')
-    ball(jewels[0], 0, -0.864, 0.068, 0.066, 0.046, 0.068, 'Ruby', 7)
+    box(brass, 0, -0.821, 0.035, 1.34, 0.051, 0.075, .007, 'Lip')
+    box(brass, 0, -0.849, 0.049, 0.096, 0.044, 0.176, .008, 'Hasp')
+    rod(ink,(0,-.861,.06),(0,-.879,.06),.064,12,'Bezel')
+    rod(honey,(0,-.879,.06),(0,-.887,.06),.055,12,'Bezel')
+    rod(ink,(0,-.885,.06),(0,-.893,.06),.047,12,'Setting')
+    loft('Ruby','ba1928',[[(r*cos(i*tau/8+a),y,.06+r*sin(i*tau/8+a))
+                           for i in range(8)] for r,y,a in
+                          [(.043,-.892,0),(.044,-.899,0),(.026,-.916,.27)]])
 
 
 def build():
     rng = Random(1732)
     begin('Wreck')
     hull(rng)
+    sediment()
     stern(rng)
     cargo()
     rigging(rng)

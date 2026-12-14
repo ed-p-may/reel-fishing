@@ -1,7 +1,7 @@
 import { forestMeshes } from './forest.js'
 import { cottages } from './cottages.js'
 import { understory } from './understory.js'
-import { groundMarks, paintGround } from './ground.js'
+import { grade, groundMarks, paintGround } from './ground.js'
 import { sand, patches, surface, clearing, bathhouse } from './access.js'
 import { buildSites } from './sites.js'
 import { sections, shrubs } from './woodland.js'
@@ -25,21 +25,6 @@ function mesh(scene, points, indices, colors, extra = {}) {
   m.receiveShadow = true
   scene.add(m)
   return m
-}
-// Match the two terrain resolutions, including the shared coarse boundary.
-function grade(x, z, patch = patches.find(([a, b, c, d]) => x >= a && x <= c && z >= b && z <= d)) {
-  const u = Math.floor(x / 4) * 4,
-    v = Math.floor(z / 4) * 4,
-    a = (x - u) / 4,
-    b = (z - v) / 4
-  const coarse =
-    a + b < 1
-      ? height(u, v) * (1 - a - b) + height(u + 4, v) * a + height(u, v + 4) * b
-      : height(u + 4, v + 4) * (a + b - 1) + height(u + 4, v) * (1 - b) + height(u, v + 4) * (1 - a)
-  if (!patch) return coarse
-  const [left, top, right, bottom] = patch
-  const rim = Math.min(x - left, right - x, z - top, bottom - z)
-  return T.MathUtils.lerp(coarse, height(x, z), clamp(rim * 0.5))
 }
 
 // Use the submerged terrain for perspective and occlusion. Sample the full

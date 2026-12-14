@@ -25,6 +25,9 @@ For the rowboat, the repeatable route starts at the fishing dock, boards with E,
 | --- | --- | --- |
 | Boats | [Fleet and export](BOATS.md#editing-the-fleet) → [hand contact](ARCHITECTURE.md#boats-and-hand-contact) | Other hulls in the shared export, origins, waterlines, boarding and grips |
 | Underwater finds | [Blender export](TECH-STACK.md#build-and-data-layout) → [placement and shading](ARCHITECTURE.md#underwater-discoveries) | Scale, contact with the bed, clearances, hinges and regional visibility |
+| Lakebed | [Sediment](../src/ground.js), [stone and plant patches](../src/benthos.js) → [dive pass](../src/underwater.js) | Survey grade, contact across 8 m patch boundaries, day and rain, plant motion and shadows |
+| Water and bubbles | [Dive pass](../src/underwater.js) and [discovery markers](../src/relics.js) | Clear and turbid water, overcast surface, occlusion behind the swimmer and the above-water clue |
+| Swimming fish | [Body sections and skin](../src/fish.js) → [instanced shoals](../src/shoals.js) | Compare all six species, including fin motion, at simulated lengths. Check the catch model separately if changing shared sections or skin. |
 | Lincoln | [Rig and export](../README.md#editing-lincoln) → [existing follow-ups](../README.md#deferred-character-refinements) | Likeness, proportions, joints, poses and equipment contact |
 | Shoreline | [Scenery ownership](ARCHITECTURE.md#shore-detail) → [texture inventory](../data/land/README.md) | Ground elevations, paths, seasonal response and texture provenance |
 
@@ -54,4 +57,4 @@ On the original machine, open `_private/graphics-review/snowmobile-2026-12-13/co
 
 The source was 1200 × 740 and the CLI result was 1248 × 832 despite instructions to preserve the frame. Both redraws kept the sled recognizable and gave the skis and track more convincing contact with the bed. They separated clear glass, faded paint, rubber and metal. They differed in damage and light shafts. Pixel differences against either redraw would confound surface changes with reframing.
 
-At the time of the study, [the exporter](../tools/relics.py) grouped finishes into Patina and Glimmer and [the runtime](../src/relics.js) gave most vehicle parts one patina. If the sled is selected, check that path again before remodeling. The pilot tested capture handoff and comparison only. No asset was selected or upgraded by the pilot.
+At the time of the study, [the exporter](../tools/relics.py) grouped finishes into Patina and Glimmer and [the runtime](../src/relics.js) gave most vehicle parts one patina. The later sled upgrade separates those finishes. Use the pilot image to judge contact, scale and material contrast. Compare the two in-game sites for regional haze and check the top of the saddle from behind.

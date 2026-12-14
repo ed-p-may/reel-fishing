@@ -75,9 +75,9 @@ Lincoln can jog indefinitely. Sprinting uses a separate **20-second** stamina ba
 
 Hold **W** or push the stick forward to swim breaststroke. Stop at the surface to tread water. To dive, swim into water deeper than about 7 ft and tilt the camera down with **↓** or a downward drag. Level the view to swim across the lakebed. Look up with **↑** or drag up while swimming forward to surface. The speaker turns on splashes, the pull of each stroke and the muffled wash underwater.
 
-Scroll in for a closer look over Lincoln’s shoulder. Try **X** or tap **Look closer** to watch a school swim by. The fish you see are the same ones you can catch. Look for broken rock ledges in clear water and gaps between the weeds in the murkier southern shallows. The camera moves in automatically if a rock wall blocks your view.
+Scroll in for a closer look over Lincoln’s shoulder. Try **X** or tap **Look closer** to watch a school swim by. The fish you see are the same ones you can catch. You can spot yellow perch by their dark vertical bars and orange lower fins. Look for broken rock ledges in clear water and gaps between the weeds in the murkier southern shallows. The camera moves in automatically if a rock wall blocks your view.
 
-A trail of bubbles can lead to a surprise. Start near the fishing dock. For a harder dive, look for the smallest loop inside the deepest contours on **M**. Approach the lock and press **E** or tap **Open chest**. It stays open until you reload the game. The underwater finds, light effects and passages are fictional.
+Watch for a column of bubbles rising from the same spot as you swim past. Follow it down to find a surprise. Start near the fishing dock. For a harder dive, look for the smallest loop inside the deepest contours on **M**. Approach the lock and press **E** or tap **Open chest**. It stays open until you reload the game. The underwater finds, light effects and passages are fictional.
 
 The blue **Breath** bar gives you **20 seconds** underwater, even if you stop moving. It turns amber below five seconds. At zero, Lincoln clears any overhead rock, rises automatically and treads water to catch his breath. A full refill takes four seconds at the surface. The separate **90-second swim stamina** bar keeps running throughout the dive and recovery.
 

@@ -39,9 +39,9 @@ async function run() {
   const sky = lighting(scene, renderer, camera)
   const updateGround = landscape(scene, weather.month, sky.survey, maps)
   const visitors = traffic(scene)
-  const bottom = benthos(scene, maps, sky.survey.time)
   const discoveries = relics(scene, finds.scene, maps, sky)
-  const vegetation = aquaticPlants(scene)
+  const bottom = benthos(scene, maps, sky.survey, discoveries.occupied)
+  const vegetation = aquaticPlants(scene, discoveries.occupied, maps)
   const player = lincoln(scene, weather.month, character.scene),
     fleet = boats(scene, craft.scene, maps.ash),
     birds = geese(scene)
@@ -79,8 +79,8 @@ async function run() {
     })
     const close = controls.update(dt, t)
     updateGround(camera.position)
-    vegetation(camera.position, weather.month)
-    bottom(camera.position, weather.month)
+    const stalks = vegetation(camera.position, weather.month)
+    bottom(camera.position, weather.month, stalks)
     const visitor = visitors(weather, dt, t, camera.position)
     let flock
     for (const bird of birds) {
