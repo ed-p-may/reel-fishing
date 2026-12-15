@@ -11,7 +11,7 @@ public sealed class Rowing
     public Node3D Hull => Model.Hull;
     public readonly Vector3[] Grips = new Vector3[2], Axes = new Vector3[2], Wash = new Vector3[2];
     private readonly float[] clearance = [1, 1];
-    private float seated, deploying, phase, effort, steer, motor, direction = 1;
+    private float seated, deploying, phase, effort, steer, motor, stern, direction = 1;
     private int paddleSide = 1;
     public float Seat { get; private set; }
     public float Drive { get; private set; }
@@ -22,6 +22,7 @@ public sealed class Rowing
     public float Roll { get; private set; }
     public float Rail { get; private set; }
     public float Contact { get; private set; }
+    public bool PickingUpBlades { get; private set; }
 
     public Rowing(Node3D scene, Rowboat boat)
     {
@@ -31,10 +32,28 @@ public sealed class Rowing
 
     public void Rain(bool wet) => models.Rain(wet);
 
+    public Vector3 Handhold(int side)
+    {
+        // In the approach frame +Z points out from the hull toward the swimmer.
+        var approach = new Basis(Vector3.Up, (float)(Boat.Yaw - Boat.TransferYaw));
+        float rim = Boat.Spec.Kind switch
+        {
+            "Row" or "Utility" => .467f,
+            "Canoe" => .448f,
+            _ => (float)Boat.Spec.Deck
+        };
+        return Hull.ToGlobal(approach * new Vector3(side * .245f, rim + .056f, (float)Boat.RailRadius - .016f));
+    }
+
     public void Frame(float dt, float time, Walker player, Casting cast)
     {
         var b = Boat;
         bool rowing = b.Aboard && cast.State == CastState.Idle;
+        PickingUpBlades = rowing && Model.Shafts.Length != 0 && deploying < 1;
+        // A swimmer settles facing the stern before the blades deploy.
+        if (b.Climbing) stern = 1;
+        else if (!b.Aboard || deploying >= 1) stern = 0;
+        else if (!rowing || b.Boost) stern = Max(0, stern - 3.6f * dt);
         float progress = (float)b.Progress;
         float heel = -.095f * (float)(b.Turn * b.Speed / 16) * Sign((float)b.Travel);
         Contact = 0;
@@ -42,8 +61,7 @@ public sealed class Rowing
         {
             float approach = (float)(b.Yaw - b.TransferYaw);
             heel = -.104f * Sin(approach) * Sin(progress * Pi);
-            Rail = 1 / new Vector2(Sin(approach) / (float)(b.Spec.Beam / 2),
-                Cos(approach) / (float)(b.Spec.Length / 2)).Length() - (float)b.Remaining;
+            Rail = (float)(b.RailRadius - b.Remaining);
             Contact = SmoothStep(-1, -.46f, Rail) * (1 - SmoothStep(-.075f, .305f, Rail)) * SmoothStep(0, .28f, progress);
         }
         Roll = .025f * Sin(time * 1.78f) + heel;
@@ -61,6 +79,7 @@ public sealed class Rowing
         if (kind == "Canoe" && rowing && deploying == 0) paddleSide = b.BesidePier(1) ? -1 : 1;
         deploying = Clamp(deploying + dt * (rowing ? 1.8f : -4.6f), 0, 1);
         seated = Clamp(seated + dt * (b.Aboard && b.Seated ? 2.75f : -3.6f), 0, 1);
+        if (b.Climbing && b.Seated) seated = Clamp((progress - .73f) / .27f, 0, 1);
         float working = SmoothStep(0, 1, deploying);
         Turn = Twist = 0;
         Wash[0] = Wash[1] = Vector3.Zero;
@@ -89,7 +108,7 @@ public sealed class Rowing
         bool paddle = kind is "Kayak" or "Canoe";
         motor = Clamp(motor + dt * (kind == "Utility" && rowing && b.Boost ? 2.5f : -2.5f), 0, 1);
         Drive = working * (1 - SmoothStep(0, 1, motor));
-        Turn = paddle ? 0 : Pi * Drive;
+        Turn = paddle ? 0 : Pi * Max(Drive, stern);
         Reach = paddle ? Drive : SmoothStep(.68f, 1, Drive);
         steer = Lerp(steer, (float)b.Turn, 1 - Exp(-6 * dt));
         direction = Lerp(direction, b.Travel < 0 ? -1 : 1, 1 - Exp(-7 * dt));

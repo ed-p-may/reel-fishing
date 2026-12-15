@@ -413,6 +413,12 @@ public sealed partial class Fishing
     {
         if (!right) orbit *= Exp(-8 * dt);
         float angle = (float)player.Yaw + orbit;
+        float progress = (float)boat.Progress;
+        if (boat.Jumping || boat.Climbing)
+        {
+            float targetYaw = (float)(boat.Jumping ? boat.TransferYaw : boat.Yaw);
+            angle = LerpAngle((float)player.Yaw, targetYaw, SmoothStep(.04f, 1, progress)) + orbit;
+        }
         viewLift = Lerp(viewLift, view.Contours ? 1 : 0, 1 - Exp(-6 * dt));
         float target = cast.State == CastState.Charge ? (float)cast.Charge :
             cast.State == CastState.Flight ? 1 - (float)cast.Progress : 0;
@@ -430,8 +436,10 @@ public sealed partial class Fishing
         var basis = new Basis(Vector3.Up, -angle);
         var eye = new Vector3((float)player.X, 0, (float)player.Z) + basis.Z * back + basis.X * (side * (1 - .88f * rowing.Seat) + viewLift * .8f);
         float gaze = Max(.44f, (float)player.Feet + 1.475f - (.65f - (float)boat.Spec.SeatRise) * rowing.Seat);
-        if (boat.Transferring && player.Swim.Swimming)
-            gaze = .44f + 1.4f * SmoothStep(.12f, .92f, (float)boat.Progress);
+        if (boat.Climbing)
+            gaze = Lerp(.44f, gaze, SmoothStep(.23f, .86f, progress));
+        if (boat.Jumping && !boat.DeepLanding)
+            gaze = Lerp(gaze, Max(.44f, 1.475f - (float)boat.LandingDepth), SmoothStep(.65f, 1, progress));
         eye.Y = Max(Max(.91f, (float)lake.Height(eye.X, eye.Z) + .52f),
             gaze + Tan(Max(-.22f, pitch)) * zoom + .21f * craftView + viewLift * 5.3f);
         var look = eye - basis.Z * (back + viewLift * 3.7f);
@@ -439,6 +447,14 @@ public sealed partial class Fishing
         camera.Position = eye;
         camera.LookAt(look);
         if (pitch < -.22f) camera.RotateObjectLocal(Vector3.Right, -.22f - pitch);
+        float swimView = boat.DeepLanding ? SmoothStep(.5f, 1, progress) :
+            boat.Climbing ? 1 - SmoothStep(.08f, .81f, progress) : 0;
+        if (swimView > 0)
+        {
+            var deckView = camera.Transform;
+            SwimCamera(dt, angle, aspect, narrow);
+            camera.Transform = deckView.InterpolateWith(camera.Transform, swimView);
+        }
     }
 
     private void Hud()

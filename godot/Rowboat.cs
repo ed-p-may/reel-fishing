@@ -5,13 +5,14 @@ using static FleetNavigation;
 public sealed class Rowboat
 {
     private const double Reach = 4.35;
+    private const double JumpSeconds = .74, Launch = .28;
     private static readonly double[] OarStations = [-1.42, -.34, .67];
     private static readonly double[] OarReaches = [1.15, 2.42];
     private readonly Lake lake;
     private readonly Casting cast;
     private readonly Walker player;
     private (double X, double Z, double Feet) from, to;
-    private double forwardSpeed, transferDuration;
+    private double forwardSpeed, transferDuration, elapsed, approachSeconds;
 
     public Boat[] Fleet { get; }
     public Boat Current { get; private set; }
@@ -28,6 +29,10 @@ public sealed class Rowboat
     public bool Transferring { get; private set; }
     public bool Leaving { get; private set; }
     public bool Jumping { get; private set; }
+    public bool Climbing => Transferring && !Leaving && player.Swim.Swimming;
+    public double LandingDepth { get; private set; }
+    public bool DeepLanding => Jumping && LandingDepth > 1.33;
+    public double RailRadius { get; private set; }
     public bool Moored => Current.Moored;
     public double Progress { get; private set; }
     public double TransferYaw => Atan2(to.X - from.X, from.Z - to.Z);
@@ -98,7 +103,7 @@ public sealed class Rowboat
             to = (X, Z, Spec.Deck);
         }
 
-        StartTransfer(.55 + Spec.Beam * .16 + (player.Swim.Swimming ? .18 : 0));
+        StartTransfer(player.Swim.Swimming ? 1.28 : .55 + Spec.Beam * .16);
         return "";
     }
 
@@ -110,11 +115,13 @@ public sealed class Rowboat
         foreach (var (along, across) in new[] { (0d, side), (0d, -side), (end, 0d), (-end, 0d) })
         {
             var p = Offset(X, Z, Yaw, along, across);
-            if (player.WaterAt(p.X, p.Z) <= .1 || Array.Exists(Fleet, b => b != Current &&
+            double depth = player.WaterAt(p.X, p.Z);
+            if (depth <= .1 || Array.Exists(Fleet, b => b != Current &&
                 double.Hypot(p.X - b.X, p.Z - b.Z) < 2.4)) continue;
             to = (p.X, p.Z, 0);
+            LandingDepth = depth;
             Jumping = true;
-            StartTransfer(.64);
+            StartTransfer(JumpSeconds);
             return "";
         }
         return "Move into open water first";
@@ -128,22 +135,50 @@ public sealed class Rowboat
         Leaving = Aboard;
         Aboard = false;
         Transferring = true;
+        double approach = Yaw - TransferYaw;
+        RailRadius = .5 / double.Hypot(Sin(approach) / Spec.Beam, Cos(approach) / Spec.Length);
+        // Spend additional time swimming in from the edge of boarding range.
+        // Keep the lift and step over the gunwale at the same tempo.
+        approachSeconds = Climbing ? Max(0, Remaining - RailRadius - 1.08) / 2.1 : 0;
         transferDuration = duration;
-        Progress = 0;
+        elapsed = Progress = 0;
     }
 
     private void AdvanceTransfer(double dt)
     {
-        Progress = Min(1, Progress + dt / transferDuration);
-        double start = Leaving && Seated ? .23 : 0;
-        double f = Clamp((Progress - start) / (1 - start), 0, 1);
-        f = f * f * (3 - 2 * f);
-        double arc = Jumping ? .46 : .13 + Spec.Deck * .16;
+        elapsed += dt;
+        double approachEnd = transferDuration * .35 + approachSeconds;
+        Progress = approachSeconds > 0 && elapsed < approachEnd ? .35 * elapsed / approachEnd :
+            Min(1, (elapsed - approachSeconds) / transferDuration);
+        double f, lift;
+        if (Jumping)
+        {
+            // Load the legs before launch. Feet follow a ballistic arc until splash.
+            double flight = Clamp((Progress - Launch) / (1 - Launch), 0, 1);
+            f = Ease(.1, 1, Progress);
+            lift = (1 - flight) * (from.Feet + .5 * 9.81 * Pow(JumpSeconds * (1 - Launch), 2) * flight);
+        }
+        else if (Climbing)
+        {
+            // Approach the rail, pull up outside it, then carry the hips over.
+            double distance = double.Hypot(to.X - from.X, to.Z - from.Z);
+            double brace = Min(distance, RailRadius + .38);
+            double rim = Min(distance, RailRadius);
+            double travel = (distance - brace) * Ease(0, .35, Progress) +
+                (brace - rim) * Ease(.27, .74, Progress) + rim * Ease(.61, 1, Progress);
+            f = distance > 0 ? travel / distance : 1;
+            lift = Spec.Deck * Ease(.34, .76, Progress);
+        }
+        else
+        {
+            f = Ease(Leaving && Seated ? .23 : 0, 1, Progress);
+            lift = from.Feet + (to.Feet - from.Feet) * f + (.13 + Spec.Deck * .16) * Sin(f * PI);
+        }
         player.Ride(from.X + (to.X - from.X) * f, from.Z + (to.Z - from.Z) * f,
-            from.Feet + (to.Feet - from.Feet) * f + arc * Sin(f * PI));
+            lift);
         if (Progress < 1) return;
 
-        player.Ride(to.X, to.Z, Jumping && player.WaterAt(to.X, to.Z) <= 1.33 ? player.Floor(to.X, to.Z) : to.Feet);
+        player.Ride(to.X, to.Z, Jumping && !DeepLanding ? player.Floor(to.X, to.Z) : to.Feet);
         Aboard = !Leaving;
         if (Jumping) player.Yaw = TransferYaw;
         Transferring = Leaving = Jumping = false;
@@ -153,6 +188,12 @@ public sealed class Rowboat
             Current.Moored = false;
         }
         player.UpdateWater(0, Aboard);
+    }
+
+    private static double Ease(double start, double end, double progress)
+    {
+        double u = Clamp((progress - start) / (end - start), 0, 1);
+        return u * u * (3 - 2 * u);
     }
 
     public bool ToggleSeat()

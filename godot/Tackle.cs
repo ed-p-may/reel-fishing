@@ -100,7 +100,7 @@ public sealed class Tackle
             Position = (a + b) / 2, Quaternion = new Quaternion(Vector3.Up, (b - a).Normalized()) });
     }
 
-    internal void Wind(Casting cast, RodMotion motion)
+    internal void Wind(Casting cast, RodMotion motion, float carryLag)
     {
         crank.Rotation = new(motion.Angle, 0, 0);
         bail.Rotation = new(0, 0, motion.Angle*4.7f);
@@ -120,7 +120,7 @@ public sealed class Tackle
         for (int i = 0; i < sections.Length; i++)
         {
             float u = (i + .5f) / sections.Length;
-            float angle = Clamp(motion.Load*Pow(u, power) + motion.Lag*1.8f*u*u, -1.25f, 2.22f);
+            float angle = Clamp(motion.Load*Pow(u, power) + (motion.Lag*1.8f + carryLag)*u*u, -1.25f, 2.22f);
             var bend = new Basis(Vector3.Up, motion.Sway*u*u) * new Basis(axis, -angle);
             sections[i].Transform = new(bend, tip);
             tip -= bend.Z * Length;

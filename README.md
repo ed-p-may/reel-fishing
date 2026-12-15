@@ -74,7 +74,7 @@ On the chart (**M**), point at white dots to see each boat's drive, stance, and 
 
 - Rowboats, the single-paddle canoe, and the double-paddle kayak cast seated (cutting cast distance by 28%). Hold **Space** to stow the blades and cast. The kayak turns tightest and floats in the shallowest water.
 - Stand on the bass boat (electric trolling motor) or pontoon. Press **C** on the fish/ski boat to switch between sitting and standing.
-- Bring your line in before stepping ashore with **E** or jumping overboard with **J**. To swap boats, pull up to another dock, step out, and walk to the next boat.
+- Bring your line in before stepping ashore with **E** or jumping overboard with **J**. To climb back in, surface beside the boat and press **E**. Lincoln reaches for the rail and pulls himself aboard. To swap boats, pull up to another dock, step out, and walk to the next boat.
 
 See [the fleet table and Blender notes](context/BOATS.md) for boat dimensions, speeds, and drafts.
 
@@ -154,7 +154,7 @@ A stride is the distance from one footfall to the next landing of that same foot
 - Check boarding from the fishing dock. Lincoln dips below the dock edge before reaching the rowboat. Compare the transition from dry land with climbing in from the water.
 - Revisit the crank close-up. The fingers can still look cylindrical and overlap the handle internally. Try a lighter thumb-and-index grip and verify contact through a full crank revolution.
 - Check the low bend of the left elbow during the fish hold. Preserve contact with the fish's mouth throughout pickup and release.
-- Refine the fixed right fist when the rod is stowed, particularly when climbing. Swimming mirrors the open left hand. Check oar and paddle contact before changing the wrist.
+- Check finger contact on narrow gunwales. The climb opens both hands and braces the wrists against the rocking hull. The fingers still use a shared curl across hull shapes.
 - Watch the overlap of the boots and thighs at sprint recovery on slopes. Check toe clearance, foot sliding and transitions into wading before adjusting stride or hip height again.
 
 To regenerate the current rig from the project root, use the following command with Blender 5.3. **This overwrites both the Blender file and the GLB.** Save any manual edits separately first.

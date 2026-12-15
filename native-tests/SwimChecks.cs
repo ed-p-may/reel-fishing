@@ -34,6 +34,7 @@ internal static class SwimChecks
         WadeAndRescue(lake);
         RoofsAndChest(lake);
         JumpAndClimb(lake);
+        foreach (int hz in new[] { 30, 60, 144 }) WaterTransfer(lake, hz);
         Console.WriteLine("Wading, stroke, air, escape, surveys, treasure, rescue and all seven hull transfers passed.");
     }
 
@@ -252,6 +253,57 @@ internal static class SwimChecks
         var newDiver = new Walker(lake, new Casting(lake));
         Place(newDiver, diver.X, diver.Z, diver.Swim.Depth);
         Check(!newDiver.Finds.Opened && newDiver.Finds.Open(newDiver), "A fresh session resets the chest");
+    }
+
+    private static void WaterTransfer(Lake lake, int hz)
+    {
+        var cast = new Casting(lake);
+        var player = new Walker(lake, cast);
+        var boat = new Rowboat(lake, cast, player, seed: 42);
+        var hull = boat.Current;
+        hull.X = hull.Z = 0;
+        hull.Yaw = .83;
+        Place(player, 0, 0);
+        void Frame() => boat.Tick(1d / hz, 0, 0, false, 7);
+        Check(boat.Transfer() == "", "Deep-water setup");
+        for (int i = 0; i < 2 * hz; i++) Frame();
+        Check(boat.Aboard && boat.Jump() == "" && boat.DeepLanding, $"Deep jump at {hz} Hz");
+        double Distance() => double.Hypot(player.X, player.Z);
+        double maxFeet = 0;
+        for (int i = 0; i < hz && boat.Jumping; i++)
+        {
+            double before = Distance();
+            Frame();
+            Check(Distance() >= before - 1e-8 && Distance() - before < 5 / (double)hz, "Continuous outward travel");
+            if (boat.Progress < .2) Check(Abs(player.Feet - hull.Spec.Deck) < 1e-6, "Load before takeoff");
+            maxFeet = Max(maxFeet, player.Feet);
+        }
+        Check(maxFeet > hull.Spec.Deck + .1 && player.Swim.Swimming && player.Feet == 0, "Rise and splash");
+        Check(boat.Transfer() == "" && boat.Climbing, "Return from treading water");
+        double rail = hull.Spec.Beam / 2;
+        bool braced = false, cleared = false;
+        for (int i = 0; i < 2 * hz && boat.Climbing; i++)
+        {
+            double before = Distance();
+            Frame();
+            Check(Distance() <= before + 1e-8 && before - Distance() < 3 / (double)hz, "Continuous inward travel");
+            if (boat.Progress is > .33 and < .38)
+                braced |= Distance() > rail + .28 && Distance() < rail + .42 && player.Feet < .03;
+            if (before > rail && Distance() <= rail)
+                cleared = player.Feet > hull.Spec.Deck * .8;
+        }
+        Check(braced && cleared && boat.Aboard && Distance() < 1e-6, $"Brace outside, rise, then board at {hz} Hz");
+
+        boat.LeaveForTravel();
+        Place(player, 4.2 * Cos(hull.Yaw), 4.2 * Sin(hull.Yaw));
+        Check(boat.Transfer() == "" && boat.Climbing, "Reach from the outer boarding range");
+        for (int i = 0; i < 3 * hz && boat.Climbing; i++)
+        {
+            double before = Distance();
+            Frame();
+            Check(before - Distance() < 3.5 / hz, "Long approach does not lunge to the rail");
+        }
+        Check(boat.Aboard && Distance() < 1e-6, "Finish long approach");
     }
 
     private static void JumpAndClimb(Lake lake)

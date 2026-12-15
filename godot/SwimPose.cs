@@ -76,7 +76,6 @@ public sealed partial class Angler
                 Rotate(Lerp(1.43f - gather * 1.12f, .23f + scull * .26f, tread), 0, s * 1.4f);
             Arm(s, i, sfx, wrist, palm, .17f * sweep, 0);
             PoseFingers(sfx, .96f);
-            StrokePoints[i] = body.ToGlobal(ToBody(poseGlobal[bones["hand_" + sfx]].Origin));
 
             int thighIdx = bones["thigh_" + sfx];
             int calfIdx = bones["calf_" + sfx];
@@ -98,14 +97,23 @@ public sealed partial class Angler
             var footSkel = ToSkel(footBody);
             var thighDir = (kneeSkel - hipSkel).Normalized();
             var calfDir = (footSkel - kneeSkel).Normalized();
-            var kneeOut = ToSkel(thighRot * Vector3.Forward);
-
-            AimBone(thighIdx, thighDir, kneeOut, thighRestDir[i], legRestOut[i]);
-            AimBone(calfIdx, calfDir, kneeOut, calfRestDir[i], legRestOut[i]);
+            // The thigh's forward vector crosses the shin axis at 90 degrees
+            // of knee flexion. Use each segment's own frame to avoid a half
+            // turn in the calf when blending from the jump into a kick.
+            AimBone(thighIdx, thighDir, ToSkel(thighRot * Vector3.Forward), thighRestDir[i], legRestOut[i]);
+            AimBone(calfIdx, calfDir, ToSkel(shinRot * Vector3.Forward), calfRestDir[i], legRestOut[i]);
             var footDeltaBody = ankleRot * footRestBody[i].Transposed();
             SetGlobalRotation(footIdx, ToSkelBasis(footDeltaBody) * restGlobal[footIdx].Basis);
             skeleton.SetBonePoseRotation(ballIdx, restLocal[ballIdx].Basis.GetRotationQuaternion());
-            StrokePoints[i + 2] = body.ToGlobal(ToBody(poseGlobal[footIdx].Origin));
         }
+    }
+
+    private void UpdateStrokePoints()
+    {
+        Vector3 At(string bone) => body.ToGlobal(ToBody(poseGlobal[bones[bone]].Origin));
+        StrokePoints[0] = At("hand_l");
+        StrokePoints[1] = At("hand_r");
+        StrokePoints[2] = At("foot_l");
+        StrokePoints[3] = At("foot_r");
     }
 }
