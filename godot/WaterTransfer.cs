@@ -13,23 +13,24 @@ public sealed partial class Angler
 
     private void TransitionPose(Walker w, Rowboat boat, float dt)
     {
-        bool active = boat.Jumping || boat.Climbing;
+        bool active = boat.Transferring;
         if (active != crossing)
         {
             crossing = active;
             transition = 0;
-            enteringWater = !active && !boat.Aboard;
+            if (active) enteringWater = boat.Jumping;
             previousBody = body.Transform;
-            if (enteringWater) previousBody.Origin.Y -= (float)w.Feet;
+            if (!active && enteringWater) previousBody.Origin.Y -= (float)w.Feet;
             previousHeading = heading.Basis;
             previousJoints ??= new Quaternion[parentIdx.Length];
             for (int i = 0; i < previousJoints.Length; i++)
                 previousJoints[i] = skeleton.GetBonePoseRotation(i);
         }
         if (active)
-            transition = (float)boat.Progress / (boat.Jumping ? .34f : .31f);
-        else if (boat.Progress == 0 || boat.Transferring)
-            transition = 1; // Chart travel or a new pier transfer.
+            transition = boat.Steps is { } path ? (float)path.Start :
+                (float)boat.Progress / (boat.Jumping ? .34f : .31f);
+        else if (boat.Progress == 0)
+            transition = 1; // Chart travel.
         else if (transition < 1)
             transition += dt / (enteringWater && w.Swim.Swimming ? .46f : .19f);
     }
@@ -58,6 +59,58 @@ public sealed partial class Angler
         }
     }
 
+    private void StepAboard(Walker w, Rowing row, BoardingPath path)
+    {
+        tackle.Rod.Visible = false;
+        var boat = row.Boat;
+        float finish = (float)path.Finish;
+        float seat = boat.Leaving ? 0 : row.Seat;
+        float direction = -(float)boat.TransferYaw;
+        float end = boat.Leaving ? -(float)w.Yaw : row.Turn - (float)boat.Yaw;
+        float yaw = LerpAngle(direction, end, finish);
+        var travel = Rotate(0, direction - yaw);
+        heading.Basis = Rotate(0, yaw);
+
+        float stride = (float)path.Stride * (1 - finish);
+        float gap = (float)path.Crossing;
+        float balance = Sin(Pi * gap);
+        float land = SmoothStep(.48f, .86f, gap) * (1 - SmoothStep(.86f, 1, gap));
+        float lean = -.15f - .18f * balance - .11f * land - .19f * Sin(finish * Pi);
+        lean = Lerp(lean, -.08f, finish);
+        float twist = -.12f * stride;
+        rotation = Rotate(lean, twist, -.052f * stride);
+        float bend = .055f + .085f * (1 - stride * stride) + .074f * land;
+        float hip = Lerp(pelvisHeight - bend * (1 - finish), .135f + (float)boat.Spec.SeatRise, seat);
+        hip += (float)path.Weight * row.Hull.Position.Y;
+        var shift = new Vector3(-.044f * stride, hip, 0);
+        body.Transform = new(rotation, shift - rotation.Y * pelvisHeight);
+        TransferSpine(lean, twist, -.21f * (1 - finish));
+
+        for (int i = 0; i < 2; i++)
+        {
+            int s = 2 * i - 1;
+            string side = i == 0 ? "l" : "r";
+            var step = path.Foot(i);
+            var ankle = travel * new Vector3(s * .124f, ankleHeight + (float)(step.Height - path.Height),
+                (float)(path.Along - step.Along));
+            // Follow the moving hull only with the foot that's aboard.
+            var point = row.Hull.ToLocal(heading.ToGlobal(ankle));
+            point.Y = (float)boat.Spec.Deck;
+            ankle.Y += (float)step.Hull * (row.Hull.ToGlobal(point).Y - point.Y);
+            ankle = ankle.Lerp(new Vector3(s * .14f, ankleHeight + (boat.Leaving ? 0 : row.Hull.Position.Y), s * .06f), finish);
+            PlaceFoot(i, side, ankle, (float)step.Pitch, seat, 0, boat);
+
+            float swing = s * stride;
+            var wrist = new Vector3(s * (.31f + .21f * balance),
+                1.02f + .2f * balance + .09f * swing, -.14f - .26f * swing);
+            // Put a hand beside the hip as the weight lowers onto the seat.
+            var support = new Vector3(s * .29f, .92f, -.04f);
+            wrist = wrist.Lerp(support, seat);
+            Arm(s, i, side, wrist, Rotate(-.12f, 0, s * (.35f + .47f * balance)), .06f * balance, .018f * swing);
+            PoseFingers(side, .68f + .17f * balance);
+        }
+    }
+
     private void Overboard(Rowing row)
     {
         tackle.Rod.Visible = false;
@@ -82,14 +135,7 @@ public sealed partial class Angler
             hip = Lerp(rise, deck + finish, turn) + .16f * Sin(Pi * turn) - heading.Position.Y;
         }
         body.Transform = new(rotation, Vector3.Up * hip - rotation.Y * pelvisHeight);
-        poseGlobal[bones["Root"]] = restGlobal[bones["Root"]];
-        SetGlobalDelta("pelvis", Rotate(-lean * .63f, -twist));
-        SetGlobalDelta("spine_01", Rotate(-lean * .24f, 0));
-        SetGlobalDelta("spine_02", Rotate(-lean * .1f, 0));
-        SetGlobalDelta("spine_03", Basis.Identity);
-        float look = -lean * .77f - (boat.Jumping ? .26f * load : .23f * pull);
-        SetGlobalDelta("neck_01", Rotate(look * .35f, 0));
-        SetGlobalDelta("head", Rotate(look, -twist));
+        TransferSpine(lean, twist, boat.Jumping ? -.26f * load : -.23f * pull);
 
         for (int i = 0; i < 2; i++)
         {
@@ -125,5 +171,17 @@ public sealed partial class Angler
             Arm(s, i, side, wrist, palm, .075f * contact, .02f * contact);
             PoseFingers(side, .86f - .34f * contact);
         }
+    }
+
+    private void TransferSpine(float lean, float twist, float gaze)
+    {
+        poseGlobal[bones["Root"]] = restGlobal[bones["Root"]];
+        SetGlobalDelta("pelvis", Rotate(-lean * .63f, -twist));
+        SetGlobalDelta("spine_01", Rotate(-lean * .24f, 0));
+        SetGlobalDelta("spine_02", Rotate(-lean * .1f, 0));
+        SetGlobalDelta("spine_03", Basis.Identity);
+        float look = -lean * .77f + gaze;
+        SetGlobalDelta("neck_01", Rotate(look * .35f, 0));
+        SetGlobalDelta("head", Rotate(look, -twist));
     }
 }

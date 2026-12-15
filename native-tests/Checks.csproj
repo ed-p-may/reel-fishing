@@ -18,6 +18,7 @@
     <Compile Include="../godot/DeepPass.cs" />
     <Compile Include="../godot/Discoveries.cs" />
     <Compile Include="../godot/Rowboat.cs" />
+    <Compile Include="../godot/BoardingPath.cs" />
     <Compile Include="../godot/Fleet.cs" />
     <Compile Include="../godot/Lake.cs" />
     <Compile Include="../godot/WaterMaps.cs" />

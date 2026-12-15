@@ -68,7 +68,7 @@ Start with **Life below the surface** to see how a summer trout layer meets the 
 
 ### Boats
 
-Press **E** to board the wooden rowboat at the starting dock. Use **W** to row forward, **S** to reverse, **A/D** to steer, and **Shift** to pull harder (or engage the outboard on motor rowboats). Right-drag to look from the side.
+Press **E** once to board from a dock or bank. Lincoln walks to the edge, steps across and takes his place. Allow about two seconds from the starting dock. Press **E** again near land to step ashore. Use **W** to row forward, **S** to reverse, **A/D** to steer, and **Shift** to pull harder (or engage the outboard on motor rowboats). Right-drag to look from the side.
 
 On the chart (**M**), point at white dots to see each boat's drive, stance, and draft. Gold squares mark docks. Boat locations shuffle on reload, with the single fast fish/ski boat moored at least 580 m from the starting dock.
 
@@ -151,7 +151,7 @@ A stride is the distance from one footfall to the next landing of that same foot
 
 #### Deferred character refinements
 
-- Check boarding from the fishing dock. Lincoln dips below the dock edge before reaching the rowboat. Compare the transition from dry land with climbing in from the water.
+- Check boot clearance on oblique approaches near pilings and seats. The step targets follow deck and bank heights without testing individual fittings.
 - Revisit the crank close-up. The fingers can still look cylindrical and overlap the handle internally. Try a lighter thumb-and-index grip and verify contact through a full crank revolution.
 - Check the low bend of the left elbow during the fish hold. Preserve contact with the fish's mouth throughout pickup and release.
 - Check finger contact on narrow gunwales. The climb opens both hands and braces the wrists against the rocking hull. The fingers still use a shared curl across hull shapes.

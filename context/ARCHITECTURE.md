@@ -78,7 +78,9 @@ Sound follows Lincoln’s position and camera bearing. The closest visible goose
 
 ## Boats and hand contact
 
-[WaterTransfer.cs](../godot/WaterTransfer.cs) blends from the current joint rotations at takeoff, entry, reboarding and recovery. The jump ends at foot contact with the lake. The pose continues down into the first swimming stroke while control resumes. For boarding from a swim, the controller and wrist targets share the same elliptical estimate of the gunwale. Extra distance extends only the approach. Transform handholds through the rocking hull before solving the arms. Dry pier transfers and wading retain the step animation.
+[BoardingPath.cs](../godot/BoardingPath.cs) samples the pier or bank toward the boat and lays out alternating footfalls on either side of the gap. It reverses the route for a departure. Both the walker and the rig use the same timed marks. Keep planted boots fixed on land and apply hull motion only to the portion of each step aboard. The crossing sets the heel of the boat. The last step blends into the pilot stance before the oars deploy. Waders use the step targets on the water return clock.
+
+[WaterTransfer.cs](../godot/WaterTransfer.cs) blends from the current joint rotations at takeoff, entry, reboarding and recovery. The jump ends at foot contact with the lake. The pose continues down into the first swimming stroke while control resumes. For boarding from a swim, the controller and wrist targets share the same elliptical estimate of the gunwale. Extra distance extends only the approach. Transform handholds through the rocking hull before solving the arms.
 
 During a sprint, [Angler.cs](../godot/Angler.cs) drives the grip from the stride phase with the elbow leading the wrist. [Tackle.cs](../godot/Tackle.cs) adds the delayed flex toward the tip. Keep this motion tied to the idle carry so it fades with pace and leaves line tension and casting alone.
 

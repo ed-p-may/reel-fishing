@@ -30,6 +30,7 @@ public sealed class Rowboat
     public bool Leaving { get; private set; }
     public bool Jumping { get; private set; }
     public bool Climbing => Transferring && !Leaving && player.Swim.Swimming;
+    public BoardingPath? Steps { get; private set; }
     public double LandingDepth { get; private set; }
     public bool DeepLanding => Jumping && LandingDepth > 1.33;
     public double RailRadius { get; private set; }
@@ -103,7 +104,7 @@ public sealed class Rowboat
             to = (X, Z, Spec.Deck);
         }
 
-        StartTransfer(player.Swim.Swimming ? 1.28 : .55 + Spec.Beam * .16);
+        StartTransfer();
         return "";
     }
 
@@ -121,13 +122,13 @@ public sealed class Rowboat
             to = (p.X, p.Z, 0);
             LandingDepth = depth;
             Jumping = true;
-            StartTransfer(JumpSeconds);
+            StartTransfer();
             return "";
         }
         return "Move into open water first";
     }
 
-    private void StartTransfer(double duration)
+    private void StartTransfer()
     {
         from = (player.X, player.Z, player.Feet);
         Stop();
@@ -137,10 +138,14 @@ public sealed class Rowboat
         Transferring = true;
         double approach = Yaw - TransferYaw;
         RailRadius = .5 / double.Hypot(Sin(approach) / Spec.Beam, Cos(approach) / Spec.Length);
+        var land = Leaving ? to : from;
+        Steps = Jumping || Climbing ? null : new BoardingPath(player, this, land.X, land.Z);
         // Spend additional time swimming in from the edge of boarding range.
         // Keep the lift and step over the gunwale at the same tempo.
         approachSeconds = Climbing ? Max(0, Remaining - RailRadius - 1.08) / 2.1 : 0;
-        transferDuration = duration;
+        // A wader already beside the hull uses the same return time as a swimmer.
+        transferDuration = Steps is { } path && player.Swim.Water == 0 ? path.Duration :
+            Jumping ? JumpSeconds : 1.28;
         elapsed = Progress = 0;
     }
 
@@ -151,14 +156,20 @@ public sealed class Rowboat
         Progress = approachSeconds > 0 && elapsed < approachEnd ? .35 * elapsed / approachEnd :
             Min(1, (elapsed - approachSeconds) / transferDuration);
         double f, lift;
-        if (Jumping)
+        if (Steps is { } steps)
+        {
+            steps.Advance(Progress * steps.Duration);
+            f = steps.Distance > 0 ? steps.Along / steps.Distance : 1;
+            lift = steps.Height;
+        }
+        else if (Jumping)
         {
             // Load the legs before launch. Feet follow a ballistic arc until splash.
             double flight = Clamp((Progress - Launch) / (1 - Launch), 0, 1);
             f = Ease(.1, 1, Progress);
             lift = (1 - flight) * (from.Feet + .5 * 9.81 * Pow(JumpSeconds * (1 - Launch), 2) * flight);
         }
-        else if (Climbing)
+        else
         {
             // Approach the rail, pull up outside it, then carry the hips over.
             double distance = double.Hypot(to.X - from.X, to.Z - from.Z);
@@ -169,18 +180,13 @@ public sealed class Rowboat
             f = distance > 0 ? travel / distance : 1;
             lift = Spec.Deck * Ease(.34, .76, Progress);
         }
-        else
-        {
-            f = Ease(Leaving && Seated ? .23 : 0, 1, Progress);
-            lift = from.Feet + (to.Feet - from.Feet) * f + (.13 + Spec.Deck * .16) * Sin(f * PI);
-        }
-        player.Ride(from.X + (to.X - from.X) * f, from.Z + (to.Z - from.Z) * f,
-            lift);
+        player.Ride(from.X + (to.X - from.X) * f, from.Z + (to.Z - from.Z) * f, lift);
         if (Progress < 1) return;
 
         player.Ride(to.X, to.Z, Jumping && !DeepLanding ? player.Floor(to.X, to.Z) : to.Feet);
         Aboard = !Leaving;
         if (Jumping) player.Yaw = TransferYaw;
+        Steps = null;
         Transferring = Leaving = Jumping = false;
         if (Aboard)
         {
@@ -207,6 +213,7 @@ public sealed class Rowboat
     {
         Stop();
         Aboard = Transferring = Leaving = Jumping = false;
+        Steps = null;
         Progress = 0;
     }
 

@@ -414,7 +414,7 @@ public sealed partial class Fishing
         if (!right) orbit *= Exp(-8 * dt);
         float angle = (float)player.Yaw + orbit;
         float progress = (float)boat.Progress;
-        if (boat.Jumping || boat.Climbing)
+        if (boat.Transferring && (!boat.Leaving || boat.Jumping))
         {
             float targetYaw = (float)(boat.Jumping ? boat.TransferYaw : boat.Yaw);
             angle = LerpAngle((float)player.Yaw, targetYaw, SmoothStep(.04f, 1, progress)) + orbit;

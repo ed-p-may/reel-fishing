@@ -20,8 +20,6 @@ public sealed class Rowing
     public float Twist { get; private set; }
     public float Lean { get; private set; }
     public float Roll { get; private set; }
-    public float Rail { get; private set; }
-    public float Contact { get; private set; }
     public bool PickingUpBlades { get; private set; }
 
     public Rowing(Node3D scene, Rowboat boat)
@@ -50,19 +48,24 @@ public sealed class Rowing
         var b = Boat;
         bool rowing = b.Aboard && cast.State == CastState.Idle;
         PickingUpBlades = rowing && Model.Shafts.Length != 0 && deploying < 1;
-        // A swimmer settles facing the stern before the blades deploy.
-        if (b.Climbing) stern = 1;
+        // Settle facing the stern before the blades deploy.
+        if (b.Transferring && !b.Leaving) stern = 1;
         else if (!b.Aboard || deploying >= 1) stern = 0;
         else if (!rowing || b.Boost) stern = Max(0, stern - 3.6f * dt);
         float progress = (float)b.Progress;
         float heel = -.095f * (float)(b.Turn * b.Speed / 16) * Sign((float)b.Travel);
-        Contact = 0;
-        if (b.Transferring && !b.Leaving)
+        if (b.Steps is { } steps)
+        {
+            float across = Sin((float)(b.TransferYaw - b.Yaw)) * (b.Leaving ? -1 : 1);
+            // The hull responds as the leading boot plants, then rights
+            // itself as Lincoln moves inboard or pushes away.
+            float load = SmoothStep(.28f, .95f, (float)steps.Crossing);
+            heel = .084f * across * Sin(Pi * load);
+        }
+        else if (b.Climbing)
         {
             float approach = (float)(b.Yaw - b.TransferYaw);
             heel = -.104f * Sin(approach) * Sin(progress * Pi);
-            Rail = (float)(b.RailRadius - b.Remaining);
-            Contact = SmoothStep(-1, -.46f, Rail) * (1 - SmoothStep(-.075f, .305f, Rail)) * SmoothStep(0, .28f, progress);
         }
         Roll = .025f * Sin(time * 1.78f) + heel;
         float bob = .028f * Sin(time * 1.65f);
@@ -80,6 +83,7 @@ public sealed class Rowing
         deploying = Clamp(deploying + dt * (rowing ? 1.8f : -4.6f), 0, 1);
         seated = Clamp(seated + dt * (b.Aboard && b.Seated ? 2.75f : -3.6f), 0, 1);
         if (b.Climbing && b.Seated) seated = Clamp((progress - .73f) / .27f, 0, 1);
+        if (b.Steps is { } walk && b.Seated) seated = (float)(b.Leaving ? 1 - walk.Start : walk.Finish);
         float working = SmoothStep(0, 1, deploying);
         Turn = Twist = 0;
         Wash[0] = Wash[1] = Vector3.Zero;

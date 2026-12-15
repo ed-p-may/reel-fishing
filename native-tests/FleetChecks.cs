@@ -62,6 +62,14 @@ internal static class FleetChecks
         Console.WriteLine("Fleet counts, 43 dock sites, 12 seeded launch grids, seven pilot checks, stances and hull sweep passed.");
     }
 
+    private static void FinishTransfer(Rowboat boat)
+    {
+        Check(boat.Steps is { Duration: > 0 and < 2.65 }, "Bounded dock crossing");
+        for (int i = 0; i < 160 && boat.Transferring; i++)
+            boat.Tick(1d / 60, 0, 0, false, 7);
+        Check(!boat.Transferring && boat.Steps == null, "Finish and clear foot targets");
+    }
+
     private static void Pilot(Lake lake, int index)
     {
         var cast = new Casting(lake);
@@ -85,7 +93,7 @@ internal static class FleetChecks
         cast.CancelInput();
         Expect(controller.Transfer() == "" && controller.Current == boat && controller.Transferring && !controller.ToggleSeat(),
             "Selected boat and stance during transfer");
-        Tick(1);
+        FinishTransfer(controller);
         Expect(controller.Aboard && !boat.Moored && controller.Seated == spec.Seated && walker.Feet == spec.Deck,
             "Boarding completed on correct deck with correct stance");
         Expect(controller.ToggleSeat() == spec.Adjustable && controller.Seated == (spec.Seated != spec.Adjustable),
@@ -109,11 +117,11 @@ internal static class FleetChecks
         Expect(controller.Hint == "Step ashore" && controller.Transfer() == "", "Safe reverse to exit");
         Tick(.12);
         Expect(((walker.X, walker.Z) == (boat.X, boat.Z)) == controller.Seated, "Seated departure pauses before crossing");
-        Tick(.9);
+        FinishTransfer(controller);
         Expect(!controller.Aboard && cast.OnDock(walker.X, walker.Z) && controller.Hint == "Board " + spec.Name,
             "Disembarking lands on pier within reboarding reach");
         Expect(controller.Transfer() == "", "Reboard");
-        Tick(1);
+        FinishTransfer(controller);
         Expect(controller.Aboard && controller.Seated == (spec.Seated != spec.Adjustable), "Stance persists while ashore");
 
         (boat.X, boat.Z, boat.Yaw) = (-150, -100, 0);
@@ -139,14 +147,14 @@ internal static class FleetChecks
         player.Ride(start.X, start.Z, .52);
         (kayak.X, kayak.Z, kayak.Yaw) = (opposite.X, opposite.Z, row.Yaw);
         Check(ride.Transfer() == "", "Board starting boat");
-        ride.Tick(1, 0, 0, false, 7);
+        FinishTransfer(ride);
         Check(ride.Current == row && ride.Aboard && ride.Transfer() == "", "Step back onto the shared pier");
-        ride.Tick(1, 0, 0, false, 7);
+        FinishTransfer(ride);
         Check(!ride.Aboard && cast.OnDock(player.X, player.Z), "Step ashore before changing boats");
         for (int i = 0; i < 60 && ride.Hint != "Board Kayak"; i++)
             player.Tick(1d / 60, 0, -1, false, false);
         Check(ride.Hint == "Board Kayak" && ride.Transfer() == "", "Board the nearer hull across the pier");
-        ride.Tick(1, 0, 0, false, 7);
+        FinishTransfer(ride);
         var parked = (row.X, row.Z);
         ride.Tick(.5, 1, 0, true, 7);
         Check(ride.Aboard && ride.Current == kayak && !kayak.Moored && !row.Moored &&
@@ -175,7 +183,7 @@ internal static class FleetChecks
         (obstacle.X, obstacle.Z, obstacle.Yaw) = (-150, -108, .42);
         player.Ride(dual.X + 3, dual.Z, .52);
         Check(controller.Transfer() == "", "Board the dual-console for the sweep test");
-        controller.Tick(1, 0, 0, false, 7);
+        FinishTransfer(controller);
         Check(controller.Current == dual && controller.Aboard &&
             controller.CanSail(dual.X, dual.Z, dual.Yaw, 7) &&
             controller.CanSail(dual.X, dual.Z - 17, dual.Yaw, 7), "Sweep endpoints must both clear");

@@ -31,6 +31,8 @@ X increases east, Z south. Coordinates, elevations and the start field `feet` (f
 
 ## Fleet and docks
 
+[RowboatChecks.cs](RowboatChecks.cs) follows the boot targets from dock and sloping bank in both directions at 30, 60 and 144 Hz. It also checks the longer hop at the first available landing on a return trip. In the exported app, compare the starting dock from the side and chase camera. Watch the approach, the split stance over the gap and the turn into the seat. Step back out and check that Lincoln rises before pushing off. Repeat from shore and on a standing boat.
+
 [SwimChecks.cs](SwimChecks.cs) checks push-off, splashdown, approach speed, bracing outside the rail and clearance before crossing at 30, 60 and 144 Hz. In the Mac app, watch **J** through the first full tread, then press **E** and follow both hands, the leading knee, trailing boot and return to the oars or rod. Compare a seated rowboat and a standing bass boat from the side and chase camera. For **Option + W**, include acceleration, a full stride and release. Check that the right palm stays on the handle through the backswing.
 
 Board and leave each of the [seven hull types](../context/BOATS.md). Test forward, reverse, steering, boost, one cast, landing and a return to the dock. Check oar and paddle grip, deployment, a full stroke and stowing. Test both stances on the fish/ski boat. Compare [rowboat departure](../context/GRAPHICS.md#performance-checks) at normal and increased load.
