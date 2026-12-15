@@ -1,11 +1,32 @@
 # Make fish catchable and lively
 
 - DATE: 2026-12-15
-- STATUS: Scoped
+- STATUS: In progress
 - AUTHOR: Claude
-- ISSUE: none (awaiting Ed's go; related [catch-rate validation](https://github.com/ed-p-may/reel-fishing/issues/7))
+- ISSUE: none (related [catch-rate validation](https://github.com/ed-p-may/reel-fishing/issues/7))
 
-Diagnosis and proposal. No game code has changed.
+All three phases are built and tested, and wait for Ed's play test. [Results](#results) come first. The diagnosis below describes the game before the change.
+
+## Results
+
+Beginner, start dock / lakewide, from 12 and 17 sessions. "Saved" is Dec 14, 11 pm. Speeds are for fish visible from above.
+
+| Conditions | Bites per cast before | Bites per cast now | Bite within 5 min now |
+| --- | --- | --- | --- |
+| Saved, 11 pm | 0.00 / 0.00 | 0.11 / 0.12 | 75% / 71% |
+| Saved, noon | 0.02 / 0.07 | 0.20 / 0.27 | 100% / 82% |
+| May noon | 0.07 / 0.11 | 0.39 / 0.32 | 100% / 82% |
+| Jul noon | 0.09 / 0.09 | 0.32 / 0.21 | 100% / 76% |
+| Jul 8 pm | 0.03 / 0.04 | 0.33 / 0.23 | 100% / 94% |
+| Oct noon | 0.07 / 0.12 | 0.27 / 0.35 | 75% / 94% |
+| Oct 7 pm | 0.00 / 0.01 | 0.06 / 0.15 | 58% / 82% |
+
+- **Target met** at midday in every season except May at the start dock, which is a little easier. At 60 steps per second the saved night gives 0.07 / 0.13.
+- **Movement**: on the saved night 19% of visible fish swim under 5 cm/s, down from 93%. Median speed rose from 1.5 to 7 cm/s. July speed and drift for the visible group are about the same as before. Perch, crappie and trout travel further.
+- **Field book**: suggestions now rank species by the chance that a school holds at the spot. At the start dock on the saved night that plan went from 0.00 to 0.09 bites per cast.
+- **Not done**: no extra winter fish near the start dock. The target was met without them, and adding them would change the seasonal census and maps.
+- **Fixtures recaptured**: night activity (F0, F1), one trout position and the July dock replays. Every other census hash, the trout turn and the seasonal maps are unchanged.
+- **Cost**: a weather refresh takes 4.3 ms, up from 3.4 ms. A normal frame is about the same.
 
 ## Method
 
