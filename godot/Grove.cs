@@ -9,7 +9,7 @@ public sealed class Grove(Lake lake, Shore paint)
 {
     private readonly record struct Tree(Vector3 Base, int Variety, float Height, float Span, float Angle, Color Tint);
     private readonly Dictionary<Vector2I, List<Tree>> trees = new();
-    private readonly Dictionary<Vector2I, List<Herb>> patches = new();
+    private readonly Dictionary<Vector2I, (List<Herb> Herbs, List<Shore.ClusterMember> Edge)> patches = new();
     private readonly record struct Herb(int Kind, Vector3 Point, float Size, float Angle, Color Tint);
     private readonly Dictionary<(string, int), Batch> batches = new();
     private Vector2I last = new(int.MaxValue, 0);
@@ -120,9 +120,20 @@ public sealed class Grove(Lake lake, Shore paint)
         for (int z = -4; z <= 4; z++)
         {
             var key = center + new Vector2I(x,z);
-            if (!patches.TryGetValue(key, out var patch)) patches[key] = patch = Patch(key, winter);
-            foreach (var a in patch)
+            if (!patches.TryGetValue(key, out var patch))
+                patches[key] = patch = (Patch(key, winter), Shore.Waterline(lake, key.X, key.Y));
+            foreach (var a in patch.Herbs)
                 batches[("herb", a.Kind)].Put(a.Point, a.Angle, a.Size * 1.65f, a.Size, a.Tint);
+            foreach (var a in patch.Edge)
+            {
+                // Allow a full 4 m cell diagonal between buffer uploads.
+                if (new Vector2(eye.X-a.X,eye.Z-a.Z).LengthSquared() > 36*36) continue;
+                var tint = a.Rush ? (winter ? new Color("b79363") :
+                    new Color("527346").Lerp(new Color("b3ae53"), a.Shade)) :
+                    new Color("727578").Lerp(new Color("9a8067"), a.Shade);
+                batches[(a.Rush ? "rush" : "cobble", 0)].Put(new(a.X,a.Y,a.Z), a.Angle, a.Width,
+                    a.Height * (winter && a.Rush ? .7f : 1), tint.SrgbToLinear() * (.72f + .35f*a.Shade));
+            }
         }
         foreach (var batch in batches.Values) batch.Upload();
     }

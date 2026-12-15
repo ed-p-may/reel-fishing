@@ -10,6 +10,7 @@ public sealed class Shoreline
 {
     private readonly Node3D root = new() { Name = "Shoreline" };
     private readonly Dictionary<(string, int), ShaderMaterial> materials = new();
+    private readonly List<ShaderMaterial> waterline = new();
     private readonly List<(ShaderMaterial Mat, Texture2D Summer, Texture2D Winter)> deciduous = new();
     private readonly Grove grove;
     private int month;
@@ -63,7 +64,11 @@ public sealed class Shoreline
                     mat.SetShaderParameter("slate", Map("roof_slates_02"));
                     mat.SetShaderParameter("stone", Map("old_stone_wall"));
                 }
-                if (kind == "rock") mat.SetShaderParameter("stone", Map("lichen_rock"));
+                if (kind == "rock")
+                {
+                    mat.SetShaderParameter("stone", Map("lichen_rock"));
+                    waterline.Add(mat);
+                }
                 if (kind is "stem" or "branch" or "landmark") mat.SetShaderParameter("bark", Map("bark_brown_02"));
             }
             if (count == 0)
@@ -77,6 +82,99 @@ public sealed class Shoreline
             node.Buffer = transforms;
         }
         if (data.BaseStream.ReadByte() != -1) throw new InvalidDataException("Unexpected extra scenery records");
+        foreach (var (kind, mesh, style) in new[] { ("cobble", Cobble(), 8), ("rush", Rush(), 14) })
+        {
+            var mat = new ShaderMaterial { Shader = shader };
+            mat.SetShaderParameter("style", style);
+            mat.SetShaderParameter("waterline", true);
+            if (kind == "cobble") mat.SetShaderParameter("stone", Map("lichen_rock"));
+            materials.Add((kind, 0), mat);
+            waterline.Add(mat);
+            grove.Register(kind, 0, Add(kind, mesh, mat, 0));
+        }
+    }
+
+    // Rounded shoulders, a sloping crown and an embedded base.
+    private static ArrayMesh Cobble()
+    {
+        using var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        Vector3 Point(int i, int ring)
+        {
+            float a = Mathf.Tau * (i % 8) / 8;
+            float r = (ring switch { 0 => .67f, 1 => 1f, 2 => .78f, _ => .39f }) *
+                (1 + .105f*Mathf.Sin(3*a) + .06f*Mathf.Cos(5*a));
+            float y = ring switch { 0 => -1, 1 => .07f, 2 => .66f, _ => .91f };
+            return new(r*Mathf.Cos(a) + .15f*y, y + .12f*Mathf.Sin(a+.45f), .74f*r*Mathf.Sin(a));
+        }
+        void Face(Vector3 a, Vector3 b, Vector3 c)
+        {
+            tool.SetNormal((c-a).Cross(b-a).Normalized());
+            tool.AddVertex(a); tool.AddVertex(b); tool.AddVertex(c);
+        }
+        for (int i = 0; i < 8; i++)
+        {
+            for (int j = 0; j < 3; j++)
+            {
+                Face(Point(i,j), Point(i+1,j), Point(i,j+1));
+                Face(Point(i,j+1), Point(i+1,j), Point(i+1,j+1));
+            }
+            Face(Point(i,3), Point(i+1,3), new(.13f,.99f,0));
+            Face(Point(i+1,0), Point(i,0), Vector3.Down);
+        }
+        tool.Index();
+        return tool.Commit();
+    }
+
+    private static ArrayMesh Rush()
+    {
+        using var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        for (int i = 0; i < 17; i++)
+        {
+            float a = i*2.4f, reach = .16f + .79f*i/16;
+            var outwards = new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+            var side = outwards.Cross(Vector3.Up);
+            float h = 1 - .46f*reach + .13f*Mathf.Sin(i*1.7f);
+            void Tip(float t, float edge)
+            {
+                float light = .12f + .76f*t + .082f*edge + .09f*Mathf.Sin(4*a)*t;
+                tool.SetColor(new Color(light, light, light*.83f));
+                tool.SetUV(new Vector2(i,0));
+                tool.SetNormal((outwards + Vector3.Up*t).Normalized());
+                tool.AddVertex(outwards*(.07f + reach*t*t) + side*edge*.039f*(1-t*t)
+                    + Vector3.Up*(h*t - .09f - .24f*reach*Mathf.Pow(t,4)));
+            }
+            for (int j = 0; j < 4; j++)
+            {
+                float t = j*.25f;
+                Tip(t,-1); Tip(t,1); Tip(t+.25f,-1);
+                if (j < 3) { Tip(t+.25f,-1); Tip(t,1); Tip(t+.25f,1); }
+            }
+        }
+        // One slender stalk and a cinnamon seed head on the taller stands.
+        // The shader selects stands by position so every blade shares the same wind.
+        foreach (var (bottom, top, radius, tint) in new[] {
+            (-.08f, 1.22f, .014f, new Color(.8f,.71f,.48f)),
+            (.93f, 1.15f, .043f, new Color(.59f,.21f,.16f)) })
+        {
+            tool.SetColor(tint);
+            tool.SetUV(Vector2.Up);
+            void Stem(int i, float y)
+            {
+                float a = i*Mathf.Tau/5;
+                var n = new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                tool.SetNormal(n);
+                tool.AddVertex(n*radius + new Vector3(.17f*y,y,-.06f*y));
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                Stem(i,bottom); Stem(i+1,bottom); Stem(i,top);
+                Stem(i,top); Stem(i+1,bottom); Stem(i+1,top);
+            }
+        }
+        tool.Index();
+        return tool.Commit();
     }
 
     private static Texture2D Map(string name) => GD.Load<Texture2D>($"res://data/{name}.webp")
@@ -129,7 +227,7 @@ public sealed class Shoreline
                 "bank" or "bramble" => 145, "garden" or "rock" => 224, "trail" when count > 1 => 315,
                 "sign" => 175, "house" => 2030, _ => 0 },
             ExtraCullMargin = kind is "tree" or "hills" ? 38 : 1,
-            CastShadow = kind is "site" or "landmark" or "leaves" or "stem" or "spray" or "branch"
+            CastShadow = kind is "site" or "landmark" or "leaves" or "stem" or "spray" or "branch" or "rush" or "cobble"
                 ? GeometryInstance3D.ShadowCastingSetting.DoubleSided : GeometryInstance3D.ShadowCastingSetting.Off };
         root.AddChild(node);
         return batch;
@@ -150,9 +248,11 @@ public sealed class Shoreline
         }
     }
 
-    public void Frame(Vector3 eye, bool wet)
+    public void Frame(Vector3 eye, bool wet, float time)
     {
         root.Visible = !wet || eye.Y > -1.5f;
-        if (root.Visible) grove.Frame(eye, month);
+        if (!root.Visible) return;
+        foreach (var mat in waterline) mat.SetShaderParameter("time", time);
+        grove.Frame(eye, month);
     }
 }

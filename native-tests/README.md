@@ -39,6 +39,8 @@ For a Mac replay, try normal, narrow and full-screen windows. At the dock press 
 
 ## Shoreline checks
 
+The suite checks that waterline clusters repeat on revisits, meet the rendered bed, include emergent and submerged details and keep access lanes clear. On Metal, watch a wave rise and recede past the same stone. Compare the wet edge, reflections and submerged detail, then cross the surface and return. Check the open beach, ramp, a rocky bank and winter rushes.
+
 For new scenery check joinery, trail risers, porch returns, stone clearance, planting exclusions and slab joints visually. The Mac suite checks the resulting placements and movement. A headless export reads every mesh, transform group and painted atlas. For a new bake, also compare the dock, both approaches, sheds, beach rail, picnic furniture, terrace foundations and shadows on Metal. Travel across the tree and ground-cover transitions in both directions. Revisit a summer flower patch after viewing open water and the same site in winter. Check that visitor motors and bird calls stop on mute and after leaving the area.
 
 ## Water reference

@@ -78,11 +78,32 @@ void fragment(){
   bedTint*=.44+grain*.85+(.062-.05*mud)*sandbar;
  }
  vec3 terrain=submerged?bedTint:land;
- if(submerged && h>-.85 && distance(site.xz,vec2(-489.,-728.4))<10.)
+ bool ramp=distance(site.xz,vec2(-489.,-728.4))<10.;
+ if(submerged && h>-.85 && ramp)
     terrain=mix(terrain,land,smoothstep(-.85,.0,h));
  float lit=max(0.0,dot(normalize(wn),sun));
  terrain*=0.8+0.49*lit;
- terrain*=0.74+0.26*smoothstep(0.05,0.24,abs(h));
+ float fade=1.-smoothstep(18.,34.,distance(CAMERA_POSITION_WORLD.xz,wp.xz));
+ float damp=.74+.26*smoothstep(.05,.24,abs(h));
+ if(!topo && h> -1.4 && h<.28 && fade>0. && all(lessThanEqual(abs(site.xz),halfLake))){
+   float wash=shore_swell(wp.xz);
+   float grit=texture(beach,wp.xz*.61).r;
+   float stone=texture(wash_map,wp.xz*.76).r;
+   float sand=smoothstep(.25,.77,-UV.x);
+   float patches=value_noise(wp.xz*1.14);
+   float gravel=mix(.60+1.38*stone,.72+.69*grit,max(sand,.73*smoothstep(.38,.8,patches)));
+   float band=smoothstep(-1.4,-.47,h)*(1.-smoothstep(.04,.13+.1*patches,h));
+   vec3 bed=mix(vec3(.52,.446,.328),vec3(.82,.72,.56),sand)*gravel;
+   if(h<0. && CAMERA_POSITION_WORLD.y>0.){
+     vec2 slope=sun.xz/sqrt(1.78-dot(sun.xz,sun.xz));
+     bed*=mix(vec3(1.),vec3(.55,.84,.96),smoothstep(.01,.65,-h));
+     bed*=1.+.29*caustic(wp.xz-h*slope,-h)*sunlight*(1.-cloud)*smoothstep(.02,.21,-h);
+   }
+   if(!ramp) terrain=mix(terrain,bed,band*fade);
+   float stain=.68+.14*smoothstep(.0,.035,h-wash)+.18*smoothstep(.055,.14+.1*patches,h);
+   damp=mix(damp,stain,fade*smoothstep(-.7,-.18,h));
+ }
+ terrain*=damp;
  float mist=length(CAMERA_POSITION_WORLD-wp)*(0.000327+0.00015*cloud+0.00067*rain+(foggy?0.002:0.0));
  vec3 haze=mix(vec3(0.776,0.855,0.874),vec3(1.0,0.84,0.686),dusk*0.63);
  haze=mix(vec3(0.145,0.224,0.361),haze,day);

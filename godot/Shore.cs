@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using static System.Math;
@@ -91,6 +92,46 @@ public sealed class Shore
         int i = b * Width + a;
         double Row(int k) => Roads[k] + (Roads[k + 1] - Roads[k]) * (u - a);
         return (Row(i) * (1 - v + b) + Row(i + Width) * (v - b)) / 42.5 - 3;
+    }
+
+    public readonly record struct ClusterMember(bool Rush, float X, float Y, float Z,
+        float Width, float Height, float Angle, float Shade);
+
+    // A cluster belongs to its seed's 8 m tile, even where it spills across a seam.
+    // Sample each root separately on the rendered triangles, including the two fine patches.
+    public static List<ClusterMember> Waterline(Lake lake, int column, int row)
+    {
+        var items = new List<ClusterMember>();
+        var rng = new Random(unchecked(column * 83492791 ^ row * 297121507 ^ 6151));
+        float Rand() => rng.NextSingle();
+        float Bed(float x, float z) => (float)(Lake.InPatch(x,z)
+            ? Lake.TriangleHeight(x,z,.5,lake.Grade) : lake.Grade(x,z));
+        for (int i = 0; i < 52; i++)
+        {
+            float a = (column + Rand()) * 8, b = (row + Rand()) * 8;
+            float level = Bed(a,b);
+            if (level is < -.54f or > .21f) continue;
+            // Long pockets of sedge, broken by cobble bars and open gaps.
+            double cover = .45 + .27*Sin(.71*a + .38*b) + .3*Cos(.29*a - .77*b);
+            bool rush = Rand() < cover && level > -.36f;
+            float size = Rand();
+            int count = rush ? 4 : 7;
+            for (int j = 0; j < count; j++)
+            {
+                float direction = MathF.Tau * Rand(), spread = j == 0 ? 0 : .18f + .74f*Rand();
+                float x = a + MathF.Cos(direction)*spread, z = b + MathF.Sin(direction)*spread;
+                float y = j == 0 ? level : Bed(x,z);
+                if (y is < -.54f or > .21f || (rush && y is < -.36f or > .12f)) continue;
+                if (lake.OnDock(x,z) || WaterMaps.InSwimArea(x,z) || (z > 900 && Clearing(x,z))) continue;
+                if (Math.Abs(x + 489) < 12 && Math.Abs(z + 728.4) < 12 &&
+                    Abs((x+489)*Cos(1.855) + (z+728.4)*Sin(1.855)) < 6.1) continue;
+                float scale = j == 0 ? 1 : .19f + .63f*Rand();
+                float width = rush ? .22f + size*.23f : .057f + .34f*size*size;
+                float height = rush ? .29f + .64f*size : width*(.46f + .45f*Rand());
+                items.Add(new(rush,x,y,z,width*scale,height*scale,MathF.Tau*Rand(),Rand()));
+            }
+        }
+        return items;
     }
 
     public bool OpenGround(double x, double z)

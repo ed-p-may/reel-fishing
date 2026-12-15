@@ -11,22 +11,6 @@ void vertex() {
     POSITION = vec4(VERTEX.xy, 1.0, 1.0);
 }
 
-float caustic(vec2 p,float depth){
-  vec2 uv=p*1.64+0.22*sin(p.yx*3.2+time*0.6)+0.16*sin(p*4.6-time*0.87);
-  vec2 nearest=vec2(8.0);
-  for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){
-    vec2 cell=vec2(float(x),float(y));
-    float phase=6.28*lake_hash(floor(uv)+cell);
-    vec2 delta=fract(uv)-cell-0.5-0.35*sin(vec2(phase,phase*3.0)+time*0.86);
-    float r=dot(delta,delta);
-    nearest.y=min(nearest.y,max(nearest.x,r));
-    nearest.x=min(nearest.x,r);
-  }
-  float width=0.047+0.012*depth;
-  float gap=sqrt(nearest.y)-sqrt(nearest.x);
-  return exp(-gap/width)*(0.52+0.48*value_noise(uv+time*0.25));
-}
-
 vec3 rainChop(vec3 col,vec2 p,vec2 swell,float crest,float cap,float glint,float d,vec3 tint,float strengthMix){
   vec2 grid=p*3.7+swell*0.34+0.11*vec2(glint,crest);
   float drop=lake_hash(floor(grid));

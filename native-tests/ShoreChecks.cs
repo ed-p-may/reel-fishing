@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using static System.Math;
 
 internal static class ShoreChecks
@@ -45,6 +46,34 @@ internal static class ShoreChecks
         Check(!shore.OpenGround(109,988) && !shore.OpenGround(108,984) && !shore.OpenGround(60,942),
             "Grass on Town Beach pavement or sand");
         Check(shore.OpenGround(-1080,550), "Open meadow lost its ground cover");
+
+        int stones = 0, reeds = 0, buried = 0;
+        foreach (var site in new[] { ramp, lake.Docks[0], lake.Docks[1], new Dock(55,939,-.64) })
+        for (int i = -2; i <= 2; i++)
+        for (int j = -2; j <= 2; j++)
+        {
+            int col = (int)Floor(site.X/8)+i, row = (int)Floor(site.Z/8)+j;
+            var patch = Shore.Waterline(lake,col,row);
+            Check(patch.SequenceEqual(Shore.Waterline(lake,col,row)), "Waterline moved on revisit");
+            foreach (var item in patch)
+            {
+                float x = item.X, z = item.Z;
+                double bed = Lake.InPatch(x,z) ? Lake.TriangleHeight(x,z,.5,lake.Grade) : lake.Grade(x,z);
+                Check(Abs(item.Y-bed) < .0001 && bed is >= -.541 and <= .211, "Floating waterline detail");
+                Check(!lake.OnDock(x,z) && !WaterMaps.InSwimArea(x,z), "Waterline blocked a dock or swim lane");
+                double side = (x-ramp.X)*Cos(ramp.Yaw) + (z-ramp.Z)*Sin(ramp.Yaw);
+                double along = (x-ramp.X)*Sin(ramp.Yaw) - (z-ramp.Z)*Cos(ramp.Yaw);
+                Check(Abs(side) > 5.6 || Abs(along) > 9, "Waterline blocked the ramp");
+                if (bed >= 0) continue;
+                if (bed + item.Height < 0) buried++;
+                else if (bed + .7*item.Height > 0)
+                {
+                    if (item.Rush) reeds++;
+                    else stones++;
+                }
+            }
+        }
+        Check(stones > 0 && reeds > 0 && buried > 0, "Missing emergent or submerged detail");
 
         foreach (var start in new[] { lake.RampStart, lake.BeachStart })
         {

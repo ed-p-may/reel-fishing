@@ -3,11 +3,39 @@ render_mode unshaded, cull_disabled, fog_disabled;
 
 #include "res://LakeLight.gdshaderinc"
 varying vec3 wp;
+varying vec2 shore_slope;
 uniform vec3 swimmer;
 uniform vec4 strokes[16];
 instance uniform bool fine = false;
+uniform vec2 halfLake;
+uniform sampler2D bathy : filter_linear, repeat_disable;
+uniform sampler2D depthMap : hint_depth_texture, filter_nearest, repeat_disable;
+float bed_depth(vec2 p) {
+ return dot(textureLod(bathy,(p*0.5+750.5)/1501.0,0.0).rg,vec2(256.0,1.0))*2.55;
+}
 void vertex(){
+ if(!fine){
+  vec2 q=VERTEX.xz/halfLake;
+  vec2 center=clamp(round(CAMERA_POSITION_WORLD.xz/0.375)*0.375,36.0-halfLake,halfLake-36.0);
+  VERTEX.xz=mix(center+round(q*96.0)*0.375,VERTEX.xz,step(vec2(0.999),abs(q)));
+ }
  wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
+ // Leave the swimmer seam flat, and settle to datum before the eye crosses it.
+ float strength=(1.0-smoothstep(21.0,34.0,distance(CAMERA_POSITION_WORLD.xz,wp.xz)))
+     *smoothstep(0.08,0.34,CAMERA_POSITION_WORLD.y);
+ if(swimmer.z>0.0){
+  vec2 delta=abs(wp.xz-swimmer.xy);
+  strength*=smoothstep(4.6,6.8,max(delta.x,delta.y));
+ }
+ shore_slope=vec2(0.);
+ if(strength>0.0){
+  strength*=1.0-smoothstep(0.32,1.35,bed_depth(wp.xz));
+  float rise=shore_swell(wp.xz)*strength;
+  vec2 tilt=cos(shore_phase(wp.xz))*vec2(1.,.54);
+  shore_slope=-(vec2(1.63,.83)*tilt.x+vec2(-1.16,2.71)*tilt.y)*strength*(.024+.021*wind);
+  VERTEX.y+=rise;
+  wp.y+=rise;
+ }
  if(fine){
   float lift=0.0;
   for(int i=0;i<16;i++){
@@ -23,7 +51,6 @@ void vertex(){
 
 uniform sampler2D mirror : filter_linear, repeat_disable;
 uniform sampler2D growth : filter_linear, repeat_disable;
-uniform sampler2D bathy : filter_linear, repeat_disable;
 uniform bool topo;
 uniform vec4 launch;
 uniform float runoff;
@@ -135,6 +162,7 @@ void fragment(){
  foam+=rain*0.26*(1.0-far)*exp(-abs(length(dr)-t*0.48)*53.0)*(1.0-t);
  slope+=rain*(1.0-far)*dr*cos((length(dr)-t*0.48)*56.0)*exp(-abs(length(dr)-t*0.48)*14.0)*(1.0-t);
  }
+ slope+=shore_slope*.66;
  vec3 normal=normalize(vec3(slope.x,1.0,slope.y));
  vec3 refl=reflect(-v,normal);
  float fres=pow(1.0-clamp(dot(v,normal),0.0,1.0),3.0);
@@ -159,9 +187,7 @@ void fragment(){
  col=mix(col,vec3(0.78,0.94,0.96)*(0.52+0.48*day),clamp(foam*(0.21+1.09*smoothstep(0.33,0.74,bubbles)),0.0,0.85));
  float steam=smoothstep(26.0,250.0,dist)*exp(-dist*0.0013)*(0.4+value_noise(p*0.02+time*0.032))*(0.12+0.26*dusk);
  col=mix(col,mix(vec3(0.34,0.465,0.57),vec3(1.0,0.894,0.737),day),steam);
- float shallow=dot(texture(bathy,(wp.xz*0.5+750.5)/1501.0).rg,vec2(256.0,1.0))*2.55;
- float lap=1.0-smoothstep(0.0,0.12,abs(shallow-0.076-0.038*sin(time*1.4+1.5*wp.x+0.84*wp.z)));
- col=mix(col,vec3(0.86,0.93,0.89)*(0.3+0.61*day),0.35*lap*smoothstep(0.23,0.66,bubbles)*(1.0-far));
+ float shallow=bed_depth(p);
  float green=texture(growth,(wp.xz+1500.0)/3000.0).r;
  float tendrils=smoothstep(0.32,0.74,value_noise(p*1.48+slope)*0.58+value_noise(p*0.34)*0.42);
  col=mix(col,vec3(0.12,0.255,0.115)*(0.25+day*0.75),green*(0.26+0.53*tendrils)*(1.0-smoothstep(14.0,118.0,dist)));
@@ -173,6 +199,21 @@ void fragment(){
    col=mix(col,vec3(0.32,0.248,0.128)*(0.26+0.74*day),plume*(0.68-0.45*fres));
  }
  float opacity=clamp(0.56+0.5*fres+0.26*smoothstep(2.0,13.0,dist)+glitter+foam*0.5,0.44,1.0);
+ // Use the actual ray to the first solid surface. This also finds a rock
+ // or pier post between survey samples, without painting a fixed contour.
+ float bank=(1.0-smoothstep(15.0,38.0,dist))*(1.0-smoothstep(0.75,1.65,shallow));
+ if(bank>0.0){
+  float depth=textureLod(depthMap,SCREEN_UV,0.0).r;
+  vec4 eye=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.0-1.0,depth,1.0);
+  float path=max(0.0,length(eye.xyz)/max(eye.w,0.000001)-dist);
+  float thin=bank*(1.0-smoothstep(0.12,1.85,path));
+  float thin_film=0.14+0.52*fres+0.25*smoothstep(0.0,1.05,path);
+  opacity=mix(opacity,min(opacity,thin_film+foam*0.54+glitter),thin);
+  float edge=1.0-smoothstep(0.008,0.078+0.065*bubbles,path);
+  float lace=edge*thin*smoothstep(0.31,0.77,bubbles)*(0.28+0.54*smoothstep(-0.02,0.045,wp.y));
+  col=mix(col,vec3(0.81,0.91,0.85)*(0.24+0.76*day),lace);
+  opacity=mix(opacity,0.83,lace);
+ }
  opacity=mix(opacity,1.0,0.7*plume);
  // Keep the first submerged ribs visible through the launch shallows.
  vec2 delta=p-launch.xy;

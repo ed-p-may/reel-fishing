@@ -42,7 +42,11 @@ public sealed class LakeView
         Add(new SphereMesh { Radius = 13000, Height = 26000 }, sky, 1, out _);
         var size = new Vector2(WaterMaps.Width, WaterMaps.Length);
         ground.SetShaderParameter("halfLake", size / 2);
-        Add(new PlaneMesh { Size = size }, water, 2, out surface);
+        // The outside row spans the lake. Inside it Water.gdshader keeps a
+        // 37.5 cm grid snapped to world coordinates around the camera.
+        water.SetShaderParameter("halfLake", size / 2);
+        Add(new PlaneMesh { Size = size, SubdivideWidth = 191, SubdivideDepth = 191 }, water, 2, out surface);
+        surface.ExtraCullMargin = .2f;
         Add(new QuadMesh { Size = new Vector2(2, 2) }, below, 2, out dive);
         dive.ExtraCullMargin = 16384;
         dive.Visible = false;
@@ -223,7 +227,8 @@ public sealed class LakeView
         age += delta;
         var p = camera.GlobalPosition;
         bool wet = WaterMaps.Submerged(p.X, p.Y, p.Z);
-        shore.Frame(p, wet);
+        ground.SetShaderParameter("time", (float)time);
+        shore.Frame(p, wet, (float)time);
         world?.Frame(p, wet, month, (float)delta);
         if (world != null)
         {
