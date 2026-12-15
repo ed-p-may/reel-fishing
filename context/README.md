@@ -4,7 +4,7 @@ Reel Fishing is a Godot 4.8 C# game for Apple Silicon Macs. The project uses .NE
 
 ## Where to start
 
-- For a fresh checkout, follow [Mac setup](TECH-STACK.md#mac-build). Run `tools/mac.sh test` for simulation checks or `tools/mac.sh run` to import and play.
+- For a fresh checkout, follow [Mac setup](TECH-STACK.md#mac-build). Double-click [Play.command](../Play.command) to play from source. Run `tools/mac.sh test` for simulation checks.
 - For gameplay, start at [Bowl.tscn](../godot/Bowl.tscn), [Bowl.cs](../godot/Bowl.cs) and [Fishing.cs](../godot/Fishing.cs). For a specific mechanic, use the [architecture map](ARCHITECTURE.md).
 - Edit [runtime inputs](../data/) and [Blender sources](../assets/) in place. The generated `godot/data/` is disposable. The [coverage guide](../native-tests/README.md) distinguishes automated checks from play tests.
 - For current work, read [planning status](../planning/STATUS.md). The archive records completed work. Its commands, tool versions and evidence apply to those builds.

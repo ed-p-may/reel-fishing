@@ -20,20 +20,43 @@ case "${1:-}" in
   *) echo "Usage: tools/mac.sh {import|test|run|export|package|ecology|catches}" >&2; exit 2 ;;
 esac
 
+inputs=(
+  data/{shore,bowl,hills,cover,sentinel}.bin data/gis.json
+  data/{lincoln,angling,boats,relics}.glb data/sounds.{json,mp3}
+  data/land/{lichen_rock,grass_ground,asphalt_02,forest_leaves_02,sandy_gravel,river_small_rocks,old_stone_wall,roof_slates_02,bark_brown_02}.webp
+  data/materials/ash.webp
+)
+
+if [[ "$1" == import || "$1" == run ]]; then
+  if [[ ! -x "$engine" || "$("$engine" --version)" != 4.8.stable.mono.* ]]; then
+    echo "Set GODOT_DOTNET to the Godot 4.8 .NET executable" >&2
+    exit 1
+  fi
+  # Always build current C#. Only the seasonal survey needs code in the import key.
+  dotnet build godot/ReelFishing.csproj
+  stamp=godot/.godot/play-inputs
+  key=$(shasum -a 256 "${inputs[@]}" tools/mac.sh godot/reader/*.webp godot/project.godot \
+    native-tests/{Checks.csproj,Seasonal.cs} godot/{Casting,Ecology,FieldBook,Lake,Population,Solar,WaterColumn,WaterMaps,Weather}.cs)
+  # Also detect missing or replaced staging files and editor imports.
+  play_manifest() {
+    echo "$key"
+    stat -f '%N %z %m' godot/data/* godot/.godot/imported/*
+  }
+  if [[ "$1" == run && -s "$stamp" ]] && play_manifest | cmp -s - "$stamp"; then
+    echo "Starting Reel Fishing with current lake data."
+    exec "$engine" --path godot
+  fi
+  echo "Preparing lake data and importing game assets..."
+fi
+
 mkdir -p dist
 work=$(mktemp -d "$root/dist/.mac.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/data"
-for file in shore.bin bowl.bin hills.bin cover.bin sentinel.bin gis.json lincoln.glb angling.glb boats.glb relics.glb sounds.json sounds.mp3; do
-  cp "data/$file" "$work/data/"
-  cmp "data/$file" "$work/data/$file"
+for file in "${inputs[@]}"; do
+  cp "$file" "$work/data/"
+  cmp "$file" "$work/data/${file##*/}"
 done
-for surface in lichen_rock grass_ground asphalt_02 forest_leaves_02 sandy_gravel river_small_rocks old_stone_wall roof_slates_02 bark_brown_02; do
-  cp "data/land/$surface.webp" "$work/data/"
-  cmp "data/land/$surface.webp" "$work/data/$surface.webp"
-done
-cp data/materials/ash.webp "$work/data/"
-cmp data/materials/ash.webp "$work/data/ash.webp"
 # Lincoln's vertex-colored clothing has no UVs or normal maps. Asking
 # the importer to synthesize tangents for those surfaces is an error.
 printf '[remap]\nimporter="scene"\n\n[params]\nmeshes/ensure_tangents=false\n' > "$work/data/lincoln.glb.import"
@@ -42,17 +65,13 @@ cp "$work/data/lincoln.glb.import" "$work/data/boats.glb.import"
 cp "$work/data/lincoln.glb.import" "$work/data/relics.glb.import"
 dotnet run --project native-tests -- "$work/data"
 if [[ "$1" == import || "$1" == run ]]; then
-  if [[ ! -x "$engine" || "$("$engine" --version)" != 4.8.stable.mono.* ]]; then
-    echo "Set GODOT_DOTNET to the Godot 4.8 .NET executable" >&2
-    exit 1
-  fi
   # Only editor imports replace this directory and regenerate its .import files.
   if [[ -d godot/data ]]; then mv godot/data "$work/old-data"; fi
   mv "$work/data" godot/data
-  dotnet build godot/ReelFishing.csproj
   # Let the .NET editor complete script registration before shutting down.
   "$engine" --headless --path godot --editor --quit-after 90 2>&1 | tee "$work/import.log"
   if grep -q 'ERROR:' "$work/import.log"; then exit 1; fi
+  play_manifest > "$stamp"
   if [[ "$1" == run ]]; then "$engine" --path godot; fi
   exit 0
 fi

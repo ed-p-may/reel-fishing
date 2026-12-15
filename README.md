@@ -123,6 +123,8 @@ Lure tips draw on [MassWildlife trout tips](https://www.mass.gov/info-details/tr
 
 ## Development
 
+**Play from source.** Double-click [Play.command](Play.command) in Finder or run `./Play.command` from the project root. The first launch prepares the lake and imports the assets. Later launches build your latest C# changes and reuse current data. Quit with **Command + Q** and launch again after editing. The game uses your usual catch log. See [Mac setup](context/TECH-STACK.md#mac-build) for prerequisites.
+
 **Local Mac ZIP.** Quit Reel Fishing, double-click the ZIP in Finder and open the extracted `Reel Fishing.app`. Keep the previous app until you’ve checked your catches. Before an update, copy `~/Library/Application Support/Reel Fishing/catches.json` somewhere safe if it exists. This ad hoc build is for testing on the development Mac. It has no Developer ID signature or Apple notarization. If macOS blocks it, leave the security settings intact and check the signing and transfer route.
 
 **Build from source.** Follow the [Mac build instructions](context/TECH-STACK.md#mac-build). Run `tools/mac.sh export` from the project root, then double-click `dist/Reel Fishing.app`. Run `tools/mac.sh package` to make a local ZIP. Both include the runtime, reader and sound bank.

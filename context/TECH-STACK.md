@@ -24,9 +24,11 @@ Use the script for releases. It publishes the C# assembly with the pinned SDK, i
 | `tools/mac.sh ecology bites [weather.json]` | [Measure bite rates and fish movement](../native-tests/README.md#ecology) for simulated anglers. |
 | `tools/mac.sh catches EXPORT.json NATIVE.json` | Preview a [private history import](../native-tests/README.md#catch-history). |
 | `tools/mac.sh import` | Stage and byte-compare the four grids, GIS file, four GLBs, shoreline data, surface textures and sound bank with clip times. Generate the 24 reference maps in C#, test the data, build C# and initialize the editor cache. |
-| `tools/mac.sh run` | Import and launch the [third-person scene](../godot/Bowl.cs). |
+| [`./Play.command`](../Play.command) or `tools/mac.sh run` | Build current C# and launch the [third-person scene](../godot/Bowl.cs) directly in Godot. Double-click the same launcher in Finder. |
 | `tools/mac.sh export` | Stage and test inputs, include the reader JSON and illustrations, publish self-contained arm64, package, ad hoc sign, verify and check the lake, guide and sound bank headlessly before replacing `dist/Reel Fishing.app`. |
 | `tools/mac.sh package` | Build and verify the same app, create an arm64 ZIP and SHA-256 sidecar in `dist/`, extract, verify the signature and compare the contents. Keep the existing `dist/Reel Fishing.app` in place. |
+
+The first `run` performs a full import. Later runs compare the data, seasonal survey inputs and editor cache against `godot/.godot/play-inputs`. A match skips staging and the test suite. Run `tools/mac.sh import` to force a refresh. Keep the input list in [mac.sh](../tools/mac.sh) current when adding dependencies to the seasonal survey. The launcher shares the app’s save folder and leaves the exported app alone.
 
 Both release commands stage data in a temporary project. Only `import` and `run` replace the editor’s staged data and regenerate its import files. The app’s `Contents/Resources/` includes [game notices](../godot/Notices.txt), sound and texture credits, [Godot notices](../tools/mac-notices.gd) and .NET license files. In `dist/` run `shasum -a 256 -c "Reel Fishing VERSION-arm64.zip.sha256"` using the version in the generated filename. Each clean build can generate different scene node IDs, so verify the checksum supplied with that build.
 
