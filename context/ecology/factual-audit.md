@@ -81,7 +81,7 @@ Values use C0, K1 and F0. Targets control the number of playable encounters. Mul
 
 ## Fishing effort and blank spells
 
-**Changed December 15, 2026.** The table and totals below predate fish following lures, better night sight and roaming. The same 300 casts now land 65 fish: 19 trout, 24 perch, 10 pickerel, 10 bass, 0 crappie and 2 bluegill. 11 of 30 trips are blank. The increase is a choice for play with no field catch data behind it. See the [tuning record](../../planning/features/catchable-fish.md).
+**Changed December 15, 2026.** The table and totals below predate fish following lures, better night sight and roaming. The same 300 casts now land 65 fish: 19 trout, 24 perch, 10 pickerel, 10 bass, 0 crappie and 2 bluegill. 11 of 30 trips are blank. The increase is a choice for play with no field catch data behind it. See the [tuning record](../../planning/archive/catchable-fish.md).
 
 Case L uses ordinary strike rolls and the actual casting, fight and landing code. For each row and build, three ten-cast trips use seeds 148, 526 and 983 on the same fan of bearings. The population and cooldowns persist within a trip. Each trip begins with the same resident distribution for that condition. The comparison changes the strike rolls across trips, without independently sampling lakes or dates.
 

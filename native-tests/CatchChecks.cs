@@ -6,7 +6,7 @@ using System.Linq;
 internal static class CatchChecks
 {
     // Fixed-roll July dock replays. First captured from the browser before the port, then
-    // recaptured when fish began to follow lures (planning/features/catchable-fish.md).
+    // recaptured when fish began to follow lures (planning/archive/catchable-fish.md).
     public static void Run(Lake lake)
     {
         float bluegill = Casting.LeaderDrop(5, 6.4);
