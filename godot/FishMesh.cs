@@ -67,6 +67,40 @@ internal sealed class FishMesh(SurfaceTool surface, FishProfile profile, bool sc
             Ring((u, z) => Rim(u, z).Lerp(Oval(sections[0], u, z), .34f)
                 + new Vector3(3, u < 0 ? -13 * u : -3 * u, 2 * z), .35f);
         }
+        else if (profile == FishProfile.Trout)
+        {
+            // The opening ends ahead of the eye. The maxilla continues
+            // behind it on the cheek. Keep the lower rim almost level.
+            var m = profile.Mouth;
+            Vector3 Rim(float u, float z) => u > 0
+                ? new(float.Lerp(m.Z, m.X, u), float.Lerp(m.W, m.Y, u) - 4 * u * (1 - u), 13 * z)
+                : new(float.Lerp(m.Z, 11.7f, -u), m.W - 6.2f * u * u, 13 * z);
+            Vector3 throat = new(53, 171, 0);
+            Ring((u, z) => throat + new Vector3(0, -.1f * u, .1f * z), 0, 1);
+            Ring((u, z) => Rim(u, z).Lerp(throat, .32f), 0, 1);
+            Ring((u, z) => Rim(u, z).Lerp(throat, .055f), 0, .88f);
+            Ring(Rim);
+            // Roll both lips out, then loft the bridge and chin into the orbit.
+            Ring((u, z) => Rim(u, z) + new Vector3(u < 0 ? .7f * u : .55f * u, -2.6f * u, 1.3f * z));
+            Ring((u, z) => new(40 - (u < 0 ? 27.6f : 24) * Abs(u), 167 - (u < 0 ? .4f : 23) * u, 15 * z));
+            Ring((u, z) => new(43 - (u < 0 ? 27 : 23) * Abs(u), 168 - (u < 0 ? 3 : 27) * u, 16 * z));
+            Ring((u, z) => new(47 - (u < 0 ? 18 : 15) * Abs(u), 167 - (u < 0 ? 13 : 33) * u, 18.5f * z));
+        }
+        else if (profile == FishProfile.Bluegill)
+        {
+            // Upturned, rounded lips and a shallow chin on the 1400 px grid.
+            var m = profile.Mouth;
+            Vector3 Rim(float u, float z) => u > 0
+                ? new(float.Lerp(m.Z, m.X, u), float.Lerp(m.W, m.Y, u), 32 * z)
+                : new(float.Lerp(m.Z, profile.Nose + 1, -u), float.Lerp(m.W, profile.LipY - 3, -u), 32 * z);
+            Vector3 throat = new(191, 511, 0);
+            Ring((u, z) => throat + new Vector3(0, -u, z), 0, 1);
+            Ring((u, z) => Rim(u, z).Lerp(throat, .10f), 0, .91f);
+            Ring(Rim);
+            Ring((u, z) => Rim(u, z) + new Vector3(u < 0 ? u : 4, u < 0 ? -3 * u : -5 * u, 4 * z));
+            Ring((u, z) => Rim(u, z) + new Vector3(u < 0 ? 6 : 11, (u < 0 ? -25 : -15) * u, 6 * z));
+            Ring((u, z) => Rim(u, z).Lerp(Oval(sections[0], u, z), .5f) + new Vector3(1, (u < 0 ? -16 : -8) * u, 4 * z));
+        }
         else
         {
             // The upper lip, lower lip and mouth corners form a scoop.
@@ -138,7 +172,9 @@ internal sealed class FishMesh(SurfaceTool surface, FishProfile profile, bool sc
                 var p = a.Lerp(b, r * (1 - notch * (spines ? .20f : .027f)));
                 p.Z = side * (p.Z + 2.3f * Sin(PI * r) * Sin(PI * t));
                 var uv = school ? new Vector2(.92f + .05f * r, .13f + .81f * notch) : new(t, 1 - r);
-                Vertex(p, uv, new(t, region), new(.29f, .25f, .085f));
+                // Use actual ray spacing on the bluegill's two distinct dorsal fans.
+                float coordinate = profile == FishProfile.Bluegill ? t * rays : t;
+                Vertex(p, uv, new(coordinate, region), new(.29f, .25f, .085f));
                 if (i == 0 || j == 0) continue;
                 int k = count - 1;
                 Quad(k - along - 2, k - 1, k - along - 1, k);

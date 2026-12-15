@@ -12,7 +12,7 @@ tools/mac.sh import
 - Coordinates start at the nose and increase toward the tail in body lengths. The catch faces −X and the school faces +X. [Fish.gdshader](../../godot/Fish.gdshader) takes these coordinates before bending. Keep eye centres, lip, jaw, gill and height in sync with [FishProfile.cs](../../godot/FishProfile.cs). A mismatch moves the raised surface away from the painted edge.
 - `scales.webp` is linear data. Red and green store the two signed slopes biased to 0.5. Blue controls glints and roughness. The shader tiles eight staggered rows at a time and fades relief with distance. Retain mipmaps during import.
 - [FishMesh.cs](../../godot/FishMesh.cs) builds two resolutions from the same sections and fin curves. Use the side illustration grids below, with y increasing downwards. Divide offsets from the nose and horizontal axis by the grid length. For example, the pickerel eye at (78, 153) becomes (71, 2) / 525 in skin coordinates. Half widths are estimates from earlier models. Change the last sections and the root of fin 9 together to reshape a tail joint.
-- The close mesh uses individual fin surfaces and the ray textures from the GLB. The school uses the UV margin above 0.9 on one indexed surface. Both are opaque for the underwater depth pass. Fin UV2 records position across the fan and a region number for tail, dorsal, anal, pelvic, pectoral or adipose. Keep that order in sync with the shader.
+- The close mesh uses individual fin surfaces and the ray textures from the GLB. The school uses the UV margin above 0.9 on one indexed surface. Both are opaque for the underwater depth pass. Fin UV2 records position across the fan and a region number for tail, dorsal, anal, pelvic, pectoral or adipose. For bluegill the position is measured in ray intervals, so the two dorsal fans can have different spacing. Other species use a fraction of the full fan. Keep the region order in sync with the shader.
 
 | Profile | Lower lip (x, y) | Axis y | Length | Eye centre (x, y) | Rear gill edge x |
 | --- | --- | --- | --- | --- | --- |
@@ -21,9 +21,13 @@ tools/mac.sh import
 | Chain pickerel | 7, 166 | 155 | 525 | 78, 153 | 145 |
 | Largemouth bass | 30, 162 | 160 | 369 | 73, 147 | 143 |
 | Black crappie | 18, 150 | 145 | 492 | 68, 146 | 150 |
-| Bluegill | 73, 138 | 134 | 385 | 117, 130 | 178 |
+| Bluegill | 113, 479 | 458 | 1210 | 216, 446 | 424 |
 
-Use the guide illustrations below scaled to 540 pixels wide for the five non-bass profiles. The bass uses the separate supplied side view. Check the upper and lower outline at 1% length intervals against an orthographic render. Align each pair at the same lip-to-tail length and horizontal axis. Individual body condition and fin motion will shift some edges.
+Use the guide illustrations below scaled to 540 pixels wide for trout, perch, pickerel and crappie. The bass uses its separate supplied side view. The bluegill uses the supplied 1400 × 934 illustration at its original scale. The black ear flap extends to x ≈ 460, behind the gill edge. The long pectoral fin points back and up to (677, 453).
+
+On the trout, distinguish the mouth opening from the end of the upper jaw. The upper lip starts at (13, 150.4), the opening closes at (38, 166.6) and the rounded end of the upper jaw reaches x ≈ 60 under the eye. The inner and outer gill plates reach x ≈ 91 and 112. Keep the crease in the shader aligned with the painted edge in the generator.
+
+Check the upper and lower outline at 1% length intervals against an orthographic render. Align each pair at the same lip-to-tail length and horizontal axis. Individual body condition and fin motion will shift some edges.
 
 ## Visual references
 

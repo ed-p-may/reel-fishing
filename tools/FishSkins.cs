@@ -8,12 +8,12 @@ using static System.Numerics.Vector3;
 string[] names = ["trout", "perch", "pickerel", "bass", "crappie", "bluegill"];
 // Same normalized landmarks as FishProfile. Keep the generator independent
 // of Godot so it can run as a single SDK file on an art workstation.
-float[] heights = [51.5f / 501, 55.5f / 511, 37f / 525, 48f / 369, 93f / 492, 89f / 385];
-float[] gill = [101f / 501, 133f / 511, 138f / 525, .306f, 132f / 492, 105f / 385];
-float[] lip = [-3f / 501, -23f / 511, -11f / 525, -2f / 369, -5f / 492, -4f / 385];
-float[] jaw = [49f / 501, 45f / 511, 67f / 525, .15f, 47f / 492, 25f / 385];
+float[] heights = [51.5f / 501, 55.5f / 511, 37f / 525, 48f / 369, 93f / 492, 241f / 1210];
+float[] gill = [101f / 501, 133f / 511, 138f / 525, .306f, 132f / 492, 311f / 1210];
+float[] lip = [-3f / 501, -23f / 511, -11f / 525, -2f / 369, -5f / 492, -21f / 1210];
+float[] jaw = [49f / 501, 45f / 511, 67f / 525, .15f, 47f / 492, 73f / 1210];
 Vector2[] eye = [new(39f/501,11f/501), new(48f/511,-9f/511), new(71f/525,2f/525),
-    new(43f/369,13f/369), new(50f/492,-1f/492), new(44f/385,4f/385)];
+    new(43f/369,13f/369), new(50f/492,-1f/492), new(103f / 1210, 12f / 1210)];
 // Dorsal / mid-flank pigments. Seasonal olive, copper, cool and pale forms.
 (int Back, int Side)[][] pigments = [
     [(0x344039,0xa7a89d),(0x41402e,0xb5a185),(0x263c43,0x9faeb7),(0x4b5043,0xbec1b7)],
@@ -21,7 +21,7 @@ Vector2[] eye = [new(39f/501,11f/501), new(48f/511,-9f/511), new(71f/525,2f/525)
     [(0x43442b,0xa99f51),(0x403828,0xb59855),(0x253531,0x94a773),(0x40462c,0xc0b86b)],
     [(0x343c1f,0x85903b),(0x453a1b,0xaa963d),(0x1b3029,0x657d57),(0x394336,0x9aab85)],
     [(0x112724,0x98a969),(0x343429,0xb7a979),(0x203337,0x94a7a6),(0x475046,0xc3c6af)],
-    [(0x1b2624,0x704534),(0x393729,0xa58349),(0x1e2c2e,0x48665a),(0x454b35,0xb1aa63)]
+    [(0x192220,0x87733d),(0x313329,0x977138),(0x172624,0x566745),(0x36372a,0x968455)]
 ];
 for (int i = 0; i < names.Length; i++)
 {
@@ -85,11 +85,11 @@ Vector3 Paint(int id, int v, float x, float y)
     c = Lerp(c, Color(0xded6bb), Fade(-.07f, -.73f, level));
     float cover = gill[id] - (id switch
     {
-        0 => .095f * Pow(h + .07f, 2),
+        0 => .122f * Pow(h + .07f, 2) + .047f * Pow(Max(0, -h), 2),
         1 => .079f * Abs(h) + .028f * h * h,
         2 => .075f * Pow(h - .22f, 2),
         4 => .109f * Abs(h + .072f) + .073f * h * h,
-        5 => .186f * Pow(h - .06f, 2),
+        5 => .193f * Pow(h - .075f, 2),
         _ => 0
     });
     if (id == 3)
@@ -139,36 +139,53 @@ Vector3 Paint(int id, int v, float x, float y)
             c = Lerp(c, Color(0x284b4b), .65f * Fade(.01f, .61f, level) * Fade(.1f, -.28f, ink));
             break;
         case 5:
-            c *= 1 - .46f * flank * Fade(-.71f, .28f, level) * Fade(-.45f, .78f, bars + broken);
-            c = Lerp(c, Color(v == 0 ? 0x914a25 : v == 2 ? 0xba5826 : 0xc48639), .88f * Bell((x - .33f) / .26f) * Fade(.06f, -.64f, level));
-            c = Lerp(c, Color(0x235771), cheek * Bell((h + .29f) / .21f) * S(.69f + .57f * broken));
-            c = Lerp(c, Color(0x13171c), Fade(1, .71f, Pow((x - .296f) / .039f, 2) + Pow((y - .002f) / .035f, 2)));
+            // Short olive bars, a copper breast and a paler belly below the tail.
+            c *= 1 - .51f * flank * Fade(-.63f, .21f, level) * Fade(-.42f, .84f, bars + broken);
+            c = Lerp(c, Color(v == 2 ? 0xba7336 : 0xd97329), .96f * Bell((x - .251f) / .172f) * Fade(-.1f, -.63f, level));
+            c = Lerp(c, Color(0xb8846a), .53f * Bell((x - .465f) / .16f) * Fade(-.1f, -.74f, level));
+            c = Lerp(c, Color(0x505f36), cheek * Fade(-.44f, -.21f, level) * Fade(.84f, .21f, level));
+            c = Lerp(c, Color(0x76928b), .82f * cheek * Bell((h + .12f) / .19f) * Fade(.011f, .127f, x));
+            c = Lerp(c, Color(0xe7e1c4), cheek * Fade(-.22f, -.53f, h));
+            // Short, flat-topped opercular tab and a silvery crescent below it.
+            float tab = Pow(Abs((x - .249f) / .037f), 3) + Pow(Abs((y - .018f) / .026f), 3);
+            c = Lerp(c, Color(0x140f13), Fade(1.23f, .76f, tab) * Fade(.202f, .256f, x));
+            float rim = x - .161f + .053f * Pow((h + .03f) / .51f, 2);
+            c += new Vector3(73, 77, 61) * Bell(rim / .006f) * Bell((h + .23f) / .36f);
+            c *= 1 - .41f * Bell((rim - .007f) / .004f) * Bell((h + .14f) / .41f);
             break;
     }
     // Staggered scales following the same curved rows as the normal map.
     if (id != 3)
     {
         float density = id == 0 ? 112 : id == 2 ? 105 : id == 1 ? 62 : 48;
-        float row = density * (y * 1.17f + .005f * Sin(13 * x) + .36f * y * y);
+        float row = density * (y * (id == 5 ? .77f : 1.17f) + .005f * Sin(13 * x) + .36f * y * y);
         float stagger = row - Floor(row) - .5f;
         float line = density * x + Floor(row) * .5f + 1.23f * stagger * stagger;
+        if (id == 5) line += .36f * mottling + .065f * fleck;
         float plate = Rand((int)Floor(line) + v * 83, (int)Floor(row));
         float ridge = Bell((line - Floor(line) - .81f) / .105f);
         float glint = Bell(stagger / .32f) * Bell((line - Floor(line) - .54f) / .31f);
-        float contrast = id switch { 0 => .12f, 1 => .37f, 2 => .30f, 4 => .62f, _ => .54f };
+        float contrast = id switch { 0 => .12f, 1 => .37f, 2 => .30f, 4 => .62f, _ => .26f };
         c *= 1 + contrast * (.21f + .79f * flank) * (.8f * (plate - .5f) - .58f * ridge + .42f * glint);
         if (id == 4) c = Lerp(c, Color(0xe2d692), .77f * glint * Fade(.24f, .76f, plate) * Fade(.9f, -.15f, h));
-        if (id == 5 && v == 0) c *= 1 - .52f * Fade(.2f, -.8f, h);
         if (id == 5)
         {
-            float flash = Fade(.27f, .86f, plate) * (.34f + .66f * glint);
-            c += new Vector3(26, 58, 56) * flash * flank;
-            c = Lerp(c, Color(0x5294a0), .67f * cheek * Fade(.32f, .71f, broken + .32f * glint) * Bell((h + .3f) / .28f));
+            // Pale overlapping scale margins, strongest in the middle of the flank.
+            float edge = Bell((line - Floor(line) - .8f) / .17f);
+            float rays = Sin(429 * y / Max(.25f, 2 * x - .91f));
+            c = Lerp(c, Color(0x494631) * (1 + .32f * rays), Fade(.766f, .85f, x));
+            c *= 1 - .32f * cheek * Fade(-.68f, -.14f, h);
+            c *= 1 - .28f * Bell((y + .078f) / .008f) * Bell((x - .088f) / .058f);
+            float sheen = (.18f + .89f * plate) * Fade(.93f, .13f, Abs(h));
+            c += new Vector3(66, 79, 74) * sheen * edge * flank * Fade(.28f, .34f, x) * Fade(.89f, .79f, x);
+            float canal = y - .099f + .42f * Pow(x - .352f, 2);
+            c += new Vector3(39, 41, 30) * Bell(canal / .002f) * Fade(.07f, .22f, x) * Fade(.82f, .61f, x);
         }
     }
     // Operculum, preopercle, sensory line, nares and lip seam.
     float d = x - cover;
     float flap = id == 3 ? Fade(-.107f, -.078f, y) * Fade(.078f, .053f, y) : Bell(h / .56f);
+    if (id == 5) flap *= 1 - .81f * Bell((y - .018f) / .029f);
     c = Lerp(c, Color(0x57312c), flap * .62f * Bell((d - .002f) / .005f));
     if (id == 3)
     {
@@ -185,6 +202,25 @@ Vector3 Paint(int id, int v, float x, float y)
         c *= 1 - .38f * crescent * Bell((cheekEdge - .005f) / .006f);
         c = Lerp(c, Color(0xe9dcb2), (.67f + .26f * broken) * crescent * Bell((cheekEdge + .003f) / .005f));
     }
+    else if (id == 0)
+    {
+        // Two overlapping plates with a pearl lower edge. The rear plate
+        // turns forward beneath the cheek, meeting the throat at y=187.
+        float extent = Fade(-.55f, -.33f, h) * Fade(.63f, .38f, h);
+        float inner = x - .160f + .124f * Pow(h + .067f, 2);
+        float baseLine = y + .054f - 1.05f * Pow(x - .138f, 2);
+        float edgeTint = Bell((x - .191f) / .032f) * Bell((y + .016f) / .037f);
+        c = Lerp(c, Color(0xcd7362), .59f * edgeTint * S(.85f + broken));
+        c = Lerp(c, Color(0x85946b), .52f * cheek * Bell((h - .41f) / .24f));
+        c = Lerp(c, Color(0xd5c59f), .58f * cheek * Fade(-.27f, -.64f, h));
+        c = Lerp(c, Color(0xabcac1), cheek * .59f * Bell((h - .07f) / .27f) * Fade(.04f, .11f, x));
+        c *= 1 + cheek * .21f * broken * Bell((x - .154f) / .052f);
+        c *= 1 - extent * (.45f * Bell(d / .0025f) + .32f * Bell(inner / .0024f));
+        c += new Vector3(46, 40, 30) * extent * (Bell((inner + .004f) / .004f) + Bell((d + .004f) / .003f));
+        float fold = Fade(.043f, .125f, x) * Fade(.194f, .154f, x);
+        c *= 1 - .29f * fold * Bell(baseLine / .003f);
+        c += new Vector3(31, 30, 26) * fold * Bell((baseLine + .009f) / .005f);
+    }
     else c *= 1 + flap * (-.49f * Bell(d / .0026f) + .28f * Bell((d + .006f) / .004f) - .23f * Bell((d + .042f + .03f * h) / .003f));
     float orbit = (new Vector2(x, y) - eye[id]).Length();
     c *= 1 - .34f * Bell(orbit / .021f) + .09f * Bell((orbit - .026f) / .005f);
@@ -197,11 +233,11 @@ Vector3 Paint(int id, int v, float x, float y)
     float t = x / jaw[id];
     float seam = id switch
     {
-        0 => .02f - .047f * t,
+        0 => .022f - .056f * t + .005f * t * t,
         1 => -.035f - .034f * t,
         2 => -.012f - .022f * t,
         4 => .018f - .092f * t,
-        5 => .025f - .086f * t,
+        5 => .003f - .063f * t,
         _ => 0
     };
     if (id == 3)
@@ -209,6 +245,20 @@ Vector3 Paint(int id, int v, float x, float y)
         seam = .032f - .62f * x;
         c = Lerp(c, Color(0xeee1b6), .87f * Fade(.16f, .134f, x) * Bell((y - seam + .009f) / .006f));
         c *= 1 - .34f * Fade(.15f, .09f, x) * Bell((y + .008f + .49f * x) / .005f);
+    }
+    if (id == 0)
+    {
+        // The end of the upper jaw forms a small rounded paddle below
+        // the eye. Use the actual jaw margin for the raised seam.
+        float height = .005f + .012f * Bell((t - .81f) / .25f);
+        float tip = Pow((t - .88f) / .14f, 2) + Pow((y - seam - .007f) / .008f, 2);
+        float paddle = Max(Fade(.93f, .85f, t) * Fade(-.002f, .001f, y - seam) * Fade(.003f, 0, y - seam - height), Fade(1.3f, .7f, tip));
+        c = Lerp(c, Color(0x4e4a37), .61f * Bell((y - seam - height) / .0036f) * Fade(.98f, .88f, t));
+        c = Lerp(c, Color(0xb5b59b), paddle * .86f);
+        c += new Vector3(48, 45, 36) * paddle * Bell((y - seam - .004f) / .003f);
+        c *= 1 - .39f * Bell((tip - 1) / .32f) * Fade(.85f, .98f, t);
+        float chin = y + .006f + .58f * x - 2.18f * x * x;
+        c *= 1 - .28f * Bell(chin / .003f) * Fade(.105f, .052f, x);
     }
     float mouth = Fade(1.03f, .91f, x / jaw[id]);
     c = Lerp(c, Color(0x725445), mouth * .62f * Bell((y - seam) / .008f));

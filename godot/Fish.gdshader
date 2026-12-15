@@ -28,21 +28,21 @@ float cover_distance(vec2 p) {
     }
     float h = p.y / head.y;
     float d = p.x - head.x;
-    if (species == 0) return d + .095*(h+.07)*(h+.07);
+    if (species == 0) return d + .122*(h+.07)*(h+.07) + .047*min(0.,h)*min(0.,h);
     if (species == 1) return d + .079*abs(h) + .028*h*h;
     if (species == 2) return d + .075*(h-.22)*(h-.22);
     if (species == 4) return d + .109*abs(h+.072) + .073*h*h;
-    return d + .186*(h-.06)*(h-.06);
+    return d + .193*(h-.075)*(h-.075);
 }
 
 float jaw_distance(vec2 p) {
     if (species == 3) return p.y - (.032 - .62*p.x);
     float t = p.x/head.w;
-    if (species == 0) return p.y - (.020 - .047*t);
+    if (species == 0) return p.y - (.022 - .056*t + .005*t*t);
     if (species == 1) return p.y - (-.035 - .034*t);
     if (species == 2) return p.y - (-.012 - .022*t);
     if (species == 4) return p.y - (.018 - .092*t);
-    return p.y - (.025 - .086*t);
+    return p.y - (.003 - .063*t);
 }
 
 float bell(float x) {
@@ -95,6 +95,11 @@ void vertex() {
             float flare = (.087 + .054*breath) * bell((cover+.012)/.017) - .045*bell((cover-.003)/.006);
             float lip = species == 3 ? 0. : bell(jaw_distance(station.xy)/.005) * (1.-smoothstep(.7,1.,x/head.w));
             float extent = bell(station.y/(.58*head.y));
+            if (species == 0) {
+                extent *= 1. - smoothstep(.035,.066,station.y);
+                float jaw = jaw_distance(station.xy);
+                VERTEX.z *= 1. + .102*bell((jaw-.006)/.008)*bell((x-.079)/.033);
+            }
             if (species == 3) {
                 extent = smoothstep(-.107,-.078,station.y) * (1.-smoothstep(.053,.078,station.y));
                 flare *= 1.25;
@@ -117,7 +122,8 @@ vec3 iris(vec2 p) {
     float rays = sin(atan(p.y, p.x) * 37. + 2. * sin(73. * p.y));
     vec3 bronze = (species == 0 || species == 4) ? vec3(.25,.215,.14) : vec3(.32,.19,.059);
     if (species == 3 || species == 4) bronze = vec3(.26,.089,.022);
-    if (species == 5) bronze = vec3(.12,.16,.125);
+    if (species == 0) bronze = vec3(.38,.213,.062);
+    if (species == 5) bronze = vec3(.29,.12,.027);
     vec3 ring = bronze * (.83 + .24*rays - .48*p.y);
     return mix(vec3(.005,.008,.007), ring, smoothstep(.53,.63,r) * (1.-smoothstep(.8,.96,r)));
 }
@@ -162,7 +168,7 @@ void fragment() {
             else if (species == 1) tint = lower ? vec3(.41,.21,.065) : region == 5 ? vec3(.36,.223,.061) : vec3(.215,.16,.055);
             else if (species == 2) tint = vec3(.265,.211,.079);
             else if (species == 4) tint = vec3(.159,.185,.124);
-            else tint = vec3(.061,.05,.045) * (morph == 0. ? .8 : 1.55);
+            else tint = region == 5 ? vec3(.17,.14,.051) : region == 2 ? vec3(.105,.133,.083) : vec3(.13,.111,.079);
             float rays = swimming ? .59 + .71*rib : .36 + dot(ray.rgb,vec3(1.12));
             pigment = tint * rays * (swimming ? .67 : .79);
             if (species == 0 && (region == 1 || region == 2 || region == 6)) {
@@ -176,8 +182,10 @@ void fragment() {
                 pigment *= .22+1.85*smoothstep(-.12,.83,row*.53+spot*.45+.44*mottling);
             }
             if (species == 5) {
-                pigment *= .68 + .57*reach;
-                pigment += vec3(.045,.036,.023) * smoothstep(.4,.9,reach) * rib;
+                float shaft = abs(sin(3.14159*across));
+                pigment *= (.34 + .94*reach) * (.45 + .87*shaft);
+                pigment += vec3(.09,.1,.093) * shaft * reach * (region == 5 ? .29 : 1.);
+                if (region == 2) pigment *= 1. - .66*bell((p.x-.637)/.039)*bell((p.y-.116)/.033);
             }
         }
         pigment *= (.57 + rib*.44 + .24*reach + .13*mottling);
@@ -197,18 +205,26 @@ void fragment() {
         if (detail > 0.) {
             float cover = cover_distance(p);
             float scales = smoothstep(-.003,.035,cover);
+            if (species == 0) scales *= smoothstep(.19,.24,p.x);
             if (species == 3) scales *= smoothstep(.19,.306,p.x);
             float rows = species == 0 ? 112. : (species == 2 ? 105. : (species >= 4 ? 48. : 62.));
-            vec3 texture_normal = texture(relief,vec2(p.x,p.y*1.17+.005*sin(13.*p.x)+.36*p.y*p.y) * (rows / 8.)).rgb;
+            float row = p.y*(species == 5 ? .77 : 1.17)+.005*sin(13.*p.x)+.36*p.y*p.y;
+            vec3 texture_normal = texture(relief,vec2(p.x,row) * (rows / 8.)).rgb;
             vec3 tangent = along - dot(along,NORMAL)*NORMAL;
             tangent *= inversesqrt(max(.00000001,dot(tangent,tangent)));
             float face = sign(station.z) * (swimming ? -1. : 1.);
             vec3 bitangent = cross(NORMAL,tangent)*face;
             vec2 tilt = texture_normal.rg * 2. - 1.;
             float gleam = texture_normal.b - .28;
+            if (species == 5) {
+                scales *= smoothstep(.28,.33,p.x) * (1.-smoothstep(.80,.86,p.x));
+                gleam *= .34;
+                tilt *= .48;
+            }
             tilt *= .12 + .24*scales;
             if (p.x < .32) {
                 float fold = (.44*bell(cover/.005)-.21*bell((cover+.014)/.008))*bell(p.y/(head.y*.6));
+                if (species == 0) fold *= 1. - smoothstep(.036,.069,p.y);
                 tilt += fold * vec2(1., .12*p.y/(head.y*head.y));
                 float lip = jaw_distance(p);
                 tilt.y += .38*(bell((lip+.005)/.004)-bell((lip-.004)/.004)) * (1.-smoothstep(.7,1.,p.x/head.w));
