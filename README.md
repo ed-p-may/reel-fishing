@@ -46,6 +46,8 @@ Open **T** to pick from six lures. Hover or focus a lure to turn it in the light
 
 ### Reading the water
 
+With the lure in the water, tap **F** for a short lift or hold it to raise the rod. The tip flexes and settles when you let go. Watch for a sharp dip at a bite. Larger fish pull a deeper arc into the rod, especially on a run. Use the tension meter to judge when to ease off.
+
 Near shore, watch the waves wash over the gravel and around the stones and rushes. These details are scenery. The depth readout, wading limits and fishing model use the fixed lake level.
 
 Press **B** and cast. The camera rises and the water clears to show 10 ft solid contours and 5 ft dashed contours draped over the survey bed. Pale fish arches mark nearby fish within two meters of your cast line, green strokes show estimated weeds, and the gold dot follows your lure with a dashed drop line down to the bottom. Horizontal and vertical scales differ on the cast profile, and the line path ignores current, slack, and wind bow. Press **B** again to turn contours off.

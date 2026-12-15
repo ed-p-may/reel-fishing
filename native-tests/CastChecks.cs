@@ -201,6 +201,49 @@ internal static class CastChecks
             Near(sim.Depth, depth, $"twitch depth at {hz} Hz");
             sim.Reset();
         }
-        Console.WriteLine("Six lure depths, silver spoon cast, dock clearance, line geometry, and 30/60/144 Hz browser replay checks passed.");
+        RodResponse(lake);
+        Console.WriteLine("Six lure depths, silver spoon cast, dock clearance, line geometry, rod motion and 30/60/144 Hz replay checks passed.");
+    }
+
+    private static void RodResponse(Lake lake)
+    {
+        var (x, z, yaw, _) = lake.DockStart;
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            var sim = new Casting(lake);
+            var motion = new RodMotion();
+            sim.Press();
+            sim.Release(x,z,yaw);
+            sim.Tick(2,x,z,false);
+            float dt = 1f/hz;
+            void Step(bool lift)
+            {
+                sim.Tick(dt,x,z,lift);
+                motion.Advance(sim,dt,lift,0,0,0);
+            }
+            Step(true);
+            Check(motion.Lag > 0 && motion.Lift is > 0 and < .08f, $"Abrupt lift at {hz} Hz");
+            float first = motion.Lift;
+            Step(false);
+            Check(motion.Lift > first, "Tap lost its momentum");
+            for (int i = 0; i < hz; i++) Step(true);
+            Near(motion.Lift,.5,"Full rod lift",.001);
+            for (int i = 0; i < hz; i++) Step(false);
+            Near(motion.Lag,0,"Tip settled after release",.001);
+            Near(motion.Load,0,"No residual bend",.001);
+            sim.Press();
+            for (int i = 0; i < hz; i++) Step(false);
+            float angle = motion.Angle;
+            sim.CancelInput();
+            Step(false);
+            Check(motion.Angle < angle, "Crank stopped abruptly");
+            for (int i = 1; i < hz; i++) Step(false);
+            Near(motion.Angle,-7,"Slow crank travel including coast",.01);
+            Near(motion.Winding,0,"Crank settled",.001);
+        }
+        float small = RodMotion.FightLoad(.15f,.4f,false);
+        float big = RodMotion.FightLoad(1,.4f,false);
+        Check(small > 0 && big > small*1.6f && big < RodMotion.FightLoad(1,.8f,false) &&
+              big < RodMotion.FightLoad(1,.4f,true), "Rod load should reflect size, tension and runs");
     }
 }

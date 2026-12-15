@@ -50,7 +50,12 @@ public sealed partial class Angler
     private Basis rotation = Basis.Identity;
     private bool hat = true;
     private int month = -1;
-    private float crank, load;
+    private readonly RodMotion rodMotion = new();
+    // Palm-space centres of the curled fingers and their pinky-to-index axes.
+    private static readonly Vector3 CrankGrip = new(.025f, -.019f, -.095f);
+    private static readonly Vector3 RodGrip = new(-.03f, -.023f, -.095f);
+    private static readonly Basis CrankPalm = new(new Quaternion(new Vector3(.61f,.76f,-.25f).Normalized(), Vector3.Right));
+    private static readonly Basis RodPalm = new(new Quaternion(new Vector3(-.51f,.68f,-.52f).Normalized(), Vector3.Forward));
 
     public Angler(Node3D scene, LakeView view, Specimens models)
     {
@@ -450,11 +455,10 @@ public sealed partial class Angler
         Waterline(w.Swim.Water > .15);
         float reach = landing?.Reach ?? 0, raised = landing?.Lift ?? 0, hold = landing?.Hold ?? 0;
         float lower = landing?.Lower ?? 0;
-        float brace = sim.State == CastState.Fight ? .45f + .32f * (float)sim.Tension : 0;
         float pace = (float)w.Pace, run = (float)w.Run, sprint = (float)w.Sprint, phase = (float)w.Phase;
         float stride = Sin(phase) * pace, still = 1 - pace, carry = sim.State == CastState.Idle ? pace : 0;
         float charge = sim.State == CastState.Charge ? (float)sim.Charge :
-            sim.State == CastState.Flight ? (float)sim.Charge * Max(0, 1 - 5 * (float)sim.Progress) : 0;
+            sim.State == CastState.Flight ? (float)sim.Charge * (1 - SmoothStep(0, .22f, (float)sim.Progress)) : 0;
         float follow = sim.State == CastState.Flight ? Sin(Pi * SmoothStep(0, .44f, (float)sim.Progress)) : 0;
         var boat = rowing.Boat;
         float seat = rowing.Seat, drive = rowing.Drive;
@@ -475,19 +479,14 @@ public sealed partial class Angler
             return;
         }
         heading.Basis = Rotate(0, turn) * Rotate(0, 0, boat.Aboard ? rowing.Roll : 0);
-        crank = Lerp(crank, sim.Reel && !sim.Taut ? 1 : 0, 1 - Exp(-14 * dt));
-        float flex = sim.State switch {
-            CastState.Fight => .67f + .8f * (float)sim.Tension + (sim.Surge ? .33f : 0) + .1f * Sin(t * 11),
-            CastState.Bite => .8f + .52f * Exp(-6 * (float)sim.Elapsed) + .17f * Sin(t * 21),
-            CastState.Caught => .27f * (hold - raised),
-            _ => 1.17f * charge - .98f * follow + .21f * crank
-        };
-        load = Lerp(load, flex, 1 - Exp(-18 * dt));
-        float pump = crank * .47f * Sin(5 * t), breath = .77f * Sin(1.68f * t) + .23f * Sin(3.36f * t - .4f);
+        rodMotion.Advance(sim, dt, lift, charge, follow, hold - raised);
+        float crank = rodMotion.Retrieve, brace = rodMotion.Brace, raise = rodMotion.Lift;
+        float pump = rodMotion.Winding * Sin(rodMotion.Angle), orbit = rodMotion.Winding * Cos(rodMotion.Angle);
+        float breath = .77f * Sin(1.68f * t) + .23f * Sin(3.36f * t - .4f);
         float winded = SmoothStep(0, .8f, (float)w.Resting) * (1 - SmoothStep(4.45f, 5, (float)w.Resting));
         float settle = still * (1 - seat) * (1 - vault) * Sin(.83f * t + .36f * Sin(.65f * t));
         float lean = -winded * (.27f + .035f * Sin(t * 6)) + .29f * charge - .39f * follow -
-            run * (.13f + .1f * sprint) - .104f * carry - .089f * crank + .31f * brace - .36f * lower;
+            run * (.13f + .1f * sprint) - .104f * carry - .089f * crank + .31f * brace - .36f * lower + .085f*raise;
         float twist = -.59f * charge + .34f * follow + stride * (.104f + .041f * run + .055f * sprint) +
             .18f * crank + .024f * settle + .11f * reach - .2f * brace, roll = -.038f * stride + .015f * settle;
         lean = Lerp(lean, rowing.Lean, drive) - vault * (boat.Leaving ? .11f : .38f);
@@ -546,32 +545,45 @@ public sealed partial class Angler
         var rod = tackle.Rod;
         rod.Visible = !boat.Transferring && drive < .25f;
         rod.Position = body.Transform * Scaled(
-            .171f + .07f * charge + .21f * carry + .04f * run + .395f * reach,
+            .151f + .09f * charge + .21f * carry + .04f * run + .415f * reach - .038f*crank,
             1.15f + .107f * hold - .348f * reach + .117f * brace + .31f * charge + .044f * still - .22f * winded +
-                .052f * carry * stride - .12f * carry - .031f * crank + .086f * pump,
-            -.413f + .253f * reach - .098f * still * (1 - reach) * (1 - charge) + .098f * crank + .207f * charge -
+                .052f * carry * stride - .12f * carry + .14f*raise - .009f*orbit,
+            -.413f + .253f * reach - .024f * still * (1 - reach) * (1 - charge) + .067f * crank + .207f * charge +
+                .064f*raise + .032f*brace - .008f*pump -
                 .235f * follow + .14f * carry - .12f * stride * carry);
         float wade = !boat.Transferring ? SmoothStep(.7f, 1.33f, (float)w.Swim.Water) : 0;
         rod.Position += Vector3.Up * (.38f * wade);
-        rod.Rotation = new(.35f + 1.07f * hold + .32f * reach + .66f * brace + charge * 2.35f - .27f * follow +
-            (lift ? .5f : (float)sim.Lift) + .015f * breath - .226f * crank + .068f * pump + carry * (.048f + .047f * stride),
-            -.34f + .21f * carry + .33f * charge - .31f * crank + .29f * follow - .43f * reach - .23f * brace,
-            1.13f * reach * (1 - raised) - Min(.53f, load * .46f));
+        rod.Rotation = new(.35f + 1.07f * hold + .32f * reach + charge * 2.35f - .27f * follow +
+            rodMotion.Pitch + .015f * breath + .012f * pump + carry * (.048f + .047f * stride),
+            -.34f + .21f * carry + .33f * charge - .14f * crank + .29f * follow - .43f * reach - .15f * brace +
+                .04f*raise + .011f*orbit + .23f*rodMotion.Sway + .012f*settle,
+            1.13f * reach * (1 - raised) - Clamp(rodMotion.Load * .19f, -.14f, .29f));
         if (landing != null)
         {
-            float butt = (rod.Basis * new Vector3(0, 0, .35f)).Y;
+            float butt = (rod.Basis * new Vector3(0, 0, Tackle.Butt)).Y;
             var origin = rod.Position;
             origin.Y = Max(origin.Y, .056f - butt);
             rod.Position = origin;
         }
-        tackle.Wind(sim, dt, load);
-
-        var grip = rotation.Inverse() * rod.Basis;
-        var hand = (grip * Rotate(0, 0, -Pi / 2)).Slerp(Basis.Identity, Max(carry, SmoothStep(0, .8f, hold))) *
-            Rotate(0, 0, -.2f * reach + .17f * stride * carry) * Rotate(-.38f * reach * (1 - raised), 0);
+        var handle = rotation.Inverse() * rod.Basis;
+        float letGo = Max(carry, SmoothStep(0, .8f, hold));
+        float reelingHand = (1 - letGo) * (1-drive) * (1-vault);
+        // Keep the whole crank orbit inside the left arm's reach. Correct the
+        // centre once, so the handle never drags the rod around in circles.
         var local = body.Transform.AffineInverse();
-        var right = local * rod.Position + grip * new Vector3(.005f, .003f, .065f);
-        var left = local * tackle.Knob + hand * new Vector3(0, .003f, .052f);
+        if (reelingHand > 0)
+        {
+            var shoulder = ToBody(restGlobal[bones["upperarm_l"]].Origin);
+            var span = local * tackle.CrankCenter - handle * (CrankPalm * CrankGrip) - shoulder;
+            float excess = Max(0, span.Length() - (upperArmLen + lowerArmLen - .081f));
+            rod.Position -= rotation * span.Normalized() * (excess * reelingHand);
+        }
+        tackle.Wind(sim, rodMotion);
+        var hand = (handle * Rotate(.16f*orbit - .09f*pump, 0) * CrankPalm).Slerp(Basis.Identity, letGo) *
+            Rotate(0, 0, -.2f * reach + .17f * stride * carry) * Rotate(-.38f * reach * (1 - raised), 0);
+        var grip = handle * Rotate(0, 0, -2.52f) * RodPalm;
+        var right = local * rod.Position - grip * RodGrip;
+        var left = local * tackle.Knob - hand * CrankGrip;
         left = left.Lerp(Scaled(-.31f, .754f + .194f * run + .038f * stride * stride - (.147f + .065f * sprint) * stride * run,
             -.127f - .152f * run + (.383f - .136f * run + .084f * sprint) * stride), carry);
         left = left.Lerp(Scaled(-.204f, 1.03f + .511f * raised + wade * (.6f - .36f * raised) - .082f * lower + .008f * raised * Sin(t * 2.28f),
@@ -582,16 +594,16 @@ public sealed partial class Angler
             RowHand(1, rowing, vault, ref right, ref grip);
         }
 
-        Arm(-1, 0, "l", left, hand, .43f * charge, .006f * breath - .015f * stride - .016f * carry);
-        Arm(1, 1, "r", right, grip, .43f * charge, .006f * breath + .015f * stride);
+        Arm(-1, 0, "l", left, hand, .43f * charge + .055f*pump, .006f * breath - .015f * stride - .016f * carry + .008f*orbit);
+        Arm(1, 1, "r", right, grip, .43f * charge + .072f*raise, .006f * breath + .015f * stride + .028f*raise);
         var solvedLeftBody = ToBody(poseGlobal[bones["hand_l"]].Origin);
         Grip = body.ToGlobal(solvedLeftBody + hand * new Vector3(.018f, .012f, -.079f));
 
         float leftOpen = Max(carry * .55f, (landing?.Open ?? 0) * (.45f + .55f * reach));
         if (drive > .25f && !boat.Transferring) leftOpen = .08f;
         float rightOpen = boat.Transferring ? .45f : .08f;
-        PoseFingers("l", leftOpen);
-        PoseFingers("r", rightOpen);
+        PoseFingers("l", leftOpen, reelingHand);
+        PoseFingers("r", rightOpen, rod.Visible ? 1-drive : 0);
     }
 
     private void RowHand(int i, Rowing row, float vault, ref Vector3 wrist, ref Basis palm)
@@ -727,7 +739,7 @@ public sealed partial class Angler
         SetGlobalRotation(handIdx, ToSkelBasis(handDeltaBody) * restGlobal[handIdx].Basis);
     }
 
-    private void PoseFingers(string sfx, float open)
+    private void PoseFingers(string sfx, float open, float grasp = 0)
     {
         float sgn = sfx == "l" ? 1f : -1f;
         float curl = Lerp(1f, .06f, Clamp(open, 0f, 1f));
@@ -738,7 +750,8 @@ public sealed partial class Angler
             {
                 int idx = bones[$"{FingerNames[f]}_{FingerSegs[seg]}_{sfx}"];
                 float zAdd = seg == 0 ? FingerAdduct[f] * sgn * Lerp(1f, .35f, open) : 0f;
-                var local = Basis.FromEuler(new(baseC * FingerSegMult[seg], 0f, zAdd), EulerOrder.Zyx);
+                float close = grasp * (seg == 0 ? .18f : .29f) * (1 - .13f*f);
+                var local = Basis.FromEuler(new(baseC * FingerSegMult[seg] + close, 0f, zAdd), EulerOrder.Zyx);
                 skeleton.SetBonePoseRotation(idx, (restLocal[idx].Basis * local).GetRotationQuaternion());
             }
         }

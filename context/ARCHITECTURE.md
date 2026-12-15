@@ -27,7 +27,11 @@ Use [Solar.cs](../godot/Solar.cs) for celestial positions and Eastern time. [Wea
 
 The catch transition writes one record to [CatchBook.cs](../godot/CatchBook.cs). [Landing.cs](../godot/Landing.cs) moves the fish from line to hand and waits for explicit release. [CatchLog.cs](../godot/CatchLog.cs) uses its own 3D viewport and rebuilds the specimen by name and length. A failed write leaves the catch visible in memory with a warning. See [history and recovery](../native-tests/README.md#catch-history).
 
-[Angler.cs](../godot/Angler.cs) stores the GLB’s global rest transforms before making each joint independent. Drive limbs in body space. Solve the elbows in metres to account for Lincoln’s nonuniform scale. [Tackle.cs](../godot/Tackle.cs) supplies the rotating crank target and the flexed tip. The rendered line and lure share one sampled path. [LakeAudio.cs](../godot/LakeAudio.cs) takes heel contacts, cast events and retrieve speed from the simulation. Losing focus clears held input, cancels only an unfinished charge and silences active voices. Tab explicitly resets the line and switches camera controls.
+[RodMotion.cs](../godot/RodMotion.cs) reads the cast and advances damped springs for grip movement, tip lag, load and reeling. Fish length in inches, tension and surges drive the visible bend. Keep lure depth, strike detection and break thresholds in [Casting.cs](../godot/Casting.cs). A quick tap and a held lift affect the lure immediately while the rod follows through.
+
+[Angler.cs](../godot/Angler.cs) solves the elbows in body space using the GLB’s rest transforms. Keep the entire crank orbit within arm reach before solving the hands. [Tackle.cs](../godot/Tackle.cs) uses the same crank angle as the wrist, bends fixed-length sections toward the line and threads the filament through the guides. The last guide anchors the sampled line, water entry and lure.
+
+[LakeAudio.cs](../godot/LakeAudio.cs) takes heel contacts, cast events and retrieve speed from the simulation. Losing focus clears held input, cancels only an unfinished charge and silences active voices. Tab explicitly resets the line and switches camera controls.
 
 ## Menus and field guide
 

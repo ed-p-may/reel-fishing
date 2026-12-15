@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../godot/Casting.cs" />
+    <Compile Include="../godot/RodMotion.cs" />
     <Compile Include="../godot/FieldBook.cs" />
     <Compile Include="../godot/Advice.cs" />
     <Compile Include="../godot/CatchBook.cs" />
