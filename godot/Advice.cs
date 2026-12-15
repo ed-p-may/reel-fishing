@@ -39,12 +39,13 @@ public static class Advice
     private static readonly double[] Sizes = [.15, .4, .65, .85];
     private static readonly double[] Preferences = [.1, .3, .5, .7, .9];
 
-    public static LessonAdvice At(WaterColumn column, LessonSpot spot, EcologyConditions conditions)
+    public static LessonAdvice At(WaterColumn column, LessonSpot spot, EcologyConditions conditions,
+        IReadOnlyList<SpeciesProfile>? residents = null)
     {
         var lake = State(conditions);
         var site = column.Habitat(lake, spot.X, spot.Z);
         var profiles = Ecology.GetProfiles(lake);
-        var plans = spot.Species.Select(id => Plan(profiles[id], site))
+        var plans = spot.Species.Select(id => Plan(profiles[id], site, residents?[id].Density ?? 0))
             .OfType<LessonPlan>().OrderByDescending(plan => plan.Score).Take(2).ToArray();
         var weather = conditions.Weather;
         string trend = weather.Temps.Count == 0 ? "Seasonal estimate" :
@@ -63,17 +64,19 @@ public static class Advice
         _ => [(5, 3)],
     };
 
-    private static LessonPlan? Plan(SpeciesProfile species, HabitatSite site)
+    private static LessonPlan? Plan(SpeciesProfile species, HabitatSite site, double density)
     {
         // Vary possible holding stations and lengths independently of the resident schools.
         var station = site.Station;
-        var samples = new List<(HoldingSite Home, WaterSample Env, double Length)>(Sizes.Length * Preferences.Length);
+        var samples = new List<(double Weight, HoldingSite Home, WaterSample Env, double Length)>(Sizes.Length * Preferences.Length);
         foreach (double size in Sizes)
         foreach (double preference in Preferences)
         {
             if (Ecology.Holding(species, site, size, preference) is not HoldingSite home) continue;
             var env = Sample(species.State, station, home.Depth);
-            samples.Add((home, env, species.Min + size * (species.Max - species.Min)));
+            // Once the lake is stocked, rank by the chance that a school holds here.
+            double weight = density > 0 ? 1 - Exp(-density * home.Quality) : home.Quality;
+            samples.Add((weight, home, env, species.Min + size * (species.Max - species.Min)));
         }
 
         if (samples.Count == 0) return null;
@@ -90,8 +93,8 @@ public static class Advice
                 var env = Sample(species.State, station, feet);
                 if (Ecology.Viability(species.Id, env) == 0 || species.Id == 0 && env.Oxygen < 5) continue;
                 double score = 0;
-                foreach (var (home, holdingWater, length) in samples)
-                    score += home.Quality * Population.StationResponse(species, station, home, holdingWater, length, lure, action, feet);
+                foreach (var (weight, home, holdingWater, length) in samples)
+                    score += weight * Population.StationResponse(species, station, home, holdingWater, length, lure, action, feet);
                 if (score <= (best?.Score ?? 0)) continue;
                 double seconds = sink > 0 ? Floor(10 * feet / sink + .5) / 10 : 0;
                 best = new(species.Name, species.Id, lure, action, feet, env, score, seconds,

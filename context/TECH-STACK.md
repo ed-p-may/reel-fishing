@@ -21,6 +21,7 @@ Use the script for releases. It publishes the C# assembly with the pinned SDK, i
 | --- | --- |
 | `tools/mac.sh test` | Compare tracked grids with [reference samples](../native-tests/terrain.json), exercise malformed data, construct the mesh and check [water, sky, weather, gait, navigation, ecology, landing, catch persistence, notes and seasonal maps](../native-tests/README.md) without starting Godot. |
 | `tools/mac.sh ecology check` | Run the [native calibration, public field and simulated trips](../native-tests/README.md#ecology). |
+| `tools/mac.sh ecology bites [weather.json]` | [Measure bite rates and fish movement](../native-tests/README.md#ecology) for simulated anglers. |
 | `tools/mac.sh catches EXPORT.json NATIVE.json` | Preview a [private history import](../native-tests/README.md#catch-history). |
 | `tools/mac.sh import` | Stage and byte-compare the four grids, GIS file, four GLBs, shoreline data, surface textures and sound bank with clip times. Generate the 24 reference maps in C#, test the data, build C# and initialize the editor cache. |
 | `tools/mac.sh run` | Import and launch the [third-person scene](../godot/Bowl.cs). |

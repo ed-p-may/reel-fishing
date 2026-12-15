@@ -1,6 +1,6 @@
 # Decisions and rationale
 
-These are the working decisions as of December 14, 2026. Update the relevant entry when a decision changes. Keep numerical tuning and control bindings in the [player guide](../README.md).
+These are the working decisions as of December 15, 2026. Update the relevant entry when a decision changes. Keep numerical tuning and control bindings in the [player guide](../README.md).
 
 | Decision | Reason and consequence |
 | --- | --- |
@@ -13,6 +13,7 @@ These are the working decisions as of December 14, 2026. Update the relevant ent
 | Make underwater guidance optional | A quiet surface and a technical training view serve different moments. Drape lines over the bed and use the same depth source for the lure, profile and fishing model. |
 | Teach through fixed locations and local rules | Five fishing notes use simulated conditions without reading resident positions or changing strike odds. Keep the advice available offline. Put longer explanations in the optional [Lake Ecology book](../README.md#lake-ecology) so the player can explore a question without adding more map markers or prompts. |
 | Use the same fish for the scene, cast profile and strikes | Each strike needs an actual resident in reach. A poor presentation can fail repeatedly, and usable habitat can be empty. [Water and population estimates](ecology/simulation.md) keep the simulation independent of live fish data. |
+| Favor play over strict realism in catch rates | Realistic sight and activity left a beginner without a bite for hours on a winter night. Aim for a beginner bite every three to five casts at midday and within five minutes about half the time on a winter night. Keep seasonal places and depths realistic. Measure changes with [`tools/mac.sh ecology bites`](../native-tests/README.md#ecology). |
 | Keep the catch in the lake scene | Seeing the fish in Lincoln's hand is the reward. The camera follows pickup. Repeated reeling inputs cannot dismiss it. The log provides later inspection. |
 | Separate jogging, sprinting and swimming | A longer stride addresses the rapid short-step appearance. Jogging is sustainable. Sprint exhaustion triggers a brief rest. Swimming has its own reserve and failure state. Breath is separate so surfacing lets Lincoln recover air without resetting swim stamina. |
 | Keep source photos private | Use references to inform original assets. Exclude originals, camera metadata and review material from the repository and app bundle. The character likeness is part of this private game. |

@@ -5,13 +5,14 @@ using System.Linq;
 
 internal static class CatchChecks
 {
-    // Fixed-roll July dock replays captured from the browser before the port.
+    // Fixed-roll July dock replays. First captured from the browser before the port, then
+    // recaptured when fish began to follow lures (planning/features/catchable-fish.md).
     public static void Run(Lake lake)
     {
-        Replay(lake, .5, "catch", 530);
+        Replay(lake, .5, "catch", 449);
         Replay(lake, -.7, "return", 554);
-        Replay(lake, -.8, "snap", 222);
-        Replay(lake, .5, "miss", 564);
+        Replay(lake, -.8, "snap", 212);
+        Replay(lake, .5, "miss", 460);
         Console.WriteLine("Dock replays passed: moving profile mark, strike, hook, catch, missed bite, empty retrieve and break.");
     }
 
@@ -42,7 +43,7 @@ internal static class CatchChecks
             if (cast.State == CastState.Fish)
             {
                 if (cast.Elapsed > 10 && !cast.Reel) cast.Press();
-                if (offset == .5 && population.Fish.FirstOrDefault(f => f.Key == -24036900) is { } fish &&
+                if (offset == .5 && population.Fish.FirstOrDefault(f => f.Key == -23437089) is { } fish &&
                     Casting.ProfileDistance(fish, x, z, yaw, cast.CastDistance) is double d)
                 {
                     double sample = Math.Round(d * 140 / cast.CastDistance) * cast.CastDistance / 140;
@@ -57,7 +58,7 @@ internal static class CatchChecks
             if (cast.State == CastState.Bite && outcome != "miss")
             {
                 if (offset == .5 && (!moved || marked == null || cast.Hooked != marked ||
-                    Math.Abs(cast.StrikeDepth - 3.520082) > 1e-6 || cast.StrikeMove != "Slow reel" || marked.Length != 21))
+                    Math.Abs(cast.StrikeDepth - 6.978780) > 1e-6 || cast.StrikeMove != "Slow reel" || marked.Length != 7.7))
                     throw new InvalidDataException($"Profile and strike disagree at {tick}, mark {marked?.Key}, strike {cast.Hooked?.Key}, moved {moved}.");
                 cast.Press();
             }
@@ -67,7 +68,7 @@ internal static class CatchChecks
         var expected = new List<(string, int)> { ("cast", 0), ("splash", 15) };
         if (outcome != "return")
         {
-            int bite = offset == .5 ? 523 : 180;
+            int bite = offset == .5 ? 419 : 170;
             expected.Add(("bite", bite));
             if (outcome != "miss") expected.Add(("hook", bite));
         }

@@ -99,6 +99,10 @@ internal static class AdviceChecks
         Check(At(dock with { X = 1300, Z = 1300 }, winter).Plans.Count == 0, "Dry sites offer no targets.");
 
         Check(Target(basin, winter, 0).Why.Contains("chase in cold water"), "Winter trout lesson explains cold-water activity.");
+        var residents = Ecology.GetProfiles(WaterColumn.State(winter));
+        foreach (var species in residents) species.Density = species.Id == 0 ? .001 : .2;
+        Check(At(basin, winter).Plans[0].Id == 0 && Advice.At(column, basin, winter, residents).Plans[0].Id == 4,
+            "Lessons rank species by their chance of being present.");
         var spring = new EcologyConditions(4, 28, weather, .6);
         Check(Target(flat, spring, 1).Why.Contains("2 to 10 ft") &&
             Target(brook with { Species = [2] }, spring, 2).Why.Contains("1 to 3 ft") &&

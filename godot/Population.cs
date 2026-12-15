@@ -32,7 +32,7 @@ public sealed class Resident(int key, int id, double length, double phase, doubl
 
 internal sealed record School(
     SpeciesProfile Species, HabitatSite Site, HoldingSite Home, double Radius, double Commute,
-    double Pace, double Phase, Resident[] Fish);
+    double Pace, double Phase, (double Back, double Ahead) Roam, Resident[] Fish);
 
 public sealed class Population(Lake lake)
 {
@@ -46,6 +46,16 @@ public sealed class Population(Lake lake)
     private static readonly double[] Signal = [1, 1.08, .99, .67, 1.1, .74];
     private static readonly double[] Motion = [.94, 1.08, 1.04, .86, .93];
     private static readonly double[] VerticalReach = [5.2, 2.8, 4.5, 5.5, 4, 2];
+    // Furthest a school wanders from home along the contour, in metres.
+    private static readonly double[] Wander = [30, 24, 0, 12, 20, 12];
+    private const double
+        NightSight = .5, // share of daylight sight that every species keeps in the dark
+        Notice = 1.5, // a fish turns toward a lure from this multiple of its striking distance
+        NightNotice = .5, // added to Notice in the dark
+        Patience = 5, Pursuit = 8, // seconds close to a lure and seconds following it
+        Dash = 3, // body lengths per second toward a lure
+        TurnRate = 6, // radians per second
+        Idle = .8; // least cruising pace in cold or dark water
 
     private readonly Dictionary<int, IReadOnlyList<School>> cells = [];
     private readonly List<Resident> near = [];
@@ -57,7 +67,7 @@ public sealed class Population(Lake lake)
     private EcologyConditions live;
     private long skySecond = long.MinValue;
     private Resident? hooked;
-    private double time, still;
+    private double time, lastTime, still;
     private double? daylight, dispersion;
 
     public IReadOnlyList<Resident> Fish => near;
@@ -71,6 +81,10 @@ public sealed class Population(Lake lake)
         public readonly int Lure = lure;
         public double Last;
         public double Duration;
+        // A fish follows the lure while Noticed is the latest frame.
+        public double Noticed = double.NaN;
+        public double Following;
+        public (double X, double Z, double Depth) Bait;
     }
 
     private struct RandomDraw(uint seed)
@@ -96,7 +110,7 @@ public sealed class Population(Lake lake)
 
     public void Advance(EcologyConditions conditions, double x, double z, double dt)
     {
-        double lastTime = time;
+        lastTime = time;
         time += dt;
         foreach (var (key, until) in resting)
             if (until <= time) resting.Remove(key);
@@ -125,7 +139,7 @@ public sealed class Population(Lake lake)
         {
             double lightCycle = .32 + .68 * Clamp(s.Score, 0, 1);
             double cooling = s.Id == 0 ? 1 : (1 - s.Cold * (s.Id == 2 ? .48 : .64)) / (1 - s.Cold * .42);
-            travel[s.Id] += dt * lightCycle * cooling;
+            travel[s.Id] += dt * Max(lightCycle * cooling, s.Id == 2 ? 0 : Idle);
         }
 
         int cx = (int)Floor(x / Spacing), cz = (int)Floor(z / Spacing);
@@ -247,6 +261,35 @@ public sealed class Population(Lake lake)
         return (reach, commute);
     }
 
+    // Stay over similar depth and weeds so a wandering school keeps to its habitat.
+    private (double Back, double Ahead) RoamRoute(SpeciesProfile s, HabitatSite site, HoldingSite home, double radius, double commute)
+    {
+        // Trout in a cool inlet pocket stay in the plume.
+        if (home.Nest || home.Spawning || s.Id == 0 && site.Station.Inflow > .08) return default;
+        double cos = Cos(site.Bearing), sin = Sin(site.Bearing), bed = site.Station.Bed;
+        double room = Max(2, bed * .2);
+        bool Clear(double along, double across)
+        {
+            double x = site.X + cos * along - sin * across, z = site.Z + sin * along + cos * across;
+            double depth = lake.Depth(x, z);
+            if (s.Id == 0) return depth > home.Depth + .55;
+            return depth > Max(3, home.Depth + .65) && Abs(depth - bed) < room &&
+                Abs(Column.Plants(x, z, s.State.Month) - site.Station.Cover) < .35;
+        }
+        double March(int way, double from)
+        {
+            double far = 0, side = radius * .36;
+            for (double d = 2; d <= Wander[s.Id]; d += 2)
+            {
+                double along = way * (from + d);
+                if (!Clear(along + way * radius, 0) || !Clear(along, side) || !Clear(along, -side)) break;
+                far = d;
+            }
+            return far;
+        }
+        return (March(-1, 0), March(1, commute));
+    }
+
     private IReadOnlyList<School> Place(int i, int j, IReadOnlyList<List<(double Quality, double Count)>>? samples = null)
     {
         uint seed = unchecked((uint)(i + 1234) * 73856093u ^ (uint)(j + 528) * 19349663u);
@@ -271,7 +314,7 @@ public sealed class Population(Lake lake)
             double cold = id == 0 ? TroutCold(home.Temp) : s.Cold;
             double radius = home.Nest ? .45 : range * (1 - cold * (id == 0 ? 1 : .42)) *
                 (id == 3 ? 1 + s.Autumn * Environment.Trend * .33 : 1);
-            double pace = s.Speed * (.6 + draw.Next() * .65) / range;
+            double pace = s.Speed * (.6 + draw.Next() * .65) / radius;
             double phase = draw.Next() * PI * 2;
             int nests = home.Nest && id == 5 ? 3 + (int)Floor(draw.Next() * 4) : 1;
             for (int n = 0; n < nests; n++)
@@ -282,7 +325,8 @@ public sealed class Population(Lake lake)
                 if (place is not HoldingSite nest || (n != 0 && !nest.Nest)) continue;
                 var fish = Members(s, nest, size, i * 1000 + j, n, ref draw);
                 var path = id == 0 ? TroutRoute(site, home, radius, phase < PI ? 17 * s.Summer : 0) : (radius, 0.0);
-                var school = new School(s, patch, nest, path.Item1, path.Item2, nest.Nest ? .09 : pace, phase + angle, fish);
+                var school = new School(s, patch, nest, path.Item1, path.Item2, nest.Nest ? .09 : pace, phase + angle,
+                    RoamRoute(s, patch, nest, path.Item1, path.Item2), fish);
                 foreach (var f in fish) f.School = school;
                 (schools ??= []).Add(school);
             }
@@ -325,17 +369,22 @@ public sealed class Population(Lake lake)
         // Daylight moves some summer trout along the contour. For other fish an
         // obstruction steers a long excursion into a holding loop.
         double along = group.Radius * Sin(theta) + group.Commute * daylight;
+        // Schools set out from home and wander both ways over several minutes.
+        double heading = Cos(group.Phase) < 0 ? -1 : 1;
+        double swing = Wander[s.Id] == 0 ? 0 : heading * Sin(travel * s.Speed * .7 / Wander[s.Id]);
+        double roam = swing * (swing < 0 ? group.Roam.Back : group.Roam.Ahead);
         double across = group.Radius * .36 * Cos(theta);
         double cos = Cos(a), sin = Sin(a);
+        double homeX = site.X + cos * roam, homeZ = site.Z + sin * roam;
         double dx = cos * along - sin * across, dz = sin * along + cos * across;
         double minBed = s.Id == 0 ? home.Depth + .55 : 1.4;
-        double clearance = s.Id == 0 ? double.PositiveInfinity : Min(lake.Depth(site.X + dx, site.Z + dz),
-            lake.Depth(site.X + dx * .5, site.Z + dz * .5));
+        double clearance = s.Id == 0 ? double.PositiveInfinity : Min(lake.Depth(homeX + dx, homeZ + dz),
+            lake.Depth(homeX + dx * .5, homeZ + dz * .5));
         double free = Fade(minBed - .3, minBed + 1.7, clearance);
         double turn = (1 - free) * Min(1.5, group.Radius);
         double u = free * along + turn * Sin(theta);
         double v = free * across + turn * (.3 * Cos(theta) - .45);
-        double cx = site.X + cos * u - sin * v, cz = site.Z + sin * u + cos * v;
+        double cx = homeX + cos * u - sin * v, cz = homeZ + sin * u + cos * v;
         double side = fish.Side * (1 + 1.8 * dispersed);
         double outward = fish.Offset * (1 + 1.8 * dispersed);
         if (group.Fish.Length > 1)
@@ -345,7 +394,21 @@ public sealed class Population(Lake lake)
         }
         double x = cx + cos * side - sin * outward, z = cz + sin * side + cos * outward;
         double bearing = a + Atan2(-.36 * Sin(theta), Cos(theta));
-        if (previous is not null)
+        var bait = previous is not null && inspections.TryGetValue(fish.Key, out var look) && look.Noticed == lastTime
+            ? look.Bait : ((double X, double Z, double Depth)?)null;
+        if (bait is { } lure)
+        {
+            // Turn, then close on the lure. Schoolmates keep their places, drawn in tighter.
+            double vx = lure.X + .12 * fish.Side - previous!.X, vz = lure.Z + .12 * fish.Offset - previous.Z;
+            double distance = double.Hypot(vx, vz), length = fish.Length * .0254;
+            bearing = distance > .05 ? Atan2(vz, vx) : previous.Yaw;
+            double gap = Max(0, distance - .5 * length - .1);
+            double speed = Clamp(Dash * length, .6, 1.3) * (1 - .3 * s.Cold);
+            double step = Min(gap * (1 - Exp(-dt / .35)), dt * speed) * Max(0, Cos(bearing - previous.Yaw));
+            x = previous.X + vx * step / Max(1e-9, distance);
+            z = previous.Z + vz * step / Max(1e-9, distance);
+        }
+        else if (previous is not null)
         {
             // Bound actual speed through a turn, a weather refresh or a change of route.
             double vx = x - previous.X, vz = z - previous.Z;
@@ -354,6 +417,11 @@ public sealed class Population(Lake lake)
             x = previous.X + vx * step;
             z = previous.Z + vz * step;
             bearing = distance > 1e-6 ? Atan2(vz, vx) : previous.Yaw;
+        }
+        if (previous is not null)
+        {
+            double turned = IEEERemainder(bearing - previous.Yaw, 2 * PI);
+            if (Abs(turned) > TurnRate * dt) bearing = previous.Yaw + Sign(turned) * TurnRate * dt;
         }
         double bed = lake.Depth(x, z);
         double rise = group.Commute != 0 ? 1.6 * s.Summer * (1 - daylight) * (1 - .3 * s.State.SolarGain) : 0;
@@ -364,7 +432,9 @@ public sealed class Population(Lake lake)
         double target = bottom || home.Nest ? Min(bed - homeGap, home.Depth + 1) : home.Depth;
         double desired = home.Nest ? bed - .7 + .15 * vertical :
             target + vertical - Min(rise, Max(0, target - s.Lo));
-        double dive = previous is not null ? Clamp(desired, previous.Depth - dt, previous.Depth + dt) : desired;
+        double climb = dt;
+        if (bait is { } offer) (desired, climb) = (offer.Depth + .6 * fish.Lift, 2.5 * dt);
+        double dive = previous is not null ? Clamp(desired, previous.Depth - climb, previous.Depth + climb) : desired;
         double feet = Clamp(dive, .35, bed - .45);
         var state = s.State;
         var local = Column.Station(state, x, z, bed, Column.Plants(x, z, state.Month));
@@ -388,12 +458,15 @@ public sealed class Population(Lake lake)
         return true;
     }
 
+    private static double Daylight(WaterSample env) => Fade(0, .55, Sqrt(env.Light));
+
     public static double Detection(SpeciesProfile s, Resident fish, int lure, int action, double verticalSpeed = 0)
         => Detection(s, fish.Id, fish.Water, lure, action, verticalSpeed);
 
     private static double Detection(SpeciesProfile s, int id, WaterSample env, int lure, int action, double verticalSpeed)
     {
-        double contrast = Senses[id] + (1 - Senses[id]) * Fade(0, .55, Sqrt(env.Light));
+        double night = NightSight + (1 - NightSight) * Senses[id];
+        double contrast = night + (1 - night) * Daylight(env);
         double motion = action < 0 ? .65 : Motion[action];
         double chase = id == 3 ? 1 + s.Autumn * .3 * Min(0, s.State.Trend) : 1;
         return Sight[id] * contrast * (1 - env.Silt * .68) * Signal[lure] * chase *
@@ -409,18 +482,45 @@ public sealed class Population(Lake lake)
     private double Interest(SpeciesProfile s, Resident fish, int lure, int action, double x, double z,
         double depth, double bed, double verticalSpeed)
     {
-        int id = s.Id;
-        double gap = depth - fish.Depth, vertical = VerticalReach[id];
-        if (Abs(gap) > vertical) return 0;
+        if (Sightline(s, fish, x, z, depth) is not { } line) return 0;
         double reach = Detection(s, fish, lure, action, verticalSpeed);
-        double dx = x - fish.X, dz = z - fish.Z, dy = gap * .3048;
-        double distance = Sqrt(dx * dx + dz * dz + dy * dy);
-        if (distance >= reach) return 0;
-        double middleX = (x + fish.X) / 2, middleZ = (z + fish.Z) / 2;
-        if (lake.Depth(middleX, middleZ) <= (depth + fish.Depth) / 2) return 0;
-        double barrier = Max(Column.Plants(x, z, s.State.Month), Column.Plants(middleX, middleZ, s.State.Month));
         return InterestAt(s, fish.Water, lure, action, depth, bed, fish.Bed - fish.Depth > 3,
-            fish.Nest, gap, distance, reach, barrier);
+            fish.Nest, depth - fish.Depth, line.Distance, reach, line.Barrier);
+    }
+
+    // Distance to the lure and weeds in the way. A rise in the bed hides it entirely.
+    private (double Distance, double Barrier)? Sightline(SpeciesProfile s, Resident fish, double x, double z, double depth)
+    {
+        double gap = depth - fish.Depth;
+        if (Abs(gap) > VerticalReach[s.Id]) return null;
+        double dx = x - fish.X, dz = z - fish.Z, dy = gap * .3048;
+        double middleX = (x + fish.X) / 2, middleZ = (z + fish.Z) / 2;
+        if (lake.Depth(middleX, middleZ) <= (depth + fish.Depth) / 2) return null;
+        return (Sqrt(dx * dx + dz * dz + dy * dy),
+            Max(Column.Plants(x, z, s.State.Month), Column.Plants(middleX, middleZ, s.State.Month)));
+    }
+
+    private static double Veil(int id, double barrier) => 1 - (id == 2 ? .76 : .43) * barrier;
+
+    // A fish turns to follow before it is close enough to strike. Nesting fish stay put.
+    private void Follow(SpeciesProfile s, Resident fish, int lure, int action, double x, double z, double depth,
+        double verticalSpeed, double patience, double dt)
+    {
+        if (fish.Nest || Sightline(s, fish, x, z, depth) is not { } line) return;
+        double reach = Detection(s, fish, lure, action, verticalSpeed) * Veil(s.Id, line.Barrier);
+        if (line.Distance >= reach * (Notice + NightNotice * (1 - Daylight(fish.Water)))) return;
+        var look = Inspect(fish, lure);
+        if (look.Duration > Patience + 12 * patience || look.Following > Pursuit + 12 * patience) return;
+        look.Noticed = look.Last = time;
+        look.Following += dt;
+        look.Bait = (x, z, depth);
+    }
+
+    private Inspection Inspect(Resident fish, int lure)
+    {
+        if (!inspections.TryGetValue(fish.Key, out var look) || look.Lure != lure)
+            inspections[fish.Key] = look = new(lure);
+        return look;
     }
 
     // Lessons pass the lure directly above or below a hypothetical holding station.
@@ -438,7 +538,7 @@ public sealed class Population(Lake lake)
         double bed, bool suspended, bool nest, double gap, double distance, double reach, double barrier)
     {
         int id = s.Id;
-        reach *= 1 - (id == 2 ? .76 : .43) * barrier;
+        reach *= Veil(id, barrier);
         if (distance >= reach) return 0;
         double intercept = Fade(reach, 0, distance) * Fade(VerticalReach[id], 0, Abs(gap));
         bool guarding = nest && distance < .9;
@@ -469,13 +569,13 @@ public sealed class Population(Lake lake)
             if (Abs(fish.X - x) > 9 || Abs(fish.Z - z) > 9) continue;
             var s = profiles[fish.Id];
             if (Viability(s.Id, target) == 0) continue;
+            double patience = fish.Id == 3 ? coldPause : 0;
+            Follow(s, fish, lure, retrieve, x, z, depth, verticalSpeed, patience, dt);
             double rate = Interest(s, fish, lure, retrieve, x, z, depth, bed, verticalSpeed);
             if (rate == 0) continue;
-            if (!inspections.TryGetValue(fish.Key, out var look) || look.Lure != lure)
-                inspections[fish.Key] = look = new(lure);
+            var look = Inspect(fish, lure);
             look.Last = time;
             look.Duration += dt;
-            double patience = fish.Id == 3 ? coldPause : 0;
             roll -= rate * HookFit(s, lure, fish) * pause * Fade(6 + 12 * patience, 1 + 5 * patience, look.Duration);
             if (roll < 0)
             {

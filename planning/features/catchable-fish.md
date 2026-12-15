@@ -1,11 +1,11 @@
 # Make fish catchable and lively
 
 - DATE: 2026-12-15
-- STATUS: In progress
+- STATUS: Merged to main
 - AUTHOR: Claude
 - ISSUE: none (related [catch-rate validation](https://github.com/ed-p-may/reel-fishing/issues/7))
 
-All three phases are built and tested, and wait for Ed's play test. [Results](#results) come first. The diagnosis below describes the game before the change.
+All three phases are built, tested and on `main`. Further tuning depends on play. [Results](#results) come first. The diagnosis below describes the game before the change.
 
 ## Results
 

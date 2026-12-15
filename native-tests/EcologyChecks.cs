@@ -18,7 +18,9 @@ internal static class EcologyChecks
         Cases(lake);
         Columns(lake);
         Movement(lake);
+        Roaming(lake);
         Encounter(lake);
+        Approach(lake);
         Console.WriteLine("Ecology A–L passed across all six species, including lakewide browser parity, movement and encounter.");
     }
 
@@ -41,6 +43,7 @@ internal static class EcologyChecks
         // Exact A–K variants from the archived calibration. Each browser hash covers
         // ordered keys, sizes, school sizes, spawning and nests. It also covers
         // mean depth and oxygen to .01, and activity to .0001, for all six species.
+        // F0 and F1 were recaptured when the night activity penalty was halved. Only activity changed.
         (string Id, EcologyConditions Conditions, string Hash)[] cases =
         [
             ("A0", Summer with { Month = 4, Day = 10 }, "5a7e93cff00d1a638f4d28f6c25e238c976c41cb8e2927a03929367b980f3ab0"),
@@ -53,8 +56,8 @@ internal static class EcologyChecks
             ("D1", Summer with { Month = 8, Day = 30, Weather = Clear with { Mean = 78 } }, "81305eaf31da97cacf3c80ae2e472a1aa80a32188b108b5852c4a8e9f212106a"),
             ("E0", Summer with { Altitude = .07, Azimuth = 1.3 }, "8f29e759b2b00c59e3a5e4b216da039f1e7f92e631996bf4737579417b9ca20a"),
             ("E1", Summer with { Altitude = .07, Azimuth = 4.98 }, "8e7eb8f23e37582d292a557e667cb759f647e4628b2e24104ef27a86a295ed11"),
-            ("F0", night, "8941e9ca1bf1801150c6045415860d9bfb3214b27d5c364787c3cd02fddd4a56"),
-            ("F1", night with { Weather = Clear with { Cloud = 1 } }, "8941e9ca1bf1801150c6045415860d9bfb3214b27d5c364787c3cd02fddd4a56"),
+            ("F0", night, "8ac5d5a43c0408c68a0f1dbaadcbb08f80ebb3c0c5a1af0aab129cabd15493d3"),
+            ("F1", night with { Weather = Clear with { Cloud = 1 } }, "8ac5d5a43c0408c68a0f1dbaadcbb08f80ebb3c0c5a1af0aab129cabd15493d3"),
             ("G0", Summer, "b511ec09facec392149b5ca78d0fe7676019d9523200d0efd008bfea2ec45fa5"),
             ("G1", Summer with { Weather = Clear with { Rain = true, Rate = .05 } }, "6f4ddaae037c346bcff63d01add46552ed79cd86b132143d9274ca8850bc520a"),
             ("G2", Summer with { Weather = Clear with { Precip = [1, 1, 1] } }, "3581810421356ee84c56862a1ae13fb6f67e2865437b11fd478335893d4ae396"),
@@ -195,6 +198,37 @@ internal static class EcologyChecks
         }
     }
 
+    private static void Roaming(Lake lake)
+    {
+        // Cold, dark water once left most fish looking frozen.
+        var dock = lake.DockStart;
+        var night = new EcologyConditions(12, 14, Calm, -.9);
+        var pop = new Population(lake);
+        pop.Advance(night, dock.X, dock.Z, 0);
+        var start = pop.Fish.ToDictionary(f => f, f => (f.X, f.Z));
+        var last = start.ToDictionary(p => p.Key, p => p.Value);
+        var path = start.ToDictionary(p => p.Key, _ => 0.0);
+        var far = start.ToDictionary(p => p.Key, _ => 0.0);
+        for (int i = 0; i < 1200; i++)
+        {
+            pop.Advance(night, dock.X, dock.Z, .25);
+            foreach (var f in pop.Fish)
+            {
+                if (!start.TryGetValue(f, out var home)) continue;
+                Require(f.Depth < f.Bed && Ecology.Viability(f.Id, f.Water) > 0, "A roaming fish left usable water.");
+                path[f] += double.Hypot(f.X - last[f].X, f.Z - last[f].Z);
+                far[f] = Max(far[f], double.Hypot(f.X - home.X, f.Z - home.Z));
+                last[f] = (f.X, f.Z);
+            }
+        }
+        double Median(System.Collections.Generic.Dictionary<Resident, double> values, int id) =>
+            values.Where(p => p.Key.Id == id).Select(p => p.Value).Order().ElementAt(start.Keys.Count(f => f.Id == id) / 2);
+        foreach (int id in new[] { 0, 1, 3, 4, 5 })
+            Require(Median(path, id) / 300 > .04, $"Species {id} barely moves on a winter night.");
+        Require(Median(path, 2) / 300 < .05, "Pickerel no longer hold still.");
+        Require(Median(far, 1) > 8 && Median(far, 4) > 8, "Perch and crappie schools no longer leave their loops.");
+    }
+
     private static void Encounter(Lake lake)
     {
         var dock = lake.DockStart;
@@ -207,7 +241,7 @@ internal static class EcologyChecks
         var first = pop.Fish.First(f => f.Id == 0);
         Require(first.Key == -21037200 && first.Length == 11 && pop.Fish.Count == 291,
             "L: seeded dock placement or order changed.");
-        Near(first.X, -408.5445824917734, 1e-8, "L: first trout X");
+        Near(first.X, -408.52923613569317, 1e-8, "L: first trout X");
         Near(first.Depth, 20.72315466332819, 1e-8, "L: first trout depth");
         var fish = pop.Encounter(0, 0, true, first.X, first.Z, first.Depth, first.Bed, 0, .05, Zero);
         Require(ReferenceEquals(first, fish) && draws == 2, "L: the aligned lure missed the displayed resident.");
@@ -226,5 +260,45 @@ internal static class EcologyChecks
             Require(Offer(0, () => .99) is null, "L: refusal fixture hooked a fish.");
         Require(Offer(0, Zero) is null, "L: repeated offering remained tempting indefinitely.");
         Require(Offer(5, Zero)?.Key == trout.Key, "L: resident ignored a different lure after refusal.");
+    }
+
+    private static void Approach(Lake lake)
+    {
+        var dock = lake.DockStart;
+        // Offer a still lure beside one fish with strikes refused, and follow its response.
+        (double Near, double Turned, double Speed, double Left) Offer(EcologyConditions conditions, Func<Resident, bool> pick,
+            double away, double hz)
+        {
+            var pop = new Population(lake);
+            pop.Advance(conditions, dock.X, dock.Z, 0);
+            pop.Advance(conditions, dock.X, dock.Z, 1 / hz);
+            var fish = pop.Fish.First(pick);
+            double x = fish.X - away * Cos(fish.Yaw), z = fish.Z - away * Sin(fish.Yaw), depth = fish.Depth, bed = lake.Depth(x, z);
+            double near = away, turned = 0, speed = 0, left = 0;
+            for (int i = 0; i < 16 * hz; i++)
+            {
+                var (px, pz, yaw) = (fish.X, fish.Z, fish.Yaw);
+                Require(pop.Encounter(0, 0, true, x, z, depth, bed, 0, 1 / hz, () => 1 - 1e-12) is null, "L: refused strike hooked.");
+                pop.Advance(conditions, dock.X, dock.Z, 1 / hz);
+                Require(fish.Depth < fish.Bed && Ecology.Viability(fish.Id, fish.Water) > 0, "L: a following fish left usable water.");
+                left = double.Hypot(fish.X - x, fish.Z - z);
+                near = Min(near, left);
+                speed = Max(speed, double.Hypot(fish.X - px, fish.Z - pz) * hz);
+                turned = Max(turned, Abs(IEEERemainder(fish.Yaw - yaw, 2 * PI)) * hz);
+            }
+            return (near, turned, speed, left);
+        }
+
+        var night = Summer with { Altitude = -.5 };
+        foreach (double hz in new[] { 30.0, 60, 144 })
+        foreach (var (conditions, id) in new[] { (Summer, 1), (night, 1), (Summer, 3), (night, 3) })
+        {
+            var (near, turned, speed, left) = Offer(conditions, f => f.Id == id && !f.Nest && f.Bed > f.Depth + 2, 2, hz);
+            Require(near < .9, $"L: species {id} ignored a lure 2 m behind it at {hz} Hz ({near:0.00} m).");
+            Require(turned < 6.01 && speed < 1.31, $"L: species {id} snapped toward the lure.");
+            Require(left > near + .3, $"L: species {id} never lost interest.");
+        }
+        var nesting = new EcologyConditions(6, 14, Calm with { Cloud = .1 }, .7);
+        Require(Offer(nesting, f => f.Nest, 2, 60).Near > .9, "L: a nesting fish left its nest for a lure.");
     }
 }

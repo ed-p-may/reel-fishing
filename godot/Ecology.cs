@@ -22,7 +22,8 @@ public static class Ecology
         ("Chain pickerel", 14, 26, 1, .07), ("Largemouth bass", 9, 21, 1, .24),
         ("Black crappie", 6, 15, 9, .22), ("Bluegill", 4, 10, 12, .13),
     ];
-    private static readonly double[] Darkness = [.62, .78, .56, .41, .2, .82];
+    // Share of activity lost at night. Shorter sight already lowers the odds in the dark.
+    private static readonly double[] Darkness = [.31, .39, .28, .2, .1, .41];
     private static readonly double[] WarmLimits = [21.1, 28, 31, 33, 30, 33];
     private static readonly double[] OxygenFloors = [4, 1.8, 1.7, 2, 1.7, 1.7];
     private static readonly double[] SpawnStart = [0, 7, 4, 16, 14];

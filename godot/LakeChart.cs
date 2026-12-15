@@ -188,7 +188,7 @@ public sealed partial class Fishing
     private void Lesson(LessonSpot spot)
     {
         var now = conditions!.Value;
-        var lesson = Advice.At(population.Column, spot, now);
+        var lesson = Advice.At(population.Column, spot, now, population.Profiles);
         var row = Row(Page(Key.None, spot.Name), 36);
         row.SizeFlagsVertical = Fill;
         var left = Scroll(row, 19);

@@ -30,6 +30,8 @@ internal static class FieldChecks
                 Require(args.Length == 2, "Usage: tools/mac.sh ecology trips <anonymous-trials.json>");
                 TripsChecks.Compare(lake, args[1]);
             }
+            else if (args.Length is 1 or 2 && args[0] == "bites")
+                BiteChecks.Run(lake, args.Length == 2 ? args[1] : null, .08);
             else if (args.Length == 1 && args[0] == "field")
                 Public(lake);
             else if (args.Length == 0 || args.Length == 1 && args[0] == "check")
@@ -40,7 +42,7 @@ internal static class FieldChecks
                 TripsChecks.Simulate(lake);
                 Console.WriteLine("field trips unavailable (use ecology trips with an anonymous trial file)");
             }
-            else throw new InvalidDataException("Usage: tools/mac.sh ecology [check|field|trips <anonymous-trials.json>]");
+            else throw new InvalidDataException("Usage: tools/mac.sh ecology [check|field|bites [weather.json]|trips <anonymous-trials.json>]");
             return 0;
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)

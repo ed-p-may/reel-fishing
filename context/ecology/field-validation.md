@@ -81,7 +81,7 @@ The [protocol](https://www.mass.gov/doc/methods-for-annual-data-reports-fish-mer
 
 ## Matching whole fishing trips
 
-The six-species A–L rerun preserved the [earlier results](factual-audit.md#fishing-effort-and-blank-spells) across 26 conditions and 300 casts. Of 30 simulated trips, 18 were blank. No pickerel landed. **No matched real trips were available**, so there is no field error estimate for catch rate or blank frequency.
+The six-species A–L rerun preserved the [earlier results](factual-audit.md#fishing-effort-and-blank-spells) across 26 conditions and 300 casts. Of 30 simulated trips, 18 were blank. No pickerel landed. Both results predate the [December 15 catch tuning](factual-audit.md#fishing-effort-and-blank-spells). **No matched real trips were available**, so there is no field error estimate for catch rate or blank frequency.
 
 For a future matched study, predeclare the validation years, planned outings and acceptable conditions before seeing catches. Hold entire years out of tuning. Keep every complete outing including zeros. Use one angler and ten casts per outing. Do not split longer trips, drop failures or substitute tournament totals. Keep unmatched trips separately. The importer checks structure and duplicate identifiers. Only the collector can verify sampling completeness.
 
