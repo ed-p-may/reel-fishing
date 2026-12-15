@@ -9,6 +9,7 @@ internal static class ShoreChecks
     {
         using var reader = Shore.Open(File.ReadAllBytes(Path.Combine(directory, "shore.bin")));
         var shore = new Shore(reader, lake);
+        StillnessChecks.Run(lake, shore);
 
         static void Check(bool passes, string message)
         {

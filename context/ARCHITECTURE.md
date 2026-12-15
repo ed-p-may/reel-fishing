@@ -66,6 +66,12 @@ Pool individual fish from three months per season. Both the smoothed 40 m grid a
 
 [SwimPose.cs](../godot/SwimPose.cs) follows the 1.8 s stroke clock. The animated hands and ankles drive local surface displacement in world space. [Diving.cs](../godot/Diving.cs) handles the camera and gauges. [LakeAudio.cs](../godot/LakeAudio.cs) filters sound as the listener submerges.
 
+### Stillness visits
+
+[Stillness.cs](../godot/Stillness.cs) gives one in three launches a chance at one visit across the seven animals. It waits 10–16 seconds for continuous quiet, including pauses with a lure in the water. Weather, daylight, posture, gear and local clearance determine eligibility. Travel and switching to the free camera clear the scene without rerolling the outing. Pausing stops the clock.
+
+[Wildlife.cs](../godot/Wildlife.cs) samples the final cap, guide and rocking wooden rail transforms after the fishing pose. Check the brim vertex if the summer cap changes. The chickadee and raccoon use the wooden rowboat geometry. The otter checks both sides of the kayak. The school of minnows is visual only. None of the seven participates in population, lure, input or camera logic. A separate water shader ring lets the otter and turtle surface without replacing strike cues. The public pier has a permanent narrow sloping board outside its walkable footprint. Keep the board and turtle path aligned.
+
 ### Underwater discoveries
 
 [DeepPass.cs](../godot/DeepPass.cs) gives a level view one 30% chance per dive once Lincoln is at least 9 m down over a bed at least 14.5 m deep. That contour isolates the deepest basin on the current survey. [GreatWhite.cs](../godot/GreatWhite.cs) draws the silhouette between the dive pass and bubbles. Keep the path fixed in world space and check both the swimmer and the camera as it recedes. Turning or swimming toward it starts a one-way fade. The encounter has its own random source and no collision, ecology or save state.

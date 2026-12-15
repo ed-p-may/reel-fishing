@@ -78,5 +78,17 @@ public static class Pier
             instance.Rotation = new(0, -(float)dock.Yaw, 0);
             parent.AddChild(instance);
         }
+
+        // A narrow weathered plank outside the end of the public pier.
+        // Its upper face meets the deck. The lower end stays below the waves.
+        float run = (float)Stillness.RampRun, drop = (float)Stillness.Drop;
+        var plank = new MeshInstance3D {
+            Mesh = new BoxMesh { Size = new(.41f, .046f, Mathf.Sqrt(run * run + drop * drop)) },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("826345"),
+                AlbedoTexture = texture, Roughness = .86f },
+            Rotation = new(-Mathf.Atan2(drop, run), 0, 0), Layers = 2 };
+        plank.Position = new Vector3((float)Stillness.RampX, (float)Stillness.Deck - drop / 2,
+            -(float)Stillness.RampTop - run / 2) - plank.Basis.Y * .023f;
+        pier.AddChild(plank);
     }
 }

@@ -1,0 +1,184 @@
+using System;
+using System.IO;
+using System.Linq;
+
+internal static class StillnessChecks
+{
+    private sealed class Rolls(int first = 0, int later = 0) : Random
+    {
+        public int Count { get; private set; }
+        public override int Next(int max) => Count++ == 0 ? first : later;
+        public override double NextDouble() => .5;
+    }
+
+    public static void Run(Lake lake, Shore shore)
+    {
+        static void Check(bool ok, string message)
+        {
+            if (!ok) throw new InvalidDataException(message);
+        }
+
+        var maps = new WaterMaps(lake);
+        var cast = new Casting(lake);
+        var player = new Walker(lake, cast, shore);
+        var boat = new Rowboat(lake, cast, player, 42);
+        var clear = new WeatherState(null, 73, 3, 0, 0, .2, false, false, false, "", 0, null, [], [], [], 0, 0, "");
+        var miss = new Rolls(1);
+        var visit = new Stillness(miss);
+
+        void Wait(double seconds, bool input = false, bool cap = true, bool rod = true,
+            WeatherState? weather = null, int month = 7, double sun = .7)
+        {
+            for (int i = 0; i < seconds * 60; i++)
+                visit.Tick(1f / 60, lake, maps, player, boat, cast, month, sun, weather ?? clear, cap, rod, input);
+        }
+
+        void Transfer()
+        {
+            Check(boat.Transfer() == "" && boat.Transferring, "Reachable transfer");
+            for (int i = 0; i < 240 && boat.Transferring; i++) boat.Tick(1d / 60, 0, 0, false, 7);
+            Check(!boat.Transferring, "Transfer finishes");
+        }
+
+        void Board(string kind, double x, double z, double yaw)
+        {
+            boat.LeaveForTravel();
+            var hull = boat.Fleet.First(h => h.Spec.Kind == kind);
+            hull.X = x;
+            hull.Z = z;
+            hull.Yaw = yaw;
+            player.Rescue();
+            player.Ride(x, z, 0);
+            Transfer();
+            Check(boat.Aboard && boat.Current == hull && boat.CanSail(x, z, yaw, 7), "Legal " + kind + " site");
+        }
+
+        Wait(90);
+        Check(visit.Kind == Guest.None && miss.Count == 1, "Quiet outing cannot reroll");
+        visit = new(new Rolls());
+        Wait(12);
+        Wait(1, input: true);
+        Wait(12);
+        Check(visit.Kind == Guest.None, "Stillness must be continuous");
+        Wait(2);
+        Check(visit.Kind == Guest.Turtle, "Public dock has a clear approach");
+        Wait(.1, input: true);
+        Check(visit.Exit > 0, "Turtle slips away on approach");
+        Wait(19);
+        Check(visit.Kind == Guest.None, "No second visitor after settling again");
+
+        var parked = boat.Current;
+        var berth = (parked.X, parked.Z);
+        (parked.X, parked.Z) = lake.Docks[0].Offset(13, Stillness.RampX);
+        visit = new(new Rolls());
+        Wait(17, cap: false, rod: false);
+        Check(visit.Kind == Guest.None, "No turtle under a parked boat");
+        (parked.X, parked.Z) = berth;
+
+        player.Rescue();
+        visit = new(new Rolls());
+        Wait(17, cap: false, rod: false);
+        Wait(17, month: 1);
+        Wait(17, weather: clear with { Rain = true });
+        Wait(17, weather: clear with { Temp = null });
+        Check(visit.Kind == Guest.None, "No insect without a perch or suitable weather");
+        Wait(3, rod: false);
+        Check(visit.Kind == Guest.Monarch, "Summer cap");
+        Wait(.1, cap: false);
+        Check(visit.Exit > 0, "Hat toggle releases butterfly");
+
+        visit = new(new Rolls());
+        Wait(15, cap: false, weather: clear with { Wind = 15 });
+        Check(visit.Kind == Guest.None, "Wind excludes dragonfly");
+        Wait(3, cap: false);
+        Check(visit.Kind == Guest.Dragonfly, "Warm calm guide perch");
+        cast.Press();
+        Wait(.1);
+        Check(visit.Exit > 0 && cast.State == CastState.Charge, "Cast takes priority over perch");
+        cast.Reset();
+
+        visit = new(new Rolls());
+        player.Ride(648.92656, -165.92433, 0);
+        player.UpdateWater(0);
+        Wait(14);
+        Check(visit.Kind == Guest.Minnow, "School at clear wading patch");
+        player.Tick(.1, 1, 0, false, false);
+        Wait(.1);
+        Check(visit.Exit > 0, "One step scatters minnows");
+        visit = new(new Rolls());
+        player.Ride(0, 0, 0);
+        player.UpdateWater(0);
+        Wait(20);
+        Check(visit.Kind == Guest.None, "No visitors while swimming");
+
+        Board("Kayak", 0, 0, 0);
+        foreach (int roll in new[] { 0, 1 })
+        {
+            visit = new(new Rolls(0, roll));
+            Wait(14, rod: false);
+            Check(visit.Kind == Guest.Otter && visit.Side == 1 - 2 * roll, "Clear kayak bow on either side");
+            Wait(.1, input: true);
+            Check(visit.Exit > 0, "Otter ducks on first stroke");
+        }
+
+        Board("Row", -436, -740, 1.855);
+        visit = new(new Rolls());
+        Wait(14, rod: false);
+        Check(visit.Kind == Guest.Chickadee, "Wooded shore near clear rail");
+        boat.Tick(.1, 1, 0, false, 7);
+        Wait(.1);
+        Check(visit.Exit > 0, "Moving hull releases bird");
+
+        Board("Row", -466.313956, -759.754396, 1.855);
+        Transfer();
+        var here = (boat.X, boat.Z, boat.Yaw, boat.Seated, boat.Moored);
+        var bank = FleetNavigation.Offset(boat.X, boat.Z, boat.Yaw, -9, 3);
+        player.Ride(bank.X, bank.Z, player.Floor(bank.X, bank.Z));
+        player.UpdateWater(0);
+        visit = new(new Rolls());
+        Wait(14, sun: .03);
+        Check(visit.Kind == Guest.Raccoon && here == (boat.X, boat.Z, boat.Yaw, boat.Seated, boat.Moored),
+            "Raccoon visits an abandoned boat without moving it");
+        player.Yaw += 1;
+        Wait(.5, input: true, sun: .03);
+        Check(visit.Exit == 0, "Looking back from the bank leaves the raccoon in place");
+        var landing = FleetNavigation.Offset(boat.X, boat.Z, boat.Yaw, -3);
+        player.Ride(landing.X, landing.Z, player.Floor(landing.X, landing.Z));
+        Wait(.1, sun: .03);
+        Check(visit.Exit > 0, "Raccoon retreats on return");
+        Transfer();
+        Check(boat.Aboard, "Boarding works during retreat");
+
+        // Fixed July worm cast. Replay the same fish rolls with and without
+        // the insect. Delay the first possible bite until it has landed.
+        var sky = new EcologyConditions(7, 25, clear, 1);
+        var (x, z, yaw, _) = lake.DockStart;
+        foreach (int outing in new[] { 1, 0 })
+        {
+            var population = new Population(lake);
+            int tick = 0;
+            cast = new Casting(lake, population, () => tick < 207 ? .999 : 0) { Lure = 3 };
+            player = new Walker(lake, cast, shore);
+            boat = new Rowboat(lake, cast, player, 42);
+            visit = new(new Rolls(outing, 1));
+            cast.Press();
+            population.Advance(sky, x, z, 1);
+            cast.Tick(1, x, z, false);
+            cast.Release(x, z, yaw - .1);
+            for (tick = 1; tick <= 217; tick++)
+            {
+                population.Advance(sky, x, z, .08);
+                cast.Tick(.08, x, z, false);
+                visit.Tick(.08f, lake, maps, player, boat, cast, 7, .7, clear, false, true, false);
+                if (tick == 216)
+                    Check(cast.State == CastState.Fish && visit.Kind == (outing == 0 ? Guest.Dragonfly : Guest.None)
+                        && visit.Exit == 0, "Expected guide occupancy immediately before bite");
+            }
+            Check(cast.State == CastState.Bite && Math.Abs(cast.StrikeDepth - 20.2) < 1e-6
+                && (outing == 1 || visit.Exit > 0), "Same bite and immediate departure on frame 217");
+            cast.Press();
+            Check(cast.State == CastState.Fight, "Hook remains responsive");
+        }
+        Console.WriteLine("Seven stillness visits, shared odds, interruptions and boarding passed.");
+    }
+}

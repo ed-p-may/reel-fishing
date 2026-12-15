@@ -428,6 +428,20 @@ public sealed partial class Angler
         parts[part].SetBlendShapeValue(i, value);
     }
 
+    internal bool CapVisible => parts["Cap_Summer"].IsVisibleInTree();
+    internal bool RodVisible => tackle.Rod.IsVisibleInTree();
+    internal Transform3D GuidePerch => tackle.GuidePerch;
+    internal Transform3D BrimPerch
+    {
+        get
+        {
+            // A top-surface vertex on the right edge of the rigid, head-weighted brim.
+            int head = bones["head"];
+            var skin = model.GlobalTransform * poseGlobal[head] * restGlobal[head].AffineInverse();
+            return skin * new Transform3D(FlipY, new(-.06073635f, 1.7332164f, .25415456f));
+        }
+    }
+
     public void ToggleHat() { hat = !hat; Dress(month); }
 
     public void Dress(int currentMonth)

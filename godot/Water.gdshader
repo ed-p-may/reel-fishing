@@ -57,6 +57,7 @@ uniform float runoff;
 uniform vec3 mouthA;
 uniform vec3 mouthB;
 uniform vec2 hit;
+uniform vec3 wildlife_ring = vec3(0.,0.,-10.);
 uniform vec2 heading;
 uniform vec3 lineEntry;
 uniform vec3 hull;
@@ -146,6 +147,15 @@ void fragment(){
   foam+=hull.z*(wake*0.68+bow*0.22)*(0.57+0.85*value_noise(p*4.0-time*2.0));
   float crest=length(aft-course*beam*0.62)-beam*0.87;
   foam+=hull.z*0.38*exp(-abs(crest)*17.0)*(1.0-smoothstep(-0.12,0.04,along));
+ }
+ float since=time-wildlife_ring.z;
+ if(since>=0.0 && since<1.5){
+  vec2 d=p-wildlife_ring.xy;
+  float radius=length(d);
+  float curl=radius-.09-.84*since;
+  float ripple=(1.-smoothstep(.1,1.5,since))*exp(-abs(curl)*16.);
+  slope+=d/(.04+radius)*cos(curl*41.)*.23*ripple;
+  foam+=.26*ripple;
  }
  vec2 rel=p-hit;
  float r=max(0.0,length(rel)+0.139*(value_noise(p*4.8+time*0.31)-0.5)+0.053*sin(rel.y*11.0+rel.x*3.0));

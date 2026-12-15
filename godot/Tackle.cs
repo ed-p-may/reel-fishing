@@ -28,6 +28,8 @@ public sealed class Tackle
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, RenderPriority = -1 };
     private Vector3 tip;
+    // Top of the final brass wrap directly over the eye and clear of the line.
+    internal Transform3D GuidePerch => sections[^1].GlobalTransform.TranslatedLocal(new(0, .005f, -Length));
     public const float Butt = .228f;
     private const float CrankRadius = .055f;
     public Vector3 Knob => Rod.Transform * (crank.Transform * new Vector3(-.089f, CrankRadius, 0));

@@ -66,6 +66,8 @@ Press **I** or click **Lake Ecology** inside the Field Guide (**G**) to read abo
 
 Start with **Life below the surface** to see how a summer trout layer meets the steep west bank and shallow east shelf, then open **Temperature & oxygen** to inspect the deep basin right now. Species pages include **Through the year**, pairing four seasonal concentration maps with depth bars covering the middle 50% of simulated fish in the main basin at midday under light breeze and dry skies (spring starts in March, summer in June, fall in September, winter in December). Check the Field Guide for today's live weather.
 
+Try standing still for a little while on a sunny dock, in the shallows or aboard a quiet boat. Once in a while a visitor comes close. You can keep fishing.
+
 ### Boats
 
 Press **E** once to board from a dock or bank. Lincoln walks to the edge, steps across and takes his place. Allow about two seconds from the starting dock. Press **E** again near land to step ashore. Use **W** to row forward, **S** to reverse, **A/D** to steer, and **Shift** to pull harder (or engage the outboard on motor rowboats). Right-drag to look from the side.
@@ -84,7 +86,7 @@ Lincoln can jog indefinitely. Sprinting uses a separate **20-second** stamina ba
 
 Hold **W** to swim breaststroke. Stop at the surface to tread water. To dive, swim into water deeper than about 7 ft and tilt the camera down with **↓** or a downward drag. Level the view to swim across the lakebed. Look up with **↑** or drag up while swimming forward to surface. Sound adds splashes, the pull of each stroke and the muffled wash underwater.
 
-Scroll in for a closer look over Lincoln’s shoulder. Try **X** to watch a school swim by. Those schools belong to the same population you fish for. You can spot yellow perch by their dark vertical bars and orange lower fins. Look for broken rock ledges in clear water and gaps between the weeds in the murkier southern shallows. The camera moves in automatically if a rock wall blocks your view.
+Scroll in for a closer look over Lincoln’s shoulder. Try **X** to watch a school swim by. The six game fish belong to the same population you fish for. The tiny minnows in the shallows leave your lure alone. You can spot yellow perch by their dark vertical bars and orange lower fins. Look for broken rock ledges in clear water and gaps between the weeds in the murkier southern shallows. The camera moves in automatically if a rock wall blocks your view.
 
 Watch for a column of bubbles rising from the same spot as you swim past. Follow it down to find a surprise. Start near the fishing dock. For a harder dive, look for the smallest loop inside the deepest contours on **M**. Approach the lock and press **E**. It stays open until you reload the game. If you see a shadow out of the corner of your eye down there, good luck getting a second look. Some surprises have no bubbles above them. Try **X** to look among the weeds, and turn on sound with **N**. The underwater finds, light effects and passages are fictional.
 

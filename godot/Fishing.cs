@@ -17,6 +17,7 @@ public sealed partial class Fishing
     private readonly Casting cast;
     private readonly LakeAudio audio;
     private readonly Visitors visitors;
+    private readonly Wildlife wildlife;
     private WeatherState? visitorWeather;
     private double altitude;
     private readonly HashSet<Key> held = new();
@@ -69,6 +70,7 @@ public sealed partial class Fishing
         rowing = new Rowing(scene, boat);
         audio = new LakeAudio(scene);
         visitors = new Visitors(scene);
+        wildlife = new Wildlife(scene, lake, view);
         player.Step += (board, speed) => {
             if (player.Swim.Water > 0) audio.SwimCue("wade");
             else audio.Step(board, speed);
@@ -257,6 +259,7 @@ public sealed partial class Fishing
     {
         Interrupt();
         cast.Reset();
+        wildlife.Interrupt();
         panel.Visible = !panel.Visible;
         if (Active) Frame(0);
         else
@@ -436,6 +439,13 @@ public sealed partial class Fishing
             }
         }
         angler.DrawLine(cast, player, time, jaw, landing);
+        if (!wildlife.Finished && visitorWeather != null && conditions is { } current)
+        {
+            bool moving = held.Contains(Key.W) || held.Contains(Key.A) || held.Contains(Key.S) ||
+                held.Contains(Key.D) || held.Contains(Key.Left) || held.Contains(Key.Right);
+            wildlife.Frame(dt, player, angler, rowing, cast, current.Month, altitude,
+                visitorWeather, moving || lifting || held.Contains(Key.F) || landing != null);
+        }
         models.Swim(population, player, view.Contours, eye.Y < 0);
         profile.UpdateSection(cast, population, player, view.Contours);
         Hud();

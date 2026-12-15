@@ -7,6 +7,7 @@ public sealed class LakeView
 {
     private readonly Camera3D camera;
     private readonly WaterMaps maps;
+    internal WaterMaps Maps => maps;
     private readonly SubViewport mirror = new() {
         Disable3D = false, RenderTargetUpdateMode = SubViewport.UpdateMode.Always
     };
@@ -213,6 +214,11 @@ public sealed class LakeView
         }
         water.SetShaderParameter("strokes", strokes);
     }
+
+    // The fine stroke patch exists only around a swimmer. Keep this ring
+    // independent of both that patch and the cast's hit position.
+    internal void Ripple(Vector2 point) =>
+        water.SetShaderParameter("wildlife_ring", new Vector3(point.X, point.Y, (float)time));
 
     public void Splash(Vector2 point, float strength = 1)
     {
