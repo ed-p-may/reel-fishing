@@ -107,7 +107,7 @@ public sealed partial class Fishing
                 {
                     case "heading": Copy(body, block.Text, 22, Gold); break;
                     case "caption": Copy(body, block.Text, 15, Mint); break;
-                    case "portrait": Portrait.Show(body, models.Model(p.Fish!.Value, 14, false), 225); break;
+                    case "portrait": Portrait.Show(body, models.Model(p.Fish!.Value, 14, false), 225, distance: p.Fish == 5 ? 1.38f : 1.14f); break;
                     case "maps": Seasons(body, p); break;
                     case "basin": Basin(body, state); break;
                     case "image":

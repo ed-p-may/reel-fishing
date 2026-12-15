@@ -9,6 +9,10 @@ public sealed class Resident(int key, int id, double length, double phase, doubl
 {
     public int Key { get; } = key;
     public int Id { get; } = id;
+    // High bits of a multiplicative hash separate neighbours in a school.
+    public int Pattern { get; } = (int)(unchecked((uint)key * 2654435761u) >> 30);
+    internal float Drive { get; set; }
+    internal float Turn { get; set; }
     public double Length { get; } = length;
     public double X { get; internal set; }
     public double Z { get; internal set; }
@@ -337,6 +341,7 @@ public sealed class Population(Lake lake)
     private bool HoldPosition(School school, Resident fish, Resident? previous)
     {
         if (previous is null) return false;
+        fish.Drive = fish.Turn = 0;
         if (fish == previous) return true;
         var s = school.Species;
         var state = s.State;
@@ -454,6 +459,17 @@ public sealed class Population(Lake lake)
             feet = safe;
             env = Sample(state, local, feet);
         }
+        // Sample the actual path before Locate overwrites the previous pose.
+        // These smoothed weights only drive the school mesh.
+        if (previous is not null && dt > 0)
+        {
+            double speed = Sqrt((x-previous.X)*(x-previous.X) + (z-previous.Z)*(z-previous.Z)) / (dt * fish.Length * .0254);
+            double yawRate = IEEERemainder(bearing - previous.Yaw, 2 * PI) / dt;
+            float blend = (float)Min(1, dt * 6);
+            fish.Drive = float.Lerp(previous.Drive, (float)Min(1, speed / Dash), blend);
+            fish.Turn = float.Lerp(previous.Turn, (float)Clamp(yawRate / TurnRate, -1, 1), blend);
+        }
+        else if (previous is null) fish.Drive = fish.Turn = 0;
         Locate(fish, x, z, feet, bed, bearing, env);
         return true;
     }

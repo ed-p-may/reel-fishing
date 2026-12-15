@@ -24,6 +24,7 @@ inputs=(
   data/{shore,bowl,hills,cover,sentinel}.bin data/gis.json
   data/{lincoln,angling,boats,relics}.glb data/sounds.{json,mp3} data/{breeze,waterline,hull}.ogg
   data/land/{lichen_rock,grass_ground,asphalt_02,forest_leaves_02,sandy_gravel,river_small_rocks,old_stone_wall,roof_slates_02,bark_brown_02}.webp
+  data/fish/{trout,perch,pickerel,bass,crappie,bluegill,scales}.webp
   data/materials/ash.webp
 )
 
@@ -63,8 +64,8 @@ printf '[remap]\nimporter="scene"\n\n[params]\nmeshes/ensure_tangents=false\n' >
 cp "$work/data/lincoln.glb.import" "$work/data/angling.glb.import"
 cp "$work/data/lincoln.glb.import" "$work/data/boats.glb.import"
 cp "$work/data/lincoln.glb.import" "$work/data/relics.glb.import"
-# Terrain shaders sample these at a grazing angle, often hundreds of metres away.
-for ground in grass_ground forest_leaves_02; do
+# Keep fine markings and ground cover stable as they recede.
+for ground in grass_ground forest_leaves_02 trout perch pickerel bass crappie bluegill scales; do
   printf '[remap]\nimporter="texture"\n\n[params]\nmipmaps/generate=true\n' > "$work/data/$ground.webp.import"
 done
 dotnet run --project native-tests -- "$work/data"

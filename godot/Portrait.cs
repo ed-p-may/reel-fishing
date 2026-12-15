@@ -8,7 +8,7 @@ public partial class Portrait : TextureRect
     private SubViewport studio = null!;
     private bool hover, focus;
 
-    public static Portrait Show(Node parent, Node3D model, int height, Button? choice = null)
+    public static Portrait Show(Node parent, Node3D model, int height, Button? choice = null, float distance = 1.14f)
     {
         var plate = Add(parent, new Portrait {
             ExpandMode = ExpandModeEnum.IgnoreSize, StretchMode = StretchModeEnum.KeepAspectCentered,
@@ -16,7 +16,7 @@ public partial class Portrait : TextureRect
         plate.studio = Add(plate, new SubViewport { Size = new(840, 460), OwnWorld3D = true, TransparentBg = true,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Once });
         plate.Texture = plate.studio.GetTexture();
-        Add(plate.studio, new Camera3D { Near = .01f, Fov = 38, Position = Vector3.Back * 1.14f });
+        Add(plate.studio, new Camera3D { Near = .01f, Fov = 38, Position = Vector3.Back * distance });
         Add(plate.studio, new DirectionalLight3D { Rotation = new(-.64f, -.58f, 0), LightEnergy = 1.6f });
         Add(plate.studio, new WorldEnvironment { Environment = new Godot.Environment {
             AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("ddefff"),

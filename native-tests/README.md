@@ -70,7 +70,9 @@ Optional `tools/mac.sh ecology trips /absolute/path/trials.json` accepts [anonym
 
 ## Catch history
 
-The app saves catches locally. The following commands apply only to an existing historical export. Close the app and back up both histories before merging. Never ship player data.
+The app saves catches locally. Check that a new catch retains its markings after reopening the log. An older record with no pattern should show the first skin. In a dive, watch a school turn and compare the gills, fins and tail with a fish on the line and a lip-held bass through release. Compare the open mouth, raised gill edge and tail joint in profile and from a three-quarter angle. Check a 9″ bass on the line and an 18″ bass in the hand. Compare each [profile](../data/fish/README.md) from the side. Look for a separate trout adipose fin, two perch dorsals, a long pickerel bill with a dark eye bar, rounded crappie fins and a bluegill ear flap. Check clearance below the pelvic fins in the static bluegill guide plate and while rotating the fish in the catch log.
+
+The following commands apply only to an existing historical export. Close the app and back up both histories before merging. Never ship player data.
 
 Run `tools/mac.sh catches EXPORT.json NATIVE.json` to preview. Use a disposable destination for rehearsal. The live destination is `~/Library/Application Support/Reel Fishing/catches.json`. Resolve invalid rows on a copy. Review one-based overlap rows and rerun with `--apply`, adding `--skip=2,4` or `--keep-all` when overlaps exist. Repeating the same snapshot adds zero. A longer snapshot must retain the previous suffix. An edited source requires reconciliation.
 

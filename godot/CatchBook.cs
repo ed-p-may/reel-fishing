@@ -7,7 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 public sealed record CatchRecord(string Name, double Length, string? Lure = null,
-    string? Action = null, double? Depth = null, string? Date = null)
+    string? Action = null, double? Depth = null, string? Date = null, int? Pattern = null)
 {
     public static readonly string[] Species = ["Rainbow trout", "Yellow perch", "Chain pickerel",
         "Largemouth bass", "Black crappie", "Bluegill"];
@@ -15,7 +15,7 @@ public sealed record CatchRecord(string Name, double Length, string? Lure = null
     [JsonIgnore] public DateTime? LakeDate => DateTime.TryParseExact(Date?.Replace('\u202f', ' ').Replace('\u00a0', ' '),
         ["M/d/yyyy · h:mm tt", "M/d/yy · h:mm tt"], CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var date) ? date : null;
     [JsonIgnore] public bool Valid => Id >= 0 && Length is > 0 and <= 100 &&
-        (Depth == null || Depth is >= 0 and <= 200);
+        (Depth == null || Depth is >= 0 and <= 200) && Pattern is null or >= 0 and < 4;
 }
 
 public sealed record BrowserLog(string Source, int Count, JsonElement[] Catches);

@@ -75,9 +75,11 @@ internal static class BookChecks
             Reject(() => reopened.Import(cross));
             Check(reopened.Import(cross, new HashSet<int> { 2 }) == 1);
             Check(new CatchBook(path + ".bak").Records.Count == 3);
-            Check(reopened.Land(fish));
+            var patterned = fish with { Pattern = 3 };
+            Check(reopened.Land(patterned));
+            Check(!(fish with { Pattern = -1 }).Valid && !(fish with { Pattern = 4 }).Valid);
             var reads = new CatchBook(path).Records;
-            Check(reads.Count == 5 && reads[0] == fish && reads[^1].Date == old.date && reads[^1].Depth == null);
+            Check(reads.Count == 5 && reads[0] == patterned && reads[^1].Pattern == null && reads[^1].Date == old.date && reads[^1].Depth == null);
             Check(!book.Land(fish) && book.Error != null && new CatchBook(path).Records.Count == 5);
             var combined = new CatchBook(Path.Combine(dir, "combined.json"));
             const string chrome = "Chrome home | http://127.0.0.1:4173";

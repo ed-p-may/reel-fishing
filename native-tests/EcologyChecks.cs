@@ -215,6 +215,7 @@ internal static class EcologyChecks
             foreach (var f in pop.Fish)
             {
                 if (!start.TryGetValue(f, out var home)) continue;
+                Require(f.Drive is >= 0 and <= 1 && f.Turn is >= -1 and <= 1, "Invalid swim pose.");
                 Require(f.Depth < f.Bed && Ecology.Viability(f.Id, f.Water) > 0, "A roaming fish left usable water.");
                 path[f] += double.Hypot(f.X - last[f].X, f.Z - last[f].Z);
                 far[f] = Max(far[f], double.Hypot(f.X - home.X, f.Z - home.Z));
@@ -239,6 +240,8 @@ internal static class EcologyChecks
         Require(pop.Encounter(0, 0, true, -150, -100, 22, 50, 0, .05, Zero) is null && draws == 1,
             "L: empty water produced a fish or changed the encounter roll.");
         var first = pop.Fish.First(f => f.Id == 0);
+        Require(pop.Fish.Select(f => f.Pattern).Distinct().Order().SequenceEqual([0, 1, 2, 3]),
+            "The resident population did not include all four markings.");
         Require(first.Key == -21037200 && first.Length == 11 && pop.Fish.Count == 291,
             "L: seeded dock placement or order changed.");
         Near(first.X, -408.52923613569317, 1e-8, "L: first trout X");
@@ -249,7 +252,7 @@ internal static class EcologyChecks
         pop.Advance(Summer with { Weather = Clear with { Read = 2 } }, dock.X, dock.Z, 1);
         Require(pop.Fish.All(f => f.Key != first.Key), "L: released resident bypassed cooldown after refresh.");
         pop.Advance(Summer, dock.X, dock.Z, 46);
-        Require(pop.Fish.Any(f => f.Key == first.Key), "L: resident failed to return after cooldown.");
+        Require(pop.Fish.Any(f => f.Key == first.Key && f.Pattern == first.Pattern), "L: resident failed to return after cooldown.");
 
         pop = new(lake);
         pop.Advance(Summer, dock.X, dock.Z, 0);

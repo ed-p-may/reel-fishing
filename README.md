@@ -117,7 +117,7 @@ All six species cruise along their own routes even while your line is wet, and m
 
 [Ecology notes](context/ecology/simulation.md) document sources, modeled rules, and [field comparisons and remaining gaps](context/ecology/factual-audit.md). Water temperatures, oxygen, silt plumes, baitfish, fish counts, routes, and strike odds are simulated estimates and do not predict real fishing on Stockbridge Bowl.
 
-Six 3D fish models follow [MassWildlife's fish identification guide](https://www.mass.gov/info-details/freshwater-fishes-of-massachusetts), scaled in inches from species and length both on the hook and in the catch log (girth comes from the widest elliptical body cross-section, excluding fins).
+The swimming fish and catch portraits share six profiles based on [MassWildlife's fish identification guide](https://www.mass.gov/info-details/freshwater-fishes-of-massachusetts). The catch log estimates girth from the widest oval body section at the recorded length, excluding fins. Each species has [four sets of markings](data/fish/README.md). Look for the same pattern underwater, in Lincoln’s hand and when you turn the fish in the catch log.
 
 Lure tips draw on [MassWildlife trout tips](https://www.mass.gov/info-details/trout-identification-and-fishing-tips), [NYSDEC on crappie](https://dec.ny.gov/things-to-do/freshwater-fishing/learn-to-fish/tips-skills/fishing-for-crappie), [NYSDEC freshwater lure guidance](https://dec.ny.gov/sites/default/files/2024-01/nycfishnmap.pdf), and [Wisconsin DNR on perch and panfish](https://dnr.wisconsin.gov/topic/Fishing/outreach/hookyourcatch.html).
 

@@ -11,12 +11,8 @@ public sealed class Specimens
     private readonly Node3D[] lures = new Node3D[6];
     private readonly Node3D[][] hinges = new Node3D[6][];
     private readonly int[] counts = new int[6];
+    private static readonly string[] skins = ["trout", "perch", "pickerel", "bass", "crappie", "bluegill"];
     private static readonly float[] sizes = [.081f, .079f, .116f, .146f, .087f, .064f];
-    private static readonly float[] lips = [-.012f, 0, -.011f, .027f, .029f, .01f];
-    private static readonly float[] gills = [.207f, .238f, .259f, .271f, .257f, .268f];
-    private static readonly double[] heights = [.11, .137, .071, .149, .193, .212];
-    private static readonly double[] widths = [.059, .067, .046, .081, .061, .077];
-    private static readonly double[] maxLength = [21, 14, 26, 21, 15, 10];
 
     public Specimens(Node3D scene)
     {
@@ -24,18 +20,47 @@ public sealed class Specimens
         scene.AddChild(library);
         for (int i = 0; i < 6; i++)
         {
+            var profile = FishProfile.All[i];
             var group = library.GetNode<Node3D>("Catch" + i);
             foreach (MeshInstance3D part in group.GetChildren())
             {
-                var mat = (StandardMaterial3D)part.GetActiveMaterial(0);
-                if (mat.AlbedoTexture != null) part.MaterialOverride = Skin(part, i, false);
+                // Keep one shallow cornea per side. Replace the nested iris,
+                // pupil and fixed white catchlight with a single wet surface.
+                bool eye = ((StandardMaterial3D)part.GetActiveMaterial(0)).AlbedoTexture == null;
+                if (eye)
+                {
+                    if (part.Name != $"Part{i}_1" && part.Name != $"Part{i}_5")
+                    {
+                        group.RemoveChild(part);
+                        part.QueueFree();
+                        continue;
+                    }
+                    part.Scale = new Vector3(1, 1, .44f) * profile.Eye.Z;
+                    part.Position = new(profile.Eye.X - .5f, profile.Eye.Y,
+                        Mathf.Sign(part.Position.Z) * profile.EyeDepth);
+                }
+                part.MaterialOverride = Skin(part, i, false, eye);
+                if (!eye) part.Mesh = FishMesh.Build(i, false, int.Parse(part.Name.ToString().Split('_')[1]));
                 part.Layers = 2;
             }
             var source = library.GetNode<MeshInstance3D>("Shoal" + i);
-            var school = schools[i] = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                UseColors = true, UseCustomData = true, Mesh = source.Mesh, InstanceCount = 768, VisibleInstanceCount = 0 };
-            scene.AddChild(new MultiMeshInstance3D { Name = "School" + i, Multimesh = school, Layers = 2,
-                MaterialOverride = Skin(source, i, true), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            var school = schools[i] = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseColors = true,
+                UseCustomData = true,
+                Mesh = FishMesh.Build(i, true),
+                InstanceCount = 768,
+                VisibleInstanceCount = 0
+            };
+            scene.AddChild(new MultiMeshInstance3D
+            {
+                Name = "School" + i,
+                Multimesh = school,
+                Layers = 2,
+                MaterialOverride = Skin(source, i, true),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
             var bait = lures[i] = library.GetNode<Node3D>("Bait" + i);
             bait.Visible = false;
             bait.Reparent(scene);
@@ -45,12 +70,18 @@ public sealed class Specimens
         }
     }
 
-    private ShaderMaterial Skin(MeshInstance3D source, int id, bool swimming)
+    private ShaderMaterial Skin(MeshInstance3D source, int id, bool swimming, bool eye = false)
     {
         var skin = new ShaderMaterial { Shader = shader };
         var paint = (StandardMaterial3D)source.GetActiveMaterial(0);
-        skin.SetShaderParameter("skin", paint.AlbedoTexture);
-        skin.SetShaderParameter("gill", gills[id]);
+        skin.SetShaderParameter("skin", GD.Load<Texture2D>($"res://data/{skins[id]}.webp"));
+        skin.SetShaderParameter("relief", GD.Load<Texture2D>("res://data/scales.webp"));
+        if (!swimming && !eye) skin.SetShaderParameter("webbing", paint.AlbedoTexture);
+        skin.SetShaderParameter("species", id);
+        skin.SetShaderParameter("eye", FishProfile.All[id].Eye);
+        skin.SetShaderParameter("cornea", eye);
+        skin.SetShaderParameter("fin", !swimming && !eye && source.Name != $"Part{id}_0");
+        skin.SetShaderParameter("head", FishProfile.All[id].Head);
         skin.SetShaderParameter("paired", source.Name.ToString().StartsWith("Paired"));
         skin.SetShaderParameter("swimming", swimming);
         return skin;
@@ -97,55 +128,45 @@ public sealed class Specimens
             var basis = new Basis(Vector3.Up, -(float)f.Yaw).Scaled(Vector3.One * (float)(f.Length * .0254));
             school.SetInstanceTransform(index, new(basis, new((float)f.X, (float)(-.3048 * f.Depth), (float)f.Z)));
             float dim = contours || diving ? 1 : .27f + .73f * (float)f.Water.Light;
-            school.SetInstanceColor(index, new(.85f * dim, dim, dim));
-            school.SetInstanceCustomData(index, new((f.Key % 101) * .061f, 0, 0));
+            school.SetInstanceColor(index, new(.85f, 1, 1, dim));
+            school.SetInstanceCustomData(index, new((f.Key % 101) * .061f, f.Pattern, f.Drive, f.Turn));
             counts[i]++;
         }
         for (int i = 0; i < 6; i++) schools[i].VisibleInstanceCount = counts[i];
     }
 
-    private static (double H, double W) Radii(int id, double inches)
+    private static (double H, double W) Condition(int id, double inches)
     {
         uint seed = (uint)(Math.Floor(inches * 100 + .5) + id * 701);
         double Next() => (seed = unchecked(1664525 * seed + 1013904223)) / 4294967296d;
-        return (heights[id] * (.95 + .1 * Next()), widths[id] * (.89 + .22 * Next()));
+        return (.95 + .1 * Next(), .89 + .22 * Next());
     }
 
     public static double Girth(int id, double inches)
     {
-        var (h, w) = Radii(id, inches);
-        // Sample the widest span of the original Catmull-Rom sections at
-        // hundredths of the body length, then use Ramanujan's ellipse.
-        double[] x = [.11, .196, .31, .39, .53, .66];
-        double[] height = [.54, .79, .983, 1, id == 2 ? .98 : .91, id >= 4 ? .57 : id == 2 ? .85 : .69];
-        double[] breadth = [.81, .94, 1, .98, .84, .57];
-        double result = 0;
-        for (int i = 1; i <= 3; i++)
-        for (int j = (int)Math.Ceiling(100 * x[i]); j <= 100 * x[i + 1]; j++)
+        var scale = Condition(id, inches);
+        var profile = FishProfile.All[id];
+        // Ramanujan's ellipse on the actual cross sections, excluding fins.
+        double widest = 0;
+        foreach (var section in profile.Sections)
         {
-            double t = (j / 100d - x[i]) / (x[i + 1] - x[i]);
-            double Section(double[] r)
-            {
-                double v = (r[i + 1] - r[i - 1]) / 2, u = (r[i + 2] - r[i]) / 2, d = r[i + 1] - r[i];
-                return r[i] + t * (v + t * (3 * d - 2 * v - u + t * (-2 * d + v + u)));
-            }
-            double a = h * Section(height), b = w * Section(breadth);
-            result = Math.Max(result, Math.PI * inches * (3 * (a + b) - Math.Sqrt((3 * a + b) * (a + 3 * b))));
+            double h = (section.Z - section.Y) * .5 * scale.H;
+            double w = section.W * scale.W;
+            widest = Math.Max(widest, 3 * (h + w) - Math.Sqrt((3 * h + w) * (h + 3 * w)));
         }
-        return result;
+        return Math.PI * inches * widest / profile.Length;
     }
 
-    public Node3D Model(int id, double inches, bool byJaw)
+    public Node3D Model(int id, double inches, bool byJaw, int? pattern = null)
     {
         var fish = (Node3D)library.GetNode<Node3D>("Catch" + id).Duplicate();
-        var now = Radii(id, inches);
-        var source = Radii(id, maxLength[id]);
-        fish.Scale = new(1, (float)(now.H / source.H), (float)(now.W / source.W));
-        if (byJaw)
+        var scale = Condition(id, inches);
+        fish.Scale = new(1, (float)scale.H, (float)scale.W);
+        if (byJaw) fish.Position = new(.5f, -FishProfile.All[id].Head.Z * fish.Scale.Y, 0);
+        foreach (MeshInstance3D part in fish.GetChildren())
         {
-            fish.Position = new(.5f, -lips[id] * fish.Scale.Y, 0);
-            foreach (MeshInstance3D part in fish.GetChildren())
-                if (part.MaterialOverride is ShaderMaterial) part.SetInstanceShaderParameter("effort", 1f);
+            part.SetInstanceShaderParameter("pattern", (float)(pattern ?? 0));
+            if (byJaw) part.SetInstanceShaderParameter("effort", 1f);
         }
         var pivot = new Node3D { Name = "Specimen", Scale = Vector3.One * (float)(inches * .0254) };
         pivot.AddChild(fish);

@@ -214,7 +214,7 @@ public sealed partial class Fishing
         if (cue == "hook")
         {
             var f = cast.Hooked!;
-            jaw = models.Model(f.Id, f.Length, true);
+            jaw = models.Model(f.Id, f.Length, true, f.Pattern);
             scene.AddChild(jaw);
         }
         if (cue != "catch") return;
@@ -224,7 +224,7 @@ public sealed partial class Fishing
         var now = DateTimeOffset.UtcNow;
         string name = CatchRecord.Species[fish.Id];
         book.Land(new(name, fish.Length, Casting.Lures[cast.Lure], cast.StrikeMove, cast.StrikeDepth,
-            FormattableString.Invariant($"{Solar.LakeTime(now):M/d/yyyy} · {Solar.Clock(now)}")));
+            FormattableString.Invariant($"{Solar.LakeTime(now):M/d/yyyy} · {Solar.Clock(now)}"), fish.Pattern));
         caption.Text = $"{name}\n{fish.Length:0.0}″ long    ·    {Specimens.Girth(fish.Id, fish.Length):0.0}″ estimated girth";
         landing = new Landing(lake, cast, player, jaw!, boat.Aboard ? boat : null);
     }

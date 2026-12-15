@@ -83,11 +83,11 @@ public sealed class CatchLog
     private void Display(CatchRecord fish)
     {
         model?.QueueFree();
-        model = models.Model(fish.Id, fish.Length, false);
+        model = models.Model(fish.Id, fish.Length, false, fish.Pattern);
         studio.AddChild(model);
         studio.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
         distance = (float)fish.Length * .0254f;
-        camera.Position = Vector3.Back * distance * 1.12f;
+        camera.Position = Vector3.Back * distance * (fish.Id == 5 ? 1.38f : 1.12f);
         var details = new System.Collections.Generic.List<string>();
         if (fish.Lure != null) details.Add(fish.Lure);
         if (fish.Action != null) details.Add(fish.Action);
