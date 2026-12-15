@@ -75,7 +75,7 @@ public partial class Bowl : Node3D
 
     private void CloseGame()
     {
-        // Give the audio mixer time to retire the active MP3 playbacks
+        // Give the audio mixer time to retire active playbacks
         // before Godot tears down the scene and its audio server.
         GetWindow().CloseRequested -= CloseGame;
         SetProcess(false);

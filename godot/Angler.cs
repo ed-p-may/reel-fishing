@@ -447,7 +447,7 @@ public sealed partial class Angler
 
     public Vector3 Grip { get; private set; }
     public void DrawLine(Casting sim, Walker w, float t, Node3D? jaw, Landing? landing) =>
-        tackle.Draw(sim, w, t, jaw?.Position, landing?.OnLine ?? true);
+        tackle.Draw(sim, w, t, jaw?.Position, landing?.OnLine ?? true, landing?.Pinch);
 
     public void Frame(Walker w, Casting sim, float dt, float t, bool lift, Landing? landing, Rowing rowing)
     {
@@ -506,9 +506,12 @@ public sealed partial class Angler
         // 1. Root, pelvis & spine chain
         poseGlobal[bones["Root"]] = restGlobal[bones["Root"]];
         var pelvisRot = Rotate(.083f * run * pace - .53f * rowing.Lean * seat * drive, -(.19f + .084f * run) * stride, .06f * stride);
-        SetGlobalDelta("pelvis", pelvisRot);
-        SetGlobalDelta("spine_01", Rotate(-.02f * breath, 0));
-        SetGlobalDelta("spine_02", Rotate(-.015f * breath, 0));
+        // In a narrow hull the torso turns to the gunwale while the feet
+        // stay forward. Spread that twist from the pelvis up the spine.
+        float seatTurn = landing?.SeatTurn ?? 0;
+        SetGlobalDelta("pelvis", Rotate(0, .84f * seatTurn) * pelvisRot);
+        SetGlobalDelta("spine_01", Rotate(-.02f * breath, .58f * seatTurn));
+        SetGlobalDelta("spine_02", Rotate(-.015f * breath, .28f * seatTurn));
         SetGlobalDelta("spine_03", Rotate(-.01f * breath, 0));
 
         // 2. Smooth split neck + head turn and gaze
@@ -531,9 +534,9 @@ public sealed partial class Angler
         Blend("Lincoln_Body", "LookRight", Max(0f, -look));
 
         // 4. Legs
-        float tuck = seat * Pow(Abs(Sin(turn + (float)boat.Yaw)), 3);
-        Leg(w, -1, 0, "l", charge, follow, seat, tuck, boat);
-        Leg(w, 1, 1, "r", charge, follow, seat, tuck, boat);
+        float tuck = seat * Pow(Abs(Sin(turn + (float)boat.Yaw + seatTurn)), 3);
+        Leg(w, -1, 0, "l", charge, follow, seat, tuck, boat, seatTurn);
+        Leg(w, 1, 1, "r", charge, follow, seat, tuck, boat, seatTurn);
 
         // 5. Rod, crank, rowing & fish-hold hand targets (in unit-scale metric body space)
         var rod = tackle.Rod;
@@ -584,6 +587,10 @@ public sealed partial class Angler
         tackle.Wind(sim, rodMotion, running * (.062f * passing - .036f * swing));
         var hand = (handle * Rotate(.16f*orbit - .09f*pump, 0) * CrankPalm).Slerp(Basis.Identity, letGo) *
             Rotate(0, 0, -.2f * reach + .17f * stride * carry) * Rotate(-.38f * reach * (1 - raised), 0);
+        bool lip = landing?.LipGrip == true;
+        if (landing != null)
+            hand *= lip ? Rotate(-.1f * reach, -.1f * reach, .96f * reach)
+                        : Rotate(.06f * reach, .08f * reach, -.45f * reach);
         var grip = handle * Rotate(0, 0, -2.52f) * RodPalm;
         var right = local * rod.Position - grip * RodGrip;
         var left = local * tackle.Knob - hand * CrankGrip;
@@ -602,11 +609,13 @@ public sealed partial class Angler
         Arm(1, 1, "r", right, grip, .43f * charge + .072f*raise - .09f * running * passing,
             .006f * breath + .015f * stride + .028f*raise + .024f * running * Cos(phase), paddle);
         var solvedLeftBody = ToBody(poseGlobal[bones["hand_l"]].Origin);
-        Grip = body.ToGlobal(solvedLeftBody + hand * new Vector3(.018f, .012f, -.079f));
+        // Contact is between the distal thumb and curled index, in palm space.
+        var contact = lip ? new Vector3(.050f, -.004f, -.104f) : new Vector3(.046f, -.006f, -.113f);
+        Grip = body.ToGlobal(solvedLeftBody + hand * contact);
 
         float leftOpen = Max(carry * .55f, (landing?.Open ?? 0) * (.45f + .55f * reach));
         if (drive > .25f) leftOpen = .08f;
-        PoseFingers("l", leftOpen, reelingHand);
+        PoseFingers("l", leftOpen, reelingHand, reach * (1 - leftOpen), lip);
         PoseFingers("r", .08f, rod.Visible ? 1-drive : 0);
     }
 
@@ -650,7 +659,8 @@ public sealed partial class Angler
         return axis * along + ortho.Normalized() * Sqrt(Max(0, upper * upper - along * along));
     }
 
-    private void Leg(Walker w, int s, int idxSide, string sfx, float charge, float follow, float seat, float tuck, Rowboat boat)
+    private void Leg(Walker w, int s, int idxSide, string sfx, float charge, float follow,
+        float seat, float tuck, Rowboat boat, float seatTurn)
     {
         float pace = (float)w.Pace;
         var path = w.Foot(s < 0);
@@ -659,10 +669,10 @@ public sealed partial class Angler
         var world = heading.Transform * new Vector3(x, 0, z);
         float ground = boat.Aboard || seat > 0 ? 0 : Clamp((float)(w.Floor(world.X, world.Z) - w.Feet), -.12f, .18f);
         var ankle = new Vector3(x, ankleHeight + path.Lift * pace + ground, z);
-        PlaceFoot(idxSide, sfx, ankle, path.Pitch * pace, seat, tuck, boat);
+        PlaceFoot(idxSide, sfx, ankle, path.Pitch * pace, seat, tuck, boat, seatTurn);
     }
 
-    private void PlaceFoot(int idxSide, string sfx, Vector3 ankle, float pitch, float seat, float tuck, Rowboat boat)
+    private void PlaceFoot(int idxSide, string sfx, Vector3 ankle, float pitch, float seat, float tuck, Rowboat boat, float seatTurn = 0)
     {
         int thighIdx = bones["thigh_" + sfx];
         int calfIdx = bones["calf_" + sfx];
@@ -671,6 +681,7 @@ public sealed partial class Angler
         bool kayak = boat.Spec.Kind == "Kayak";
         bool paddle = kayak || boat.Spec.Kind == "Canoe";
         var pole = Vector3.Forward;
+        var legFrame = Rotate(0, seatTurn);
         if (paddle && seat > 0)
         {
             // Anchor the heel on the kayak tread or canoe floor. Account
@@ -679,10 +690,11 @@ public sealed partial class Angler
             var brace = kayak ? new Vector3(side * .103f, .425f, -.805f)
                               : new Vector3(side * .142f, .15f, -.59f);
             brace.Z += .26f * tuck;
+            brace = legFrame * brace;
             brace -= heading.Basis.Inverse() * Vector3.Up * (float)boat.Spec.Deck;
             ankle = ankle.Lerp(brace, seat);
             var knee = new Vector3(side * (kayak ? .16f : .25f), 1, -1);
-            pole = pole.Lerp(rotation.Inverse() * knee, seat);
+            pole = pole.Lerp(rotation.Inverse() * legFrame * knee, seat);
         }
 
         var footBody = body.Transform.AffineInverse() * ankle;
@@ -713,7 +725,7 @@ public sealed partial class Angler
         AimBone(calfIdx, calfDir, kneeOut, calfRestDir[idxSide], legRestOut[idxSide]);
 
         float footPitch = Lerp(pitch, kayak ? .91f - .44f * tuck : boat.Spec.Adjustable ? -.47f : .009f, seat);
-        var footDeltaBody = rotation.Inverse() * Rotate(footPitch, 0) * footRestBody[idxSide].Transposed();
+        var footDeltaBody = rotation.Inverse() * legFrame * Rotate(footPitch, 0) * footRestBody[idxSide].Transposed();
         SetGlobalRotation(footIdx, ToSkelBasis(footDeltaBody) * restGlobal[footIdx].Basis);
         skeleton.SetBonePoseRotation(ballIdx, restLocal[ballIdx].Basis.GetRotationQuaternion());
     }
@@ -773,18 +785,20 @@ public sealed partial class Angler
         SetGlobalRotation(handIdx, ToSkelBasis(handDeltaBody) * restGlobal[handIdx].Basis);
     }
 
-    private void PoseFingers(string sfx, float open, float grasp = 0)
+    private void PoseFingers(string sfx, float open, float grasp = 0, float pinch = 0, bool lip = false)
     {
         float sgn = sfx == "l" ? 1f : -1f;
         float curl = Lerp(1f, .06f, Clamp(open, 0f, 1f));
         for (int f = 0; f < FingerNames.Length; f++)
         {
             float baseC = FingerBaseCurl[f] * curl;
+            float extraCurl = lip ? (f == 0 ? .41f : .39f) : (f == 0 ? .23f : .15f);
             for (int seg = 0; seg < FingerSegs.Length; seg++)
             {
                 int idx = bones[$"{FingerNames[f]}_{FingerSegs[seg]}_{sfx}"];
                 float zAdd = seg == 0 ? FingerAdduct[f] * sgn * Lerp(1f, .35f, open) : 0f;
                 float close = grasp * (seg == 0 ? .18f : .29f) * (1 - .13f*f);
+                close += pinch * extraCurl;
                 var local = Basis.FromEuler(new(baseC * FingerSegMult[seg] + close, 0f, zAdd), EulerOrder.Zyx);
                 skeleton.SetBonePoseRotation(idx, (restLocal[idx].Basis * local).GetRotationQuaternion());
             }
@@ -795,6 +809,11 @@ public sealed partial class Angler
         var t1Rot = Basis.FromEuler(new(Lerp(.28f, .04f, open), Lerp(.12f, 0f, open) * sgn, Lerp(-.34f, .04f, open) * sgn), EulerOrder.Zyx);
         var t2Rot = Basis.FromEuler(new(Lerp(.24f, .02f, open), 0f, 0f), EulerOrder.Zyx);
         var t3Rot = Basis.FromEuler(new(Lerp(.18f, 0f, open), 0f, 0f), EulerOrder.Zyx);
+        if (pinch > 0)
+        {
+            t2Rot *= Rotate((lip ? .04f : .07f) * pinch, 0);
+            t3Rot *= Rotate((lip ? .45f : .17f) * pinch, 0);
+        }
         skeleton.SetBonePoseRotation(t1, (restLocal[t1].Basis * t1Rot).GetRotationQuaternion());
         skeleton.SetBonePoseRotation(t2, (restLocal[t2].Basis * t2Rot).GetRotationQuaternion());
         skeleton.SetBonePoseRotation(t3, (restLocal[t3].Basis * t3Rot).GetRotationQuaternion());

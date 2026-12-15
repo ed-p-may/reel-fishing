@@ -8,7 +8,7 @@ For a local ZIP or a fresh checkout, see [Development](#development). Reel Fishi
 
 Face the lake from the starting dock. Hold **Space** for half a second, then release to cast. Let the silver spoon sink for three or four seconds, then hold **Space** to reel slowly and release to pause. Watch for your rod tip to dip and the amber strike prompt, then press **Space** again to set the hook. Mint means fish on. Release **Space** when the fish runs or tension turns coral. Too much tension snaps the line.
 
-When you land a fish, the camera follows it into Lincoln's hand. On a dock he steps along the boards to reach it. In a boat he turns toward an open side. Drag to turn the catch and scroll to zoom. Species, length, and estimated girth stay on screen until you press **E** or click **Release fish** (repeated Space presses will not dismiss a catch). Open **L** anytime to inspect past catches in 3D.
+When you land a fish, the camera follows Lincoln as he lifts it. He holds largemouth bass of 12 inches or more by the lower lip. Other catches hang from the line, with extra space above a chain pickerel. On a dock he steps along the boards to reach it. In a boat he turns toward an open side. Drag to turn the catch and scroll to zoom. Species, length, and estimated girth stay on screen until you press **E** or click **Release fish** (repeated Space presses will not dismiss a catch). Open **L** anytime to inspect past catches in 3D.
 
 | Control | Action |
 |---|---|
@@ -34,7 +34,7 @@ When you land a fish, the camera follows it into Lincoln's hand. On a dock he st
 | 1, 2, 3 | Travel to the fishing dock, west ramp or Town Beach |
 | Tab | Switch to or from the free camera when no panel is open |
 
-Press **N** or click **Sound** to turn lake sounds on or off. Listen for the line running out, the lure touching down and the reel changing speed. From the rowboat, each oar makes a splash on entry and drips as it comes up. Geese call as they pass. Walk inland among the trees in fair daylight for chickadees and robins. Opening a menu or switching apps quiets the game.
+Press **N** or click **Sound** to turn lake sounds on or off. You can hear the line running out, the lure touching down and the reel changing speed. Listen for the breeze in the trees and small waves along the bank. When you stop rowing, the wake gives way to water lapping against the hull. Each oar splashes on entry and drips as it comes up. Geese call as they pass. Walk inland among the trees in fair daylight for chickadees and robins. Opening a menu or switching apps quiets the game.
 
 **Tab** puts the line away and switches to the free camera. Drag to look, scroll or use **WASD** to fly, hold **Shift** for speed and use **Q / E** to dive or climb. **0** shows the overview. **1**, **2** and **3** visit the dock, ramp and beach. **Space** makes a ripple. Press **Tab** again to return to Lincoln.
 
@@ -156,7 +156,7 @@ A stride is the distance from one footfall to the next landing of that same foot
 - Keep one hand on the kayak paddle until it rests alongside the hull during the switch to casting. The hands currently start reaching for the rod while the blade is still moving.
 - Check boot clearance on oblique approaches near pilings and seats. The step targets follow deck and bank heights without testing individual fittings.
 - Revisit the crank close-up. The fingers can still look cylindrical and overlap the handle internally. Try a lighter thumb-and-index grip and verify contact through a full crank revolution.
-- Check the low bend of the left elbow during the fish hold. Preserve contact with the fish's mouth throughout pickup and release.
+- Check the low bend of the left elbow during the fish hold. Check the thumb against the lower lip on a bass and the line between the fingers on smaller catches.
 - Check finger contact on narrow gunwales. The climb opens both hands and braces the wrists against the rocking hull. The fingers still use a shared curl across hull shapes.
 - Check toe clearance and sliding on slopes and through the transition to wading. The boot rolls around a flat sole and samples one ground height per foot.
 

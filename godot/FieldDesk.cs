@@ -102,7 +102,7 @@ public sealed partial class Fishing
         if (!boat.Aboard) return;
         message = boat.Jump();
         notice = message.Length > 0 ? 1.6f : 0;
-        if (boat.Jumping) Interrupt();
+        if (boat.Jumping) StopInput();
     }
 
     private void Seat()

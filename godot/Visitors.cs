@@ -11,7 +11,7 @@ public sealed class Visitors
     private readonly Traffic traffic = new();
     private readonly Dictionary<VisitorCraft, VisitorModel> fleet = new();
     private readonly (Node3D Body, Node3D Left, Node3D Right)[] bathers = new (Node3D, Node3D, Node3D)[3];
-    private readonly (Node3D Body, Node3D Left, Node3D Right)[] geese = new (Node3D, Node3D, Node3D)[Traffic.FlockSize];
+    private readonly (Node3D Body, MeshInstance3D Left, MeshInstance3D Right)[] geese = new (Node3D, MeshInstance3D, MeshInstance3D)[Traffic.FlockSize];
     private readonly Node3D root, rope, bathing, flock;
     private VisitorConditions conditions;
     private double time;
@@ -59,7 +59,8 @@ public sealed class Visitors
             var bird = (Node3D)prototype.Duplicate();
             bird.Name = "Goose " + (i + 1);
             flock.AddChild(bird);
-            geese[i] = (bird, bird.GetNode<Node3D>("Left wing"), bird.GetNode<Node3D>("Right wing"));
+            geese[i] = (bird, bird.GetNode<MeshInstance3D>("Left wing"),
+                bird.GetNode<MeshInstance3D>("Right wing"));
         }
         rope.Hide();
         bathing.Hide();
@@ -113,9 +114,14 @@ public sealed class Visitors
         {
             var (body, left, right) = geese[i];
             Place(body, Traffic.Goose(i, time));
-            float stroke = .13f + .48f * (float)Math.Sin(time * 5 + i);
-            left.Rotation = new(0, 0, stroke);
-            right.Rotation = new(0, 0, -stroke);
+            // The wrist trails the shoulder on recovery, opening again for the power stroke.
+            double phase = time * 5 + i;
+            float stroke = .09f + .57f * (float)Math.Sin(phase);
+            float fold = Mathf.SmoothStep(-.45f, 1, (float)Math.Cos(phase - .24));
+            left.Rotation = new(0, 0, -stroke);
+            right.Rotation = new(0, 0, stroke);
+            left.SetBlendShapeValue(0, fold);
+            right.SetBlendShapeValue(0, fold);
             float distance = body.Position.DistanceSquaredTo(viewer);
             if (distance < closest)
             {
@@ -180,22 +186,84 @@ public sealed class Visitors
         Part(rope, mesh, 0xeedfc8, Vector3.Zero);
     }
 
-    private Node3D Wing(Node3D body, int side)
+    private static MeshInstance3D Wing(Node3D body, int side)
     {
-        var wing = Group(body, side < 0 ? "Left wing" : "Right wing");
-        Ball(wing, 0x383631, new(side * .41f, 0, .04f), new(.55f, .044f, .227f));
-        Ball(wing, 0x242428, new(side * .85f, 0, .21f), new(.39f, .027f, .16f)).Rotation = new(0, -side * .58f, 0);
-        for (int i = 0; i < 7; i++)
-        {
-            var feather = Ball(wing, i % 2 != 0 ? 0x252529u : 0x302e2du,
-                new(side * (1.064f - .048f * i), -.002f, .149f + .051f * i), new(.242f, .016f, .054f));
-            feather.Rotation = new(0, -side * (.04f + .143f * i), 0);
-        }
-        MergeBird(wing);
+        var wing = new MeshInstance3D {
+            Name = side < 0 ? "Left wing" : "Right wing", Mesh = FlightFeathers(side), Layers = BirdsLayer,
+            Position = new(side * .084f, .046f, -.05f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        body.AddChild(wing);
         return wing;
     }
 
-    // Bake the static pieces once, so only three meshes per bird animate.
+    // One mesh per side shared by the flock. Each strip runs from the leading edge to
+    // the trailing edge. Overlap the primary roots under the wrist coverts.
+    private static ArrayMesh FlightFeathers(int side)
+    {
+        using var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        int count = 0;
+        void Section(float x, float front, float back, float height, float arch, bool first, Color tint)
+        {
+            for (int i = 0; i <= 4; i++)
+            {
+                float u = side > 0 ? i * .25f : 1 - i * .25f;
+                tool.SetColor(tint.Darkened(.28f * u));
+                tool.AddVertex(new(side * x, height + arch * 4 * u * (1 - u), Mathf.Lerp(front, back, u)));
+                if (!first && i > 0)
+                {
+                    tool.AddIndex(count - 6); tool.AddIndex(count - 1); tool.AddIndex(count);
+                    tool.AddIndex(count - 6); tool.AddIndex(count); tool.AddIndex(count - 5);
+                }
+                count++;
+            }
+        }
+        var brown = new Color("594f43");
+        Section(-.04f, -.128f, .204f, 0, .034f, true, brown);
+        Section(.16f, -.102f, .248f, .015f, .034f, false, brown);
+        Section(.34f, -.116f, .244f, .028f, .032f, false, brown);
+        Section(.51f, -.158f, .229f, .036f, .026f, false, new("51483f"));
+        Section(.64f, -.146f, .224f, .029f, .019f, false, new("453f39"));
+        Section(.76f, -.116f, .213f, .007f, .012f, false, new("373432"));
+        Section(.87f, -.072f, .18f, -.012f, .007f, false, new("312f2e"));
+        Section(.97f, -.016f, .109f, -.026f, .004f, false, new("2b292a"));
+        for (int i = 0; i < 8; i++)
+        {
+            float root = -.096f + .04f * i, tip = -.015f + .051f * i - .0023f * i * i;
+            float span = 1.086f - .007f * (i - 1) * (i - 1);
+            float y = -.053f + .006f * i;
+            var feather = new Color(i % 2 == 0 ? "322f2e" : "292829");
+            Section(.63f + .012f * (3 - Math.Abs(i - 3)), root - .031f, root + .031f, .035f, .005f, true, feather);
+            float mid = Mathf.Lerp(root, tip, .64f);
+            Section(Mathf.Lerp(.63f, span, .64f), mid - .036f, mid + .039f, y * .24f, .005f, false, feather);
+            Section(span - .05f, tip - .034f, tip + .019f, y + .009f, .004f, false, feather);
+            Section(span, tip - .009f, tip + .005f, y, .001f, false, feather);
+        }
+        tool.GenerateNormals();
+        using var arrays = tool.CommitToArrays();
+        using var folded = new Godot.Collections.Array();
+        folded.Resize((int)Mesh.ArrayType.Max);
+        var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+        var wrist = new Vector3(side * .46f, .035f, 0);
+        for (int i = 0; i < points.Length; i++)
+        {
+            float bend = Mathf.SmoothStep(.35f, .72f, side * points[i].X);
+            var turn = Basis.FromEuler(new Vector3(.19f, -side * .38f, -side * .66f) * bend);
+            points[i] = wrist + turn * (points[i] - wrist);
+            normals[i] = turn * normals[i];
+        }
+        folded[(int)Mesh.ArrayType.Vertex] = points;
+        folded[(int)Mesh.ArrayType.Normal] = normals;
+        var mesh = new ArrayMesh { BlendShapeMode = Mesh.BlendShapeMode.Normalized };
+        mesh.AddBlendShape("Recovery");
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, [folded]);
+        mesh.SurfaceSetMaterial(0, new StandardMaterial3D { VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true, CullMode = BaseMaterial3D.CullModeEnum.Disabled, Roughness = .88f });
+        return mesh;
+    }
+
     private static void MergeBird(Node3D group)
     {
         var positions = new List<Vector3>();

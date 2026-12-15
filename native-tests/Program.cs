@@ -22,6 +22,7 @@ var lake = new Lake(name => File.ReadAllBytes(Path.Combine(args.Length == 0 ? "d
 WaterChecks.Run(lake);
 CastChecks.Run(lake);
 WalkChecks.Run(lake);
+AmbienceChecks.Run(lake);
 RowboatChecks.Run(lake);
 SwimChecks.Run(lake);
 TrafficChecks.Run(lake);

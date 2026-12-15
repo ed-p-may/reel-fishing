@@ -199,7 +199,7 @@ public sealed partial class Fishing
         }
         message = boat.Transfer();
         notice = message.Length > 0 ? 1.6f : 0;
-        if (boat.Transferring) Interrupt();
+        if (boat.Transferring) StopInput();
     }
 
     private void Transition(string cue)
@@ -218,7 +218,7 @@ public sealed partial class Fishing
             scene.AddChild(jaw);
         }
         if (cue != "catch") return;
-        Interrupt();
+        StopInput();
         guide.Visible = true;
         var fish = cast.Hooked!;
         var now = DateTimeOffset.UtcNow;
@@ -229,13 +229,20 @@ public sealed partial class Fishing
         landing = new Landing(lake, cast, player, jaw!, boat.Aboard ? boat : null);
     }
 
-    private void Interrupt()
+    // A change of activity leaves the lake audible. Only interruptions
+    // that suspend or relocate the listener should stop every voice.
+    private void StopInput()
     {
         held.Clear();
         lifting = right = pointer = jog = false;
         lastForward = -1;
         player.Stop();
         boat.Stop();
+    }
+
+    private void Interrupt()
+    {
+        StopInput();
         audio.Silence();
     }
 
@@ -301,7 +308,7 @@ public sealed partial class Fishing
                 case Key.Key1: case Key.Key2: case Key.Key3:
                     Travel(key.Keycode);
                     break;
-                case Key.Escape: cast.Reset(); Interrupt(); break;
+                case Key.Escape: cast.Reset(); StopInput(); break;
                 case Key.Space: Press(); break;
                 case Key.E: Transfer(); break;
                 case Key.X: ToggleView(); break;
@@ -343,7 +350,7 @@ public sealed partial class Fishing
         DeepGlimpse((float)Math.Min(delta, .1));
         if (Active && !Paused && visitorWeather != null)
             audio.Environment((float)Math.Min(delta, .1), lake, altitude, visitorWeather,
-                new Vector3((float)player.X, (float)player.Feet, (float)player.Z), camera.Basis.X, boat.Aboard, visitors.NearestGoose, visitors.Boat);
+                new Vector3((float)player.X, (float)player.Feet, (float)player.Z), camera.Basis.X, boat, visitors.NearestGoose, visitors.Boat);
     }
 
     public void Frame(double delta)

@@ -9,6 +9,17 @@ internal static class CatchChecks
     // recaptured when fish began to follow lures (planning/features/catchable-fish.md).
     public static void Run(Lake lake)
     {
+        float bluegill = Casting.LeaderDrop(5, 6.4);
+        if (bluegill < .09f || Casting.LeaderDrop(3, 11.9) < bluegill ||
+            Casting.LeaderDrop(3, 12) != 0 || Casting.LeaderDrop(3, 21) != 0)
+            throw new InvalidDataException("Small catch clearance or largemouth lip-grip threshold changed.");
+        foreach (double length in new[] { 14d, 20, 26 })
+            if (Casting.LeaderDrop(2, length) < bluegill + .08f)
+                throw new InvalidDataException($"Pickerel lacks mouth clearance at {length} inches.");
+        foreach (int id in new[] { 0, 1, 4 })
+            if (Casting.LeaderDrop(id, 14) <= 0)
+                throw new InvalidDataException("Only largemouth bass use a lip grip.");
+
         Replay(lake, .5, "catch", 449);
         Replay(lake, -.7, "return", 554);
         Replay(lake, -.8, "snap", 212);

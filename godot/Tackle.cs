@@ -17,6 +17,9 @@ public sealed class Tackle
     private readonly StandardMaterial3D filament = new() {
         AlbedoColor = new Color("f5eec893"), Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, RenderPriority = -1 };
+    private readonly StandardMaterial3D leader = new() {
+        AlbedoColor = new Color("dce7dc"), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled };
     private readonly Vector3[] guides = new Vector3[GuideSections.Length];
     private readonly LakeView view;
     private readonly MeshInstance3D marker = new() { Name = "LineEntry", Layers = 2,
@@ -128,7 +131,7 @@ public sealed class Tackle
         tip = sections[^1].Transform * guides[^1];
     }
 
-    public void Draw(Casting cast, Walker player, double time, Vector3? jaw, bool attached)
+    public void Draw(Casting cast, Walker player, double time, Vector3? jaw, bool attached, Vector3? pinch = null)
     {
         line.ClearSurfaces();
         if (!Rod.Visible)
@@ -140,9 +143,20 @@ public sealed class Tackle
         }
         var end = Rod.ToGlobal(tip);
         var visual = cast.SampleLine(points, new(end.X, end.Y, end.Z), player.X, player.Z,
-            player.Yaw, time, player.Pace, player.Phase, jaw is Vector3 m ? new Point(m.X, m.Y, m.Z) : null);
+            player.Yaw, time, player.Pace, player.Phase, (pinch ?? jaw) is Vector3 m ? new Point(m.X, m.Y, m.Z) : null);
         var p = visual.Lure;
         specimens.Bait(cast, visual, time);
+        if (pinch is Vector3 fingers && jaw is Vector3 mouth)
+        {
+            // Give the short leader enough width to survive the catch close-up.
+            var edge = (mouth - fingers).Cross(Rod.GetViewport().GetCamera3D().Basis.Z).Normalized() * .00082f;
+            line.SurfaceBegin(Mesh.PrimitiveType.TriangleStrip, leader);
+            line.SurfaceAddVertex(fingers - edge);
+            line.SurfaceAddVertex(fingers + edge);
+            line.SurfaceAddVertex(mouth - edge);
+            line.SurfaceAddVertex(mouth + edge);
+            line.SurfaceEnd();
+        }
         if (!attached)
         {
             marker.Visible = false;

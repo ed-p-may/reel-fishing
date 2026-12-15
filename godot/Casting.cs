@@ -9,6 +9,14 @@ public readonly record struct CastVisual(
 
 public sealed class Casting
 {
+    // Metres from the pinched line to the mouth. Only a larger largemouth
+    // gets a direct lower-lip hold. Pickerel need clearance at every size.
+    public static float LeaderDrop(int id, double inches) => id switch {
+        2 => .20f,
+        3 when inches >= 12 => 0,
+        _ => .105f
+    };
+
     public const int LinePointCount = 69;
     public const double FeetToMetres = 0.3048;
     public static readonly string[] Lures = ["Silver spoon", "Perch crankbait", "Minnow jerkbait", "Soft worm", "Surface popper", "Marabou jig"];

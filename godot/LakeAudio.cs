@@ -16,6 +16,10 @@ public sealed class LakeAudio
     private readonly AudioEffectLowPassFilter filter = new() { CutoffHz = 20500 };
     private bool underwater;
     private Loop submerged = null!, visitorMotor = null!, visitorOutboard = null!;
+    private readonly LakeAmbience ambience = new();
+    private Loop breeze = null!, waterline = null!, hull = null!;
+    private const string ShoreBus = "Waterline";
+    private readonly AudioEffectPanner shorePan = new();
     private Shot woodland = null!, flock = null!;
     private readonly AudioEffectPanner woodlandPan = new(), flockPan = new(), visitorPan = new();
     private const string WoodlandBus = "Woodland calls", FlockBus = "Goose calls", VisitorBus = "Visitor motors";
@@ -40,10 +44,13 @@ public sealed class LakeAudio
         public bool Fading;
     }
 
-    private sealed class Loop(AudioStreamPlayer player, float start)
+    private sealed class Loop(AudioStreamPlayer player, float start, double fade = 0)
     {
         public readonly AudioStreamPlayer Player = player;
-        public readonly float Start = start;
+        public readonly double Fade = fade;
+        // Start long ambience loops at different points without consuming the effects RNG.
+        public float Start => Player.Stream is AudioStreamOggVorbis ambience
+            ? Random.Shared.NextSingle() * (float)ambience.GetLength() : start;
         public float Gain;
     }
 
@@ -116,12 +123,22 @@ public sealed class LakeAudio
             }
         }
 
+        var wind = ResourceLoader.Load<AudioStreamOggVorbis>("res://data/breeze.ogg");
+        var bankWater = ResourceLoader.Load<AudioStreamOggVorbis>("res://data/waterline.ogg");
+        var boatWater = ResourceLoader.Load<AudioStreamOggVorbis>("res://data/hull.ogg");
+        if (wind == null || bankWater == null || boatWater == null ||
+            wind.GetLength() < 1 || bankWater.GetLength() < 1 || boatWater.GetLength() < 1)
+        {
+            GD.PushWarning("Missing or incomplete lake ambience.");
+            return;
+        }
+
         int bus = AudioServer.BusCount;
         AudioServer.AddBus();
         AudioServer.SetBusName(bus, LakeBus);
         AudioServer.AddBusEffect(bus, filter);
         parent.TreeExiting += () => {
-            foreach (string name in new[] { VisitorBus, FlockBus, WoodlandBus, LakeBus })
+            foreach (string name in new[] { ShoreBus, VisitorBus, FlockBus, WoodlandBus, LakeBus })
             {
                 int index = AudioServer.GetBusIndex(name);
                 if (index > 0) AudioServer.RemoveBus(index);
@@ -138,6 +155,10 @@ public sealed class LakeAudio
         engines["Bass"] = (LoopAt(bank, "electric"), 1.25f, .077f);
         engines["Dual"] = (LoopAt(bank, "outboard"), 1.43f, .28f);
         engines["Pontoon"] = (LoopAt(bank, "motor"), .83f, .16f);
+        AddPanner(ShoreBus, shorePan);
+        breeze = Bed(wind, .85);
+        waterline = Bed(bankWater, .47, ShoreBus);
+        hull = Bed(boatWater, .38);
         AddPanner(WoodlandBus, woodlandPan);
         AddPanner(FlockBus, flockPan);
         AddPanner(VisitorBus, visitorPan);
@@ -157,7 +178,7 @@ public sealed class LakeAudio
         AudioServer.AddBusEffect(bus, effect);
     }
 
-    private AudioStreamPlayer Player(AudioStreamMP3 stream, string bus = LakeBus)
+    private AudioStreamPlayer Player(AudioStream stream, string bus = LakeBus)
     {
         var player = new AudioStreamPlayer
         {
@@ -166,6 +187,12 @@ public sealed class LakeAudio
         };
         parent.AddChild(player);
         return player;
+    }
+
+    private Loop Bed(AudioStreamOggVorbis stream, double fade, string bus = LakeBus)
+    {
+        stream.Loop = true;
+        return new Loop(Player(stream, bus), 0, fade);
     }
 
     private Loop LoopAt(AudioStreamMP3 bank, string name, string bus = LakeBus)
@@ -313,18 +340,29 @@ public sealed class LakeAudio
         if (row.Boat.Aboard && (nextLap -= dt) <= 0)
         {
             float rush = Math.Min(1, speed / 6);
-            float pitch = kind switch {
-                "Canoe" => 1.09f, "Kayak" => 1.2f, "Utility" => 1.04f, "Bass" => .87f,
-                "Dual" => .76f, "Pontoon" => .72f, _ => .91f };
-            Play(Variant("lap", 2, ref lastLap), waterGain * (.062f + .088f * rush), pitch * Between(.83f, 1.13f));
-            nextLap = Between(1.3f, 3.4f) / (1 + rush + Math.Min(speed, 2) * .45f);
+            float pitch = HullPitch(kind);
+            Play(Variant("lap", 2, ref lastLap), waterGain * (.032f + .118f * rush), pitch * Between(.83f, 1.13f));
+            nextLap = Between(1.3f, 3.4f) / (.55f + rush + Math.Min(speed, 2) * .675f);
         }
     }
 
+    private static float HullPitch(string kind) => kind switch
+    {
+        "Canoe" => 1.09f, "Kayak" => 1.2f, "Utility" => 1.04f, "Bass" => .87f,
+        "Dual" => .76f, "Pontoon" => .72f, _ => .91f
+    };
+
     public void Environment(float dt, Lake lake, double altitude, WeatherState weather,
-        Vector3 listener, Vector3 right, bool aboard, Vector3? goose, BoatVisitor? visitor)
+        Vector3 listener, Vector3 right, Rowboat boat, Vector3? goose, BoatVisitor? visitor)
     {
         if (!Audible) return;
+        bool aboard = boat.Aboard;
+        ambience.Update(dt, lake, listener.X, listener.Z, weather.Wind, aboard, boat.Speed, underwater);
+        shorePan.Pan = Mathf.Lerp(shorePan.Pan, ambience.Pan(right.X, right.Z), 1 - Mathf.Exp(-5 * dt));
+        Mix(breeze, ambience.Breeze, .88f + .008f * (float)Math.Clamp(weather.Wind, 0, 18), dt);
+        Mix(waterline, ambience.Shore, .89f, dt);
+        Mix(hull, ambience.Hull, HullPitch(boat.Spec.Kind), dt);
+
         float Pan(Vector3 point)
         {
             var offset = new Vector3(point.X - listener.X, 0, point.Z - listener.Z);
@@ -423,7 +461,8 @@ public sealed class LakeAudio
             loop.Player.Play(loop.Start);
         }
 
-        loop.Gain = Mathf.Lerp(loop.Gain, volume, 1 - (float)Math.Exp(-dt / (volume > 0 ? 0.04 : 0.023)));
+        double response = loop.Fade > 0 ? loop.Fade : volume > 0 ? .04 : .023;
+        loop.Gain = Mathf.Lerp(loop.Gain, volume, 1 - (float)Math.Exp(-dt / response));
         if (volume > 0)
             loop.Player.PitchScale = Mathf.Lerp(loop.Player.PitchScale, pitch, 1 - (float)Math.Exp(-dt / 0.06));
 
@@ -450,6 +489,9 @@ public sealed class LakeAudio
         Stop(bearing);
         Stop(wash);
         Stop(submerged);
+        Stop(breeze);
+        Stop(waterline);
+        Stop(hull);
         Stop(visitorMotor);
         Stop(visitorOutboard);
         woodland.Player.Stop();

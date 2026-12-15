@@ -21,7 +21,7 @@ uniform sampler2D wash_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec4 road_grid;
 uniform int season;
 
-vec3 finish_land(vec3 p, vec4 paint, vec2 cover){
+vec3 finish_land(vec3 p, vec4 paint, vec2 cover, float range_m){
     vec2 q=p.xz;
     vec2 lane = q-vec2(-489.,-728.4);
     vec2 axis = vec2(sin(1.855),-cos(1.855));
@@ -32,16 +32,24 @@ vec3 finish_land(vec3 p, vec4 paint, vec2 cover){
     float mark=texture(marks, q/2048.+.5).r;
     float woods=smoothstep(.12,.55,cover.x);
     float sand=smoothstep(.25,.77,-cover.x);
-    float grass=texture(lawn,q*.36).g;
-    float leaves=texture(forest_floor,mat2(vec2(.37,.23),vec2(-.23,.37))*q).r;
+    // Bend the tile grid over several metres, then crossfade two grain
+    // directions. Keep paths, the apron and the wet edge in lake coordinates.
+    vec2 drift=vec2(value_noise(q*.23),value_noise(q*.19+41.));
+    vec2 turf=q+1.37*drift;
+    vec2 across=mat2(vec2(.37,.23),vec2(-.23,.37))*turf;
+    float grass=mix(texture(lawn,turf*.34).g,texture(lawn,across).g,.32+.36*drift.x);
+    float leaves=mix(texture(forest_floor,across).r,texture(forest_floor,turf*.57).r,.42+.22*drift.y);
     float grit=texture(beach,q*.56).r;
     float rock=texture(wash_map,q*.46).r;
     float tar=texture(pavement,q*.17).g;
     vec3 color=pow(max(paint.rgb,vec3(.001)),vec3(.4545));
     float grain=mix(.58+grass*2.05,.72+leaves*1.48,woods);
+    float far_bank=smoothstep(12.,68.,range_m);
+    grain=mix(grain,1.,far_bank*.56);
     bool winter=season<4 || season>=11;
     if(winter) color=mix(color,vec3(.59,.54,.385)*(.8+.2*grain),.69);
     color*=clamp(grain,.52,1.37)*mix(.92,1.05,value_noise(q*.68));
+    color*=mix(1.,.93+.14*value_noise(across*7.3),far_bank);
     color*=vec3(.98,.91,.94);
     color=mix(color,vec3(.67,.59,.467)*(.68+.87*rock),smoothstep(.57,.83,mark));
     color=mix(color,vec3(.815,.733,.595)*(.77+.66*grit),sand);
@@ -68,7 +76,8 @@ void fragment(){
  if((CAMERA_VISIBLE_LAYERS & 2u)==0u && site.y<0.0) discard;
  bool submerged=site.y<0.0 && all(lessThanEqual(abs(site.xz),halfLake));
  float h=wp.y;
- vec3 land=finish_land(site,COLOR,UV);
+ float range_m=distance(CAMERA_POSITION_WORLD.xz,site.xz);
+ vec3 land=finish_land(site,COLOR,UV,range_m);
  vec3 bedTint=mix(vec3(0.35,0.337,0.223),vec3(0.048,0.18,0.206),smoothstep(0.0,2.8,-h));
  if(submerged && CAMERA_POSITION_WORLD.y<0.0){
   float mud=smoothstep(240.0,810.0,wp.z);
@@ -83,7 +92,7 @@ void fragment(){
     terrain=mix(terrain,land,smoothstep(-.85,.0,h));
  float lit=max(0.0,dot(normalize(wn),sun));
  terrain*=0.8+0.49*lit;
- float fade=1.-smoothstep(18.,34.,distance(CAMERA_POSITION_WORLD.xz,wp.xz));
+ float fade=1.-smoothstep(18.,34.,range_m);
  float damp=.74+.26*smoothstep(.05,.24,abs(h));
  if(!topo && h> -1.4 && h<.28 && fade>0. && all(lessThanEqual(abs(site.xz),halfLake))){
    float wash=shore_swell(wp.xz);

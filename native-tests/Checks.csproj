@@ -21,6 +21,7 @@
     <Compile Include="../godot/BoardingPath.cs" />
     <Compile Include="../godot/Fleet.cs" />
     <Compile Include="../godot/Lake.cs" />
+    <Compile Include="../godot/LakeAmbience.cs" />
     <Compile Include="../godot/WaterMaps.cs" />
     <Compile Include="../godot/Terrain.cs" />
     <Compile Include="../godot/Shore.cs" />
