@@ -29,6 +29,7 @@
     <Compile Include="../godot/Shore.cs" />
     <Compile Include="../godot/Traffic.cs" />
     <Compile Include="../godot/Solar.cs" />
+    <Compile Include="../godot/SkyEvents.cs" />
     <Compile Include="../godot/Weather.cs" />
     <PackageReference Include="CosineKitty.AstronomyEngine" Version="2.1.19" />
   </ItemGroup>

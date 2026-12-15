@@ -175,6 +175,7 @@ internal static class SkyChecks
                 """);
             var betweenHours = Weather.Decode(series.Replace("20000", (midnight + 7290).ToString(CultureInfo.InvariantCulture)));
             Near(betweenHours.Today, 0.35, 1e-12, "Weather sum after midnight through observed hour");
+            Check(betweenHours.LastRain == midnight + 7200, "Exclude future rain and retain latest completed shower");
             Check(betweenHours.Rate == 0.15, "Current rate remains between hourly reports");
             var atHour = Weather.Decode(series.Replace("20000", (midnight + 7200).ToString(CultureInfo.InvariantCulture)));
             Check(atHour.Rate == 0, "No double count when current instant matches hourly report");

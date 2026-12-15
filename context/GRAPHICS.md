@@ -24,6 +24,7 @@ For the rowboat, the repeatable route starts at the fishing dock, boards with E,
 | Asset | Follow the source through to the game | Protect |
 | --- | --- | --- |
 | Boats | [Fleet and export](BOATS.md#editing-the-fleet) → [hand contact](ARCHITECTURE.md#boats-and-hand-contact) | Other hulls in the shared export, origins, waterlines, boarding and grips |
+| Sky and wetlands | [Sightings](ARCHITECTURE.md#sky-and-wetland-sightings) | Compare opposite views, ridge and canopy occlusion, the mirror and weather fades. Check the full shower and measure the dense reed bank on Metal. |
 | Stillness visits | [Articulated models](../tools/wildlife.py) → [animation](ARCHITECTURE.md#stillness-visits) | Check approach, perched contact during idle motion and departure under input. Compare both kayak sides and the turtle above and below water. |
 | Underwater finds | [Blender export](TECH-STACK.md#build-and-data-layout) → [placement and shading](ARCHITECTURE.md#underwater-discoveries) | Scale, contact with the bed, clearances, hinges and regional visibility |
 | Lakebed | [Sediment](../godot/Relief.gdshader), [stone and plant patches](../godot/Benthos.cs) → [dive pass](../godot/Dive.gdshader) | Survey grade, contact across 8 m patch boundaries, day and rain, plant motion and shadows |

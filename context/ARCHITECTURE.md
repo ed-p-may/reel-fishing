@@ -19,6 +19,12 @@
 
 Use [Solar.cs](../godot/Solar.cs) for celestial positions and Eastern time. [Weather.cs](../godot/Weather.cs) handles live observations, cache age and offline fallback independently of the rendering loop.
 
+### Sky and wetland sightings
+
+[SkyEvents.cs](../godot/SkyEvents.cs) admits one event per launch across this group. A single one-in-seven roll covers balloon, rainbow, shooting star and fireflies. A separate draw keyed to the Eastern night (noon to noon) reserves one chance in 120 each for the aurora and meteor shower. Weather, daylight and viewing conditions can veto either draw. A seven-streak shower uses one slot. The last kind and Unix time in `user://last-sighting.txt` suppress a repeat for 48 hours. Losing that file only loses the cooldown. Keep future competing sky events in this scheduler.
+
+The rainbow needs low sun and live evidence of rain within 90 minutes. The last completed wet hour can cross midnight. A daily total, cold offline start or cached reading alone cannot trigger it. [SkyShow.cs](../godot/SkyShow.cs) takes the final camera pose and advances on unpaused play time. The two arcs, low northern curtain and world-fixed streaks share [the sky shader](../godot/Sky.gdshader) with the reflection. [Horizon.cs](../godot/Horizon.cs) builds a striped balloon on a downwind route between two terrain horizons and a single instanced [firefly](../godot/Fireflies.gdshader) draw over the southern rush roots. These visuals have no fishing, control or audio callbacks.
+
 ## Casting, fish and catches
 
 [Fishing.cs](../godot/Fishing.cs) handles the third-person camera, input and prompts. [Walker.cs](../godot/Walker.cs) owns distance, gait phase, running stamina and transitions between land and water. [Casting.cs](../godot/Casting.cs) handles pier clearance and the six lures from charge through retrieval, bite, fight and catch. Both are plain C# and use the lake coordinates above. The line length and pier clearance are in metres. Depth and bed readings are in feet. `CastState.Fish` means the lure is in the water.

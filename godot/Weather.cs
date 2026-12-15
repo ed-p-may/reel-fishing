@@ -11,7 +11,11 @@ public sealed record WeatherState(
     double? Read, double? Temp, double Wind, double? WindFrom, double Today, double Cloud,
     bool Snow, bool Rain, bool Fog, string Summary, double Trend, double? Mean,
     IReadOnlyList<double> Temps, IReadOnlyList<double> Precip, IReadOnlyList<double> Winds,
-    double Rate, double Wet, string Status);
+    double Rate, double Wet, string Status)
+{
+    // Unix seconds at the end of the latest completed wet hour, including yesterday.
+    public double? LastRain { get; init; }
+}
 
 public sealed class Weather
 {
@@ -118,13 +122,16 @@ public sealed class Weather
         var hourlyRain = ArrayField(hourly, "rain");
         var hourlyShowers = ArrayField(hourly, "showers");
         double today = 0;
+        double? lastRain = null;
         bool currentHourIncluded = false;
         for (int i = 0; i < hours.Length; i++)
         {
             double end = RequiredNumber(hours[i]);
             currentHourIncluded |= observed == end;
-            if (end > midnight && end <= observed)
-                today += OptionalPrecip(hourlyRain, i) + OptionalPrecip(hourlyShowers, i);
+            if (end > observed) continue;
+            double amount = OptionalPrecip(hourlyRain, i) + OptionalPrecip(hourlyShowers, i);
+            if (amount > 0) lastRain = end;
+            if (end > midnight) today += amount;
         }
 
         bool snow = code is (>= 71 and <= 77) or 85 or 86;
@@ -141,7 +148,7 @@ public sealed class Weather
         return new(read, Round(temperature), Round(wind), Number(Field(current, "wind_direction_10m")),
             today, Math.Clamp(cloud / 100, 0, 1), snow, rain, fog, summary, trend, mean,
             Array.AsReadOnly(temps), Array.AsReadOnly(precip), Array.AsReadOnly(winds),
-            snow || currentHourIncluded ? 0 : currentPrecip, wet, "Live");
+            snow || currentHourIncluded ? 0 : currentPrecip, wet, "Live") { LastRain = lastRain };
     }
 
     private static double[] FirstWeek(JsonElement daily, string name)

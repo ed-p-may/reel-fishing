@@ -8,6 +8,7 @@ public sealed class LakeView
     private readonly Camera3D camera;
     private readonly WaterMaps maps;
     internal WaterMaps Maps => maps;
+    internal SkyShow Sights { get; }
     private readonly SubViewport mirror = new() {
         Disable3D = false, RenderTargetUpdateMode = SubViewport.UpdateMode.Always
     };
@@ -30,6 +31,7 @@ public sealed class LakeView
     public LakeView(Node3D scene, Camera3D camera, ArrayMesh terrain, Lake lake, Shore paint, System.IO.BinaryReader data)
     {
         this.camera = camera;
+        Sights = new SkyShow(scene, camera, lake, sky);
         maps = new WaterMaps(lake);
         shore = new Shoreline(scene, lake, paint, ground, data);
         lighting = [ground, sky, water, below, .. shore.Materials];

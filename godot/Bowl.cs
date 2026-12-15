@@ -140,6 +140,7 @@ public partial class Bowl : Node3D
         var sky = Solar.At(now);
         fishing.Conditions(now, reading, sky);
         view.Conditions(sky, reading, Solar.LakeTime(now).Month);
+        view.Sights.Observe(now, sky, reading);
         string detail = reading.Temp.HasValue ? $"   {reading.Temp}°F    Wind {reading.Wind} mph" : "";
         conditions.Text = $"Stockbridge Bowl     {Solar.Clock(now)} ET\n{reading.Summary}{detail}   ·   {reading.Status}";
     }
@@ -239,6 +240,7 @@ public partial class Bowl : Node3D
         if (fishing.Active) fishing.Frame(delta);
         else FlyFrame(delta);
         fishing.Scenery(delta);
+        view.Sights.Frame(delta, fishing.Active && !fishing.Inspecting);
         view.Frame(delta);
     }
 

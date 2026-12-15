@@ -10,6 +10,39 @@ uniform float sunRadius;
 uniform float moonRadius;
 uniform float fraction;
 uniform mat3 starsRotation;
+uniform float bow;
+uniform float veil;
+uniform vec4 meteor;
+uniform vec4 trail;
+
+// Angle around the antisolar point. The secondary spectrum runs inward.
+vec3 spectrum(float x){
+ vec3 band=(vec3(.74,.48,.2)-x)*vec3(4.45,4.9,4.65);
+ return exp(-band*band);
+}
+vec3 rainbow(vec3 ray,vec3 color){
+ float theta=acos(clamp(dot(ray,-sun),-1.,1.));
+ float scale=bow*smoothstep(.015,.16,ray.y);
+ float primary=(theta-.695)/.044;
+ float secondary=(.938-theta)/.068;
+ float gap=smoothstep(.73,.76,theta)*(1.-smoothstep(.86,.90,theta));
+ color*=1.-.10*gap*scale;
+ return color+scale*(spectrum(primary)*.204+spectrum(secondary)*.094)*(1.25-.6*color);
+}
+vec3 aurora(vec3 ray){
+ // Folded curtains low over true north, with a narrow green lower edge.
+ float x=ray.x;
+ float phase=.017*time;
+ float width=smoothstep(.28,.85,-ray.z);
+ float fold=.027*sin(9.*x+phase)+.018*sin(18.*x-phase*1.3);
+ float y=ray.y-.106-fold;
+ float u=x*9.+1.7*sin(5.*x+phase)+y*.74;
+ float rays=.40+.38*value_noise(vec2(u*5.,phase))+.22*value_noise(vec2(u*18.,phase));
+ float band=smoothstep(-.042,.013,y)*exp(-9.*max(y,0.));
+ vec3 light=vec3(.15,.36,.135)*band+vec3(.115,.021,.082)*exp(-84.*(y-.128)*(y-.128));
+ return light*width*rays*(.6+.4*sin(u*.97-phase))*smoothstep(.0,.08,ray.y);
+}
+
 float starlight(vec3 ray){
  // Sample a thin spherical shell in 3D so stars don't converge at a texture pole.
  vec3 p=ray*94.0;
@@ -34,6 +67,16 @@ void fragment(){
  float disk=1.0-smoothstep(moonRadius-aa,moonRadius+aa,m);
  float night=1.0-smoothstep(-0.23,-0.055,sun.y);
  if(night>0.0) base+=starlight(starsRotation*d)*(1.0-disk)*night*(1.0-cloud)*smoothstep(0.0,0.4,h);
+ if(veil>0. && d.z<-.28) base+=veil*aurora(d)*night*(1.-disk);
+ if(meteor.w>0. && dot(meteor.xyz,d)>.97){
+  float along=-dot(d,trail.xyz);
+  float progress=clamp(along/max(.0001,trail.w),0.,1.);
+  float dist=length(d-normalize(meteor.xyz-trail.xyz*clamp(along,0.,trail.w)));
+  float r=dist/max(aa*.76,.00056);
+  float line=(exp(-r*r)+.13*exp(-.07*r*r))*(1.-progress);
+  float core=length(d-meteor.xyz)/max(aa,.0008);
+  base+=vec3(.84,.91,1.)*meteor.w*(.82*line+.8*exp(-.5*core*core));
+ }
  vec2 p=d.xz/(h+0.075)*1.85+time*0.004*wind;
  float n=fbm(p*vec2(0.65,1.42)+fbm(p*1.3)*0.72);
  float edge=fbm((p+0.057*sun.xz)*vec2(0.65,1.42)+fbm(p*1.3)*0.72)-n;
@@ -56,5 +99,6 @@ void fragment(){
    base+=silver*lit*disk*contrast*above*(1.0-cloud*cloud);
  }
  base=mix(base,shade*mix(vec3(0.15,0.23,0.36),vec3(1.0),day),puff*0.94);
+ if(bow>0.) base=rainbow(d,base);
  ALBEDO=pow(clamp(base+(lake_hash(FRAGCOORD.xy)-0.5)*0.006,vec3(0.0),vec3(1.0)),vec3(2.2));
 }

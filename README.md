@@ -68,6 +68,8 @@ Start with **Life below the surface** to see how a summer trout layer meets the 
 
 Try standing still for a little while on a sunny dock, in the shallows or aboard a quiet boat. Once in a while a visitor comes close. You can keep fishing.
 
+Look up when the rain clears or linger by the southern reeds at dusk. On a clear night, try watching one patch of sky for a few minutes.
+
 ### Boats
 
 Press **E** once to board from a dock or bank. Lincoln walks to the edge, steps across and takes his place. Allow about two seconds from the starting dock. Press **E** again near land to step ashore. Use **W** to row forward, **S** to reverse, **A/D** to steer, and **Shift** to pull harder (or engage the outboard on motor rowboats). Right-drag to look from the side.
@@ -108,7 +110,7 @@ December field photos, camera locations, and compass headings guide the paved bo
 - Cottage locations match mapped footprints, while porches, terraces, paths, and steps are added details. See [surface materials and sources](data/land/README.md) for textures.
 - The [Association's 2026 report](https://www.thesba.org/presidents-report-2026) includes GEI's June milfoil survey, water chestnut monitoring, and white water lilies. `godot/WaterMaps.cs` places main milfoil beds from that survey alongside depth, slope, outlet shelter, and monthly growth. Water lilies are illustrative, water chestnut removals are not mapped, and live plant coverage is unmeasured.
 - [Stockbridge Town Beach](https://www.thesba.org/getting-to-the-bowl) sits at the southeastern cove, with swim buoys placed from June through August based on NAIP imagery. Bathers appear only on warm, dry summer days, and visitor boats follow sampled depth-safe routes with fictional schedules and no winter traffic.
-- [Astronomy Engine](https://github.com/cosinekitty/astronomy) calculates sun and moon angles at Stockbridge Bowl (42.335° N, 73.318° W) every second offline from your computer's Eastern-time clock. Hills, trees, and clouds can hide the sun or moon; background stars rotate with the sky using illustrative patterns.
+- [Astronomy Engine](https://github.com/cosinekitty/astronomy) calculates sun and moon angles at Stockbridge Bowl (42.335° N, 73.318° W) every second offline from your computer's Eastern-time clock. Hills, trees, and clouds can hide the sun or moon; background stars rotate with the sky using illustrative patterns. Occasional sky displays are fictional and follow conditions in the game.
 - [Open-Meteo forecast API](https://open-meteo.com/en/docs) fetches current weather every 15 minutes along with seven completed days of local history (the Field Guide compares the first three days against the last three). If a fetch fails, cached readings stay valid for 24 hours before falling back to seasonal averages.
 
 ## Fishing assumptions
