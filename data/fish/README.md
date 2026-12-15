@@ -42,4 +42,6 @@ The [Massachusetts identification guide](https://www.mass.gov/info-details/fresh
 | Black crappie | [Pottawattamie Conservation](https://www.pottconservation.com/blog/hardwater_fishing/) | [Maryland Biodiversity Project](https://www.marylandbiodiversity.com/species/260) | Irregular dark patches across silver flanks and fins |
 | Bluegill | [PIXNIO](https://pixnio.com/de/tiere/fische/bluegill-fisch-unterwasser) | [FreeTimes line catch](https://blog.hp-improve.com/2009/09/000914.htm) | Dark ear flap, blue cheek and copper breast |
 
+For trout, pickerel and bass, the shader bends the spine behind the gill plate. Skin and fins at the same station rotate together. Keep the snout fixed to the leader or lower-lip grip. The catch instance parameter `stroke` carries phase, lateral amplitude, vertical bow and tail twist. A zero amplitude preserves the original motion for log specimens and other species.
+
 The paired fins fan independently of the travelling body bend. See the [trout station-holding study](https://pmc.ncbi.nlm.nih.gov/articles/PMC10984278/) and [pelvic fin kinematics](https://pubmed.ncbi.nlm.nih.gov/18775930/) for motion references. Beat rates and amplitudes are animation choices.

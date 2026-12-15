@@ -42,6 +42,8 @@ public sealed partial class Fishing
     private string message = "";
     private Landing? landing;
     private Node3D? jaw;
+    private FishMotion? fishMotion;
+    private MeshInstance3D[] fishParts = [];
     public bool Inspecting => landing != null || Paused;
     private float pitch = .15f, zoom = 3.32f, orbit, viewLift, castView, time, lastForward = -1, notice;
     private bool away, jog, right, pointer;
@@ -216,6 +218,11 @@ public sealed partial class Fishing
             var f = cast.Hooked!;
             jaw = models.Model(f.Id, f.Length, true, f.Pattern);
             scene.AddChild(jaw);
+            fishMotion = FishMotion.Active(f.Id) ? new FishMotion(f) : null;
+            var parts = new List<MeshInstance3D>();
+            foreach (MeshInstance3D part in jaw.GetChild(0).GetChildren())
+                if (part.MaterialOverride is ShaderMaterial) parts.Add(part);
+            fishParts = parts.ToArray();
         }
         if (cue != "catch") return;
         StopInput();
@@ -226,7 +233,7 @@ public sealed partial class Fishing
         book.Land(new(name, fish.Length, Casting.Lures[cast.Lure], cast.StrikeMove, cast.StrikeDepth,
             FormattableString.Invariant($"{Solar.LakeTime(now):M/d/yyyy} · {Solar.Clock(now)}"), fish.Pattern));
         caption.Text = $"{name}\n{fish.Length:0.0}″ long    ·    {Specimens.Girth(fish.Id, fish.Length):0.0}″ estimated girth";
-        landing = new Landing(lake, cast, player, jaw!, boat.Aboard ? boat : null);
+        landing = new Landing(lake, cast, player, jaw!, boat.Aboard ? boat : null) { Motion = fishMotion };
     }
 
     // A change of activity leaves the lake audible. Only interruptions
@@ -387,7 +394,13 @@ public sealed partial class Fishing
             landing = null;
             cast.Reset();
         }
-        if (jaw != null && cast.Hooked == null) { jaw.QueueFree(); jaw = null; }
+        if (jaw != null && cast.Hooked == null)
+        {
+            jaw.QueueFree();
+            jaw = null;
+            fishMotion = null;
+            fishParts = [];
+        }
         rowing.Frame(dt, time, player, cast);
         view.Wake(rowing);
         audio.Boat(dt, rowing);
@@ -407,7 +420,19 @@ public sealed partial class Fishing
                 float swim = Sin(time * 6.4f);
                 jaw.Position = new((float)cast.Point.X, (float)(-.3048 * cast.Depth), (float)cast.Point.Z);
                 jaw.RotationOrder = EulerOrder.Yzx;
-                jaw.Rotation = new(.15f * swim, -(float)cast.Yaw + Pi / 2 + .35f * swim, -.19f + .11f * swim);
+                fishMotion?.Fight(dt, (float)cast.Tension, cast.Surge, cast.Reel);
+                jaw.Rotation = new(fishMotion?.Roll ?? .15f * swim,
+                    -(float)cast.Yaw + Pi / 2 + (fishMotion?.Yaw ?? .35f * swim),
+                    -.19f + (fishMotion?.Pitch ?? .11f * swim));
+            }
+            if (fishMotion is { } motion)
+            {
+                Vector4 stroke = new(motion.Phase, motion.Wave, motion.Bow, motion.Twist);
+                foreach (var part in fishParts) part.SetInstanceShaderParameter("stroke", stroke);
+            }
+            else if (landing != null)
+            {
+                foreach (var part in fishParts) part.SetInstanceShaderParameter("effort", landing.Effort);
             }
         }
         angler.DrawLine(cast, player, time, jaw, landing);

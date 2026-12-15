@@ -11,6 +11,7 @@ public sealed class Resident(int key, int id, double length, double phase, doubl
     public int Id { get; } = id;
     // High bits of a multiplicative hash separate neighbours in a school.
     public int Pattern { get; } = (int)(unchecked((uint)key * 2654435761u) >> 30);
+    internal float Stroke { get; set; } = Abs(key % 101) * .061f;
     internal float Drive { get; set; }
     internal float Turn { get; set; }
     public double Length { get; } = length;
@@ -341,6 +342,7 @@ public sealed class Population(Lake lake)
     private bool HoldPosition(School school, Resident fish, Resident? previous)
     {
         if (previous is null) return false;
+        fish.Stroke = previous.Stroke;
         fish.Drive = fish.Turn = 0;
         if (fish == previous) return true;
         var s = school.Species;
@@ -468,6 +470,10 @@ public sealed class Population(Lake lake)
             float blend = (float)Min(1, dt * 6);
             fish.Drive = float.Lerp(previous.Drive, (float)Min(1, speed / Dash), blend);
             fish.Turn = float.Lerp(previous.Turn, (float)Clamp(yawRate / TurnRate, -1, 1), blend);
+            // Integrate frequency rather than multiplying absolute time by a
+            // changing speed. Preserve phase when the lake refreshes a school.
+            if (FishMotion.Active(fish.Id))
+                fish.Stroke = (previous.Stroke + (float)dt * FishMotion.SwimRate(fish.Id, fish.Drive)) % MathF.Tau;
         }
         else if (previous is null) fish.Drive = fish.Turn = 0;
         Locate(fish, x, z, feet, bed, bearing, env);

@@ -21,6 +21,7 @@ await SkyChecks.Run();
 var lake = new Lake(name => File.ReadAllBytes(Path.Combine(args.Length == 0 ? "data" : args[0], name)));
 WaterChecks.Run(lake);
 CastChecks.Run(lake);
+FishMotionChecks.Run();
 WalkChecks.Run(lake);
 AmbienceChecks.Run(lake);
 RowboatChecks.Run(lake);

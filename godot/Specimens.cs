@@ -129,7 +129,8 @@ public sealed class Specimens
             school.SetInstanceTransform(index, new(basis, new((float)f.X, (float)(-.3048 * f.Depth), (float)f.Z)));
             float dim = contours || diving ? 1 : .27f + .73f * (float)f.Water.Light;
             school.SetInstanceColor(index, new(.85f, 1, 1, dim));
-            school.SetInstanceCustomData(index, new((f.Key % 101) * .061f, f.Pattern, f.Drive, f.Turn));
+            float phase = FishMotion.Active(i) ? f.Stroke : (f.Key % 101) * .061f;
+            school.SetInstanceCustomData(index, new(phase, f.Pattern, f.Drive, f.Turn));
             counts[i]++;
         }
         for (int i = 0; i < 6; i++) schools[i].VisibleInstanceCount = counts[i];

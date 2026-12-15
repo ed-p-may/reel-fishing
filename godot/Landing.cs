@@ -13,7 +13,9 @@ public sealed class Landing
     public float Heading { get; private set; }
     public Vector3 Shift { get; private set; }
     private readonly Node3D jaw;
-    private readonly MeshInstance3D[] skin;
+    private readonly Vector3 lastFightPoint;
+    internal FishMotion? Motion { get; init; }
+    internal float Effort => (1 - Lift) * (returning ? 1 : .84f);
     private readonly MultiMesh beads = new() {
         TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, InstanceCount = 16, VisibleInstanceCount = 0,
         Mesh = new SphereMesh { Radius = 1, Height = 2, RadialSegments = 8, Rings = 4,
@@ -38,11 +40,7 @@ public sealed class Landing
     public Landing(Lake lake, Casting cast, Walker player, Node3D jaw, Rowboat? boat)
     {
         this.jaw = jaw;
-        jaw.RotationOrder = EulerOrder.Yxz;
-        var parts = new System.Collections.Generic.List<MeshInstance3D>();
-        foreach (MeshInstance3D part in jaw.GetChild(0).GetChildren())
-            if (part.MaterialOverride is ShaderMaterial) parts.Add(part);
-        skin = parts.ToArray();
+        lastFightPoint = jaw.Position;
         jaw.AddChild(new MultiMeshInstance3D { TopLevel = true, Multimesh = beads, Layers = 2,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         var fish = cast.Hooked!;
@@ -96,6 +94,7 @@ public sealed class Landing
     {
         float last = time;
         time = Clamp(time + dt * (returning ? time > .65f ? -1.65f : -.72f : 1), 0, 2.95f);
+        Motion?.Land(dt, Lift, returning ? 1 - SmoothStep(.23f, .71f, time) : 0);
         float progress = travel * (returning ? 1 : SmoothStep(0, 1.64f, time));
         float turn = returning ? SmoothStep(.015f, .36f, time) : SmoothStep(.81f, 1.6f, time);
         Heading = (float)cast.Yaw + railTurn * turn;
@@ -139,6 +138,8 @@ public sealed class Landing
         // Swing about the pinch, not the wrist. Keep the leader taut even
         // while the hand is still lifting and when lowering to the water.
         float pendulum = .08f * Sin(t * 3.1f) + .19f * (1 - Lift) * Sin(t * 5);
+        if (Motion != null)
+            pendulum = pendulum * (.23f + .77f * (1 - Lift)) + .32f * Motion.Pitch;
         var held = hand + facing * new Vector3(0, -Cos(pendulum), Sin(pendulum)) * leader;
         var point = water;
         point.Y = Lerp(-.09f, Max(length + .13f, feet + 1), SmoothStep(.32f, 1.12f, time));
@@ -154,15 +155,29 @@ public sealed class Landing
             point = point.Lerp(held, approach);
             point.Y += Sin(Pi * approach) * (.12f + length * .28f);
         }
+        if (!returning && Motion != null && lastFightPoint != Vector3.Zero)
+            point = lastFightPoint.Lerp(point, SmoothStep(0, .35f, time));
         float contact = returning ? SmoothStep(.71f, 1.17f, time) : SmoothStep(1.09f, 1.68f, time);
         Pinch = !LipGrip && contact > 0 ? point.Lerp(hand, contact) : null;
         Drips(point, yaw);
-        foreach (var part in skin) part.SetInstanceShaderParameter("effort", (1 - Lift) * (returning ? 1 : .84f));
         float turn = returning ? SmoothStep(0, .65f, 1.16f - time) : 1 - SmoothStep(0, .55f, time);
         float swing = (1 - Lift) * .29f + .045f;
         float cant = LipGrip ? .30f * Lift : -.42f * pendulum;
-        jaw.Rotation = new(swing * Cos(t * 4), -yaw + Lerp(Lerp(.76f, 1.89f, approach) + .13f * Sin(t * 2.7f),
-            returning ? -Pi / 2 : Pi / 2, turn), Lerp(-Pi / 2 + cant + swing * Sin(t * 5), returning ? .26f : -.19f, turn));
+        if (Motion is { } motion)
+        {
+            // Keep roll local to the spine as it tips from horizontal to
+            // vertical. The mouth stays at the end of the leader throughout.
+            jaw.RotationOrder = EulerOrder.Yzx;
+            float heading = Lerp(.76f, 1.89f, approach) + .026f * Sin(t * 2.7f);
+            jaw.Rotation = new(motion.Roll, -yaw + Lerp(heading, returning ? -Pi / 2 : Pi / 2, turn) + motion.Yaw,
+                Lerp(-Pi / 2 + cant, returning ? .26f : -.19f, turn) + motion.Pitch);
+        }
+        else
+        {
+            jaw.RotationOrder = EulerOrder.Yxz;
+            jaw.Rotation = new(swing * Cos(t * 4), -yaw + Lerp(Lerp(.76f, 1.89f, approach) + .13f * Sin(t * 2.7f),
+                returning ? -Pi / 2 : Pi / 2, turn), Lerp(-Pi / 2 + cant + swing * Sin(t * 5), returning ? .26f : -.19f, turn));
+        }
 
         jaw.Position = point;
         if (bassBody != null)

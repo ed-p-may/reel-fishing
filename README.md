@@ -8,7 +8,7 @@ For a local ZIP or a fresh checkout, see [Development](#development). Reel Fishi
 
 Face the lake from the starting dock. Hold **Space** for half a second, then release to cast. Let the silver spoon sink for three or four seconds, then hold **Space** to reel slowly and release to pause. Watch for your rod tip to dip and the amber strike prompt, then press **Space** again to set the hook. Mint means fish on. Release **Space** when the fish runs or tension turns coral. Too much tension snaps the line.
 
-When you land a fish, the camera follows Lincoln as he lifts it. He holds largemouth bass of 12 inches or more by the lower lip. Other catches hang from the line, with extra space above a chain pickerel. On a dock he steps along the boards to reach it. In a boat he turns toward an open side. Drag to turn the catch and scroll to zoom. Species, length, and estimated girth stay on screen until you press **E** or click **Release fish** (repeated Space presses will not dismiss a catch). Open **L** anytime to inspect past catches in 3D.
+When you land a fish, the camera follows Lincoln as he lifts it. He holds largemouth bass of 12 inches or more by the lower lip. Other catches hang from the line, with extra space above a chain pickerel. On a dock he steps along the boards to reach it. In a boat he turns toward an open side. Watch the pickerel roll, the trout arch and the bass bend with little twist. Give them a few seconds to settle, then drag to turn the catch or scroll to zoom. Species, length, and estimated girth stay on screen until you press **E** or click **Release fish** (repeated Space presses will not dismiss a catch). Open **L** anytime to inspect past catches in 3D.
 
 | Control | Action |
 |---|---|
