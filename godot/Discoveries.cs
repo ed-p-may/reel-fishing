@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using static System.Math;
 
-public readonly record struct DiscoverySite(string Name, double X, double Y, double Z, double Angle);
+public readonly record struct DiscoverySite(string Name, double X, double Y, double Z, double Angle)
+{
+    public bool Unmarked => Name is "Toilet" or "Booth" or "Gnome" or "Diver";
+}
 
 public sealed class Discoveries
 {
@@ -40,12 +43,18 @@ public sealed class Discoveries
         ("Sled", 506, -460, .39, .071),
         ("Quad", -260, 812, 3.75, .17),
         ("Quad", 22, -901, -2.4, .17),
+        ("Toilet", -440, -740, 0, .029),
+        ("Booth", -356, 260, 0, .052),
+        ("Gnome", 116, 516, 0, .031),
+        ("Diver", 108, 584, 0, .041),
     ];
 
     private readonly List<Box> boxes = [];
     private readonly (double X, double Y, double Z) chest;
     public IReadOnlyList<DiscoverySite> Sites { get; }
     public bool Opened { get; private set; }
+    public DiscoverySite Booth { get; }
+    private bool visitedBooth;
 
     public Discoveries(Lake lake)
     {
@@ -67,7 +76,8 @@ public sealed class Discoveries
                 Solid(4.1, 0, 2.55, 4.26, 4.86);
                 Solid(0, 0, 4.6, 3.04, 5.55, 3.66);
             }
-            else boxes.Add(VehicleBounds(lake, site));
+            else boxes.Add(ModelBounds(lake, site));
+            if (name == "Booth") Booth = site;
 
             void Solid(double u, double v, double width, double length, double top, double bottom = -2) =>
                 boxes.Add(new Box(x + u - width, y + bottom, z + v - length, x + u + width, y + top, z + v + length));
@@ -79,7 +89,7 @@ public sealed class Discoveries
             sites[0].Z + chestY * Sin(.051) - .8 * Cos(.051));
     }
 
-    private static Box VehicleBounds(Lake lake, DiscoverySite site)
+    private static Box ModelBounds(Lake lake, DiscoverySite site)
     {
         var (name, x, y, z, yaw) = site;
         // Position accessor bounds from data/relics.glb, before burial and tilting to the bed.
@@ -87,7 +97,13 @@ public sealed class Discoveries
         {
             "Bronco" => (-1.0885, 1.0885, 1.8155, -2.10555, 2.27175),
             "Sled" => (-.565, .60165, 1.18531, -1.601, 1.4745),
-            _ => (-.6633, .6633, 1.352, -1.08006, .966),
+            "Quad" => (-.6633, .6633, 1.352, -1.08006, .966),
+            // Only solid parts count. Exclude weeds, loose silt, rod and line.
+            "Toilet" => (-.243, .243, .821, -.352, .344),
+            "Booth" => (-.51, .51, 2.432, -.51, 1.15),
+            "Gnome" => (-.32, .32, .69, -.26, .28),
+            "Diver" => (-.2, .2, .69, -.17, .26),
+            _ => throw new ArgumentException(name),
         };
         double xr = (lake.Height(x, z - 1) - lake.Height(x, z + 1)) / 2;
         double zr = (lake.Height(x + 1, z) - lake.Height(x - 1, z)) / 2;
@@ -107,6 +123,19 @@ public sealed class Discoveries
                 Max(bounds.X1, u), Max(bounds.Y1, v), Max(bounds.Z1, w));
         }
         return bounds;
+    }
+
+    // Spend the visit even when muted. Changing cameras or circling the
+    // booth must never turn a silent dive into another chance.
+    internal bool TryRing(Walker player, bool submerged, Random random)
+    {
+        var swim = player.Swim;
+        if (swim.Depth == 0) visitedBooth = false;
+        if (visitedBooth || !submerged || swim.Depth < 1 || swim.Rising) return false;
+        double distance = double.Hypot(player.X - Booth.X, player.Z - Booth.Z);
+        if (double.Hypot(distance, swim.Depth + Booth.Y + 1.32) > 6) return false;
+        visitedBooth = true;
+        return random.NextDouble() < .08;
     }
 
     public bool Near(Walker player) =>
@@ -129,6 +158,10 @@ public sealed class Discoveries
                 "Bronco" => (1.22, 2.38),
                 "Sled" => (.66, 1.62),
                 "Quad" => (.77, 1.19),
+                "Toilet" => (.25, .36),
+                "Booth" => (.52, 1.15),
+                "Gnome" => (.29, .56),
+                "Diver" => (.21, .27),
                 _ => (0d, 0d),
             };
             if (width == 0) continue;

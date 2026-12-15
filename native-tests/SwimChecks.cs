@@ -33,9 +33,10 @@ internal static class SwimChecks
         DeepWater(lake);
         WadeAndRescue(lake);
         RoofsAndChest(lake);
+        Telephone(lake);
         JumpAndClimb(lake);
         foreach (int hz in new[] { 30, 60, 144 }) WaterTransfer(lake, hz);
-        Console.WriteLine("Wading, stroke, air, escape, surveys, treasure, rescue and all seven hull transfers passed.");
+        Console.WriteLine("Wading, stroke, air, escape, surveys, treasure, telephone, rescue and all seven hull transfers passed.");
     }
 
     private sealed class Sightings(int side) : Random
@@ -183,12 +184,13 @@ internal static class SwimChecks
     private static void RoofsAndChest(Lake lake)
     {
         (int X, int Z)[] locations = [(-160, -82), (-419, -729), (-87, 831), (404, -383),
-            (-433, -731), (-113, 882), (506, -460), (-260, 812), (22, -901)];
+            (-433, -731), (-113, 882), (506, -460), (-260, 812), (22, -901),
+            (-440, -740), (-356, 260), (116, 516), (108, 584)];
         var depths = new Dictionary<(double, double), double>();
         foreach (var (x, z) in locations) depths[(x, z)] = -lake.Height(x, z);
         var diver = new Walker(lake, new Casting(lake));
         var finds = diver.Finds;
-        int caveCount = 0, vehicleCount = 0;
+        int caveCount = 0, vehicleCount = 0, unmarked = 0;
         foreach (var site in finds.Sites)
         {
             var (name, x, y, z, _) = site;
@@ -225,7 +227,8 @@ internal static class SwimChecks
             {
                 if (name != "Wreck")
                 {
-                    vehicleCount++;
+                    if (site.Unmarked) unmarked++;
+                    else vehicleCount++;
                     Check(finds.Occupied(x, z) && !finds.Occupied(x + 6, z, .5), $"{name} benthos footprint");
                 }
                 var probe = new Swimmer();
@@ -241,7 +244,7 @@ internal static class SwimChecks
             Check(lake.Depth(x, z) == bed / .3048 && lake.Height(x, z) == -bed,
                 $"{name} collision changes the original survey");
         }
-        Check(caveCount == 3 && vehicleCount == 5 && Abs(lake.Height(-160, -82) + 15.69) < 1e-6, "Discovery inventory and wreck sounding");
+        Check(caveCount == 3 && vehicleCount == 5 && unmarked == 4 && Abs(lake.Height(-160, -82) + 15.69) < 1e-6, "Discovery inventory and wreck sounding");
 
         Place(diver, -146, -82.8);
         diver.Yaw = -PI / 2;
@@ -253,6 +256,51 @@ internal static class SwimChecks
         var newDiver = new Walker(lake, new Casting(lake));
         Place(newDiver, diver.X, diver.Z, diver.Swim.Depth);
         Check(!newDiver.Finds.Opened && newDiver.Finds.Open(newDiver), "A fresh session resets the chest");
+    }
+
+    private sealed class Calls : Random
+    {
+        public int Rolls { get; private set; }
+        public override double NextDouble() => ++Rolls == 1 ? .5 : .01;
+    }
+
+    private static void Telephone(Lake lake)
+    {
+        var player = new Walker(lake, new Casting(lake));
+        var finds = player.Finds;
+        var booth = finds.Booth;
+        double x = booth.X, z = booth.Z;
+        var calls = new Calls();
+        bool Ring(bool wet = true) => finds.TryRing(player, wet, calls);
+
+        Place(player, x, z + 8, 2);
+        Check(!Ring(), "The booth is out of earshot");
+        Place(player, x, z + 4, 2);
+        Check(!Ring(false) && calls.Rolls == 0, "The listener must be underwater");
+        Check(!Ring() && calls.Rolls == 1, "Silent visit");
+        Place(player, x, z - 4, 2);
+        Check(!Ring() && calls.Rolls == 1, "Circling a silent booth");
+        Place(player, x, z - 4);
+        Check(!Ring(), "No ring above water");
+        Place(player, x, z - 4, 2);
+        Check(Ring() && !Ring(false) && !Ring() && calls.Rolls == 2, "One ring even after switching views");
+
+        foreach (int side in new[] { -1, 1 })
+        {
+            player.Rescue();
+            Place(player, x, z + side * 4, 2);
+            player.Yaw = side < 0 ? PI : 0;
+            Hold(player, 5, 1, 0);
+            double standOff = (player.Z - z) * side;
+            double edge = side < 0 ? .51 : 1.15;
+            Check(standOff > edge + .37 && standOff < edge + .44, "Stay outside booth and door");
+            Hold(player, 17);
+            Check(player.Swim.Depth == 0 && player.Swim.Recovering, "Surface alongside the booth");
+        }
+        player.Rescue();
+        Place(player, x, z, .8);
+        Hold(player, 22);
+        Check(player.Swim.Depth == 0 && player.Swim.Recovering, "Surface directly over the roof");
     }
 
     private static void WaterTransfer(Lake lake, int hz)

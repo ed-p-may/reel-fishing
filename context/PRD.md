@@ -17,7 +17,7 @@ The first level is **Stockbridge Bowl in Stockbridge, Massachusetts**, near Leno
 | Try a technique | Change lure, retrieve and rod action. Resident fish use local cover, depth, temperature, oxygen, food and light. A retrieve can miss every fish. The field guide and optional cast section show estimated water conditions. The guide and simulation use the same species profiles. |
 | Land a fish | A strike moves the rod and angler and gives a visible cue. Set the hook, manage tension, risk a break and bring the fish to hand. Keep the lake in view. Show species, length and estimated girth until explicit release. Log the catch once. |
 | Explore the shoreline | Walk, jog, sprint, wade, swim or dive. Tilt down while swimming forward to explore underwater. Empty lungs trigger an automatic ascent. Wet clothing slows travel. Sprint exhaustion forces a short rest. Swim exhaustion ends the outing and preserves the log. |
-| Explore underwater | Watch the same fish that can take the lure. Follow bubbles to hidden objects, swim through short rock passages and open a treasure chest on a single breath. Keep discoveries off the map and preserve the surveyed depths. |
+| Explore underwater | Watch the schools that can take the lure. Look among the weeds for unmarked surprises. Follow bubbles to hidden objects, swim through short rock passages and open a treasure chest on a single breath. Keep discoveries off the map and preserve the surveyed depths. |
 | Explore by boat | Start with oars. Find [seven boat types](BOATS.md) at docks, row, paddle or motor, fish seated or standing as the boat allows, jump out and reboard. Keep swimmers and visitor boats seasonal. |
 
 ## Fidelity and limits

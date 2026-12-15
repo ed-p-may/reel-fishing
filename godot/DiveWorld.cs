@@ -8,13 +8,15 @@ public sealed class DiveWorld
     private readonly WaterMaps maps;
     private readonly Benthos bed;
     private readonly List<(Node3D Find, MultiMeshInstance3D Trail, ShaderMaterial Material)> sites = new();
-    private readonly Node3D lid;
+    private readonly List<Node3D> unmarked = [];
+    private readonly Node3D lid, bass;
+    private float peekTime;
     private readonly OmniLight3D treasure;
     private readonly MultiMeshInstance3D motes, breath;
     private readonly ShaderMaterial motesMaterial;
     private float progress;
 
-    public DiveWorld(Node3D scene, Lake lake, Walker player, WaterMaps maps)
+    public DiveWorld(Node3D scene, Lake lake, Walker player, WaterMaps maps, Specimens models)
     {
         this.player = player;
         this.maps = maps;
@@ -31,8 +33,10 @@ public sealed class DiveWorld
         lid.Position = new(0, .59f, -.42f);
         treasure = new OmniLight3D { Position = new(0, .84f, .27f), LightColor = new("ffd886"), OmniRange = 4 };
         chest.AddChild(treasure);
-        foreach (var (name, x, y, z, angle) in player.Finds.Sites)
+        bass = models.Model(3, 11.5, false);
+        foreach (var site in player.Finds.Sites)
         {
+            var (name, x, y, z, angle) = site;
             bool wreck = name == "Wreck", cave = name is "Grotto" or "Rootwood" or "Icefall";
             var item = wreck ? ship : (Node3D)library.GetNode<Node3D>(name).Duplicate();
             scene.AddChild(item);
@@ -49,6 +53,12 @@ public sealed class DiveWorld
                 float pitch = (float)(lake.Height(x, z - 1) - lake.Height(x, z + 1)) / 2;
                 float roll = (float)(lake.Height(x + 1, z) - lake.Height(x - 1, z)) / 2;
                 item.Basis = new Basis(Vector3.Back, roll) * new Basis(Vector3.Right, pitch) * new Basis(Vector3.Up, (float)angle);
+            }
+            if (site.Unmarked)
+            {
+                if (name == "Toilet") item.AddChild(bass);
+                unmarked.Add(item);
+                continue;
             }
             var trail = Particles(scene, 72, (float)-y - 1, out var material);
             material.SetShaderParameter("gold", wreck);
@@ -82,13 +92,15 @@ public sealed class DiveWorld
                     finish.SetShaderParameter("ash", ash);
                     finish.SetShaderParameter("ice", name == "Ice");
                     finish.SetShaderParameter("sediment", name == "Sediment");
+                    finish.SetShaderParameter("glaze", name == "Glaze");
                     finish.SetShaderParameter("wood", name is "Timber" or "Lacquer" or "Moulding");
                     finish.SetShaderParameter("patina", name switch {
+                        "Glaze" => .68f,
                         "GneissRock" or "RootBark" or "Patina" => 1f, "Coachwork" or "Rubber" or "Alloy" => .49f, _ => 0f });
                     finish.SetShaderParameter("glow", name switch {
                         "Glimmer" or "Fungus" or "Lamplight" => .64f, "Jewel" or "Doubloons" or "Prism" => .23f, _ => 0f });
                     finish.SetShaderParameter("shine", source.Metallic);
-                    finish.SetShaderParameter("rough", source.Roughness);
+                    finish.SetShaderParameter("rough", name == "Glaze" ? .48f : source.Roughness);
                     finishes.Add(name, finish);
                 }
                 mesh.SetSurfaceOverrideMaterial(i, finish);
@@ -113,6 +125,18 @@ public sealed class DiveWorld
         return node;
     }
 
+    // Catch geometry faces -X. Tilt nose first, linger, then back down
+    // inside the oval lip. The fish belongs only to the porcelain model.
+    private void Peek(float dt)
+    {
+        peekTime = (peekTime + dt) % 8;
+        float up = SmoothStep(.6f, 1.65f, peekTime) * (1 - SmoothStep(4.9f, 5.48f, peekTime));
+        float tilt = .09f + up * (.6f + .04f * Sin(3 * peekTime));
+        float glance = up * .28f * Sin(2.3f * peekTime);
+        bass.Rotation = new(0, Pi / 2 + glance, -tilt);
+        bass.Position = new(0, .265f + up * (.157f + .006f * Cos(4 * peekTime)), .09f + .048f * up);
+    }
+
     public void Frame(Vector3 eye, bool submerged, int month, float dt)
     {
         float silt = (float)maps.Turbidity(eye.X, eye.Z, month);
@@ -126,6 +150,9 @@ public sealed class DiveWorld
             trail.Visible = near;
             if (near) material.SetShaderParameter("murk", submerged ? silt : 0f);
         }
+        foreach (var find in unmarked)
+            find.Visible = submerged && eye.DistanceSquaredTo(find.Position) < 2500;
+        if (bass.IsVisibleInTree()) Peek(dt);
         motes.Visible = submerged;
         if (submerged)
         {

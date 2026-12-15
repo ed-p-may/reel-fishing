@@ -73,7 +73,7 @@ public sealed partial class Fishing
             if (player.Swim.Water > 0) audio.SwimCue("wade");
             else audio.Step(board, speed);
         };
-        view.SetDiver(scene, lake, player);
+        view.SetDiver(scene, lake, player, models);
         cast.Cue += audio.Cue;
         cast.Cue += Transition;
         guide.AddChild(panel);
@@ -411,7 +411,7 @@ public sealed partial class Fishing
         if (landing == null) Chase(dt);
         view.Stroke(angler.StrokePoints, !boat.Transferring);
         var eye = camera.Position;
-        audio.Submerged(WaterMaps.Submerged(eye.X, eye.Y, eye.Z), dt);
+        audio.Submerged(WaterMaps.Submerged(eye.X, eye.Y, eye.Z), dt, player, camera.Basis.X);
         if (jaw != null)
         {
             if (landing != null) landing.Show(angler.Grip, camera, lake, player, time);

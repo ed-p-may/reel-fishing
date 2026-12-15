@@ -5,6 +5,7 @@ uniform sampler2D ash : source_color, repeat_disable, filter_linear_mipmap;
 uniform bool wood;
 uniform bool ice;
 uniform bool sediment;
+uniform bool glaze;
 uniform float patina;
 uniform float shine;
 uniform float glow;
@@ -21,6 +22,14 @@ void fragment(){
         base*=vec3(.82,.61,.42)*clamp(1.0+2.6*(grain-.27),.4,1.6);
     }
     vec3 color=mix(base,base*(.54+1.85*crust)+crust*vec3(.066,.102,.05),patina);
+    if(glaze){
+        // The broken glaze exposes pale clay. Darker algae collect at the foot.
+        float fleck=texture(lichen,uv*3.8).g;
+        float chip=smoothstep(.155,.205,fleck+.23*crust.g);
+        float growth=(1.0-smoothstep(.01,.19,local.y))*.66+smoothstep(.1,.21,crust.g)*.45;
+        color=mix(color,vec3(.56,.43,.23),chip*.86);
+        color=mix(color,vec3(.064,.076,.014),min(.88,growth*(.75+2.0*fleck)));
+    }
     float rim=pow(1.0-abs(dot(n,VIEW)),3.0);
     if(sediment) color*=vec3(.044,.052,.028)*clamp(.3+crust.g*5.0,.25,2.1);
     if(ice){

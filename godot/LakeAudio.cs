@@ -10,6 +10,10 @@ public sealed class LakeAudio
 
     private readonly Node parent;
     private readonly Random random = new();
+    private readonly Random phoneRandom = new();
+    private const string PhoneBus = "Telephone";
+    private readonly AudioEffectPanner phonePan = new();
+    private AudioStreamPlayer phone = null!;
     private readonly Shot[] shots = new Shot[8];
     private Dictionary<string, float[]> clips = new();
     private const string LakeBus = "Lake sounds";
@@ -138,7 +142,7 @@ public sealed class LakeAudio
         AudioServer.SetBusName(bus, LakeBus);
         AudioServer.AddBusEffect(bus, filter);
         parent.TreeExiting += () => {
-            foreach (string name in new[] { ShoreBus, VisitorBus, FlockBus, WoodlandBus, LakeBus })
+            foreach (string name in new[] { PhoneBus, ShoreBus, VisitorBus, FlockBus, WoodlandBus, LakeBus })
             {
                 int index = AudioServer.GetBusIndex(name);
                 if (index > 0) AudioServer.RemoveBus(index);
@@ -162,6 +166,8 @@ public sealed class LakeAudio
         AddPanner(WoodlandBus, woodlandPan);
         AddPanner(FlockBus, flockPan);
         AddPanner(VisitorBus, visitorPan);
+        AddPanner(PhoneBus, phonePan);
+        phone = Player(Bells(), PhoneBus);
         woodland = new Shot(Player(bank, WoodlandBus));
         flock = new Shot(Player(bank, FlockBus));
         visitorMotor = LoopAt(bank, "motor", VisitorBus);
@@ -254,11 +260,45 @@ public sealed class LakeAudio
         }
     }
 
-    public void Submerged(bool wet, float dt)
+    // Two bursts of alternating bell strikes. Route through the same
+    // submerged low-pass as the rest of the lake.
+    private static AudioStreamWav Bells()
+    {
+        const int rate = 22050;
+        var pcm = new byte[rate * 3];
+        for (int i = 0; i < pcm.Length / 2; i++)
+        {
+            double t = (double)i / rate;
+            double sample = 0;
+            for (int j = 0; j < 12; j++)
+            {
+                double age = t - j * .061 - (j >= 6 ? .23 : 0);
+                if (age < 0) break;
+                double phase = Math.Tau * (j % 2 == 0 ? 667 : 838) * age;
+                sample += Math.Exp(-10 * age) * (1 - Math.Exp(-900 * age)) *
+                    (Math.Sin(phase) + .4 * Math.Sin(2.63 * phase));
+            }
+            System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(2 * i),
+                (short)(sample * 9600));
+        }
+        return new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = rate, Data = pcm };
+    }
+
+    public void Submerged(bool wet, float dt, Walker player, Vector3 right)
     {
         if (wet != underwater) SwimCue(wet ? "dive" : "surface");
         underwater = wet;
+        bool ring = dt > 0 && player.Finds.TryRing(player, wet, phoneRandom);
         if (!Audible) return;
+        if (phone.Playing && (!wet || player.Swim.Depth == 0 || player.Swim.Rising)) phone.Stop();
+        else if (ring || phone.Playing)
+        {
+            var booth = player.Finds.Booth;
+            var offset = new Vector3((float)(booth.X - player.X), 0, (float)(booth.Z - player.Z));
+            phonePan.Pan = .82f * offset.Dot(right) / Math.Max(1, offset.Length());
+            phone.VolumeDb = -6 - 1.6f * offset.Length();
+            if (ring) phone.Play();
+        }
         filter.CutoffHz = Mathf.Lerp(filter.CutoffHz, wet ? 830 : 20500, 1 - Mathf.Exp(-14 * dt));
         Mix(submerged, wet ? .13f : 0, .51f, dt);
     }
@@ -496,6 +536,7 @@ public sealed class LakeAudio
         Stop(visitorOutboard);
         woodland.Player.Stop();
         flock.Player.Stop();
+        phone.Stop();
         foreach (var voice in engines.Values) Stop(voice.Engine);
     }
 }

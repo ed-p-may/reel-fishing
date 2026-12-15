@@ -42,7 +42,7 @@ def export():
     stone = bpy.data.materials.new("Patina")
     glow = bpy.data.materials.new("Glimmer")
     finishes = {name: bpy.data.materials.new(name) for name in
-                ("Enamel", "Rubber", "Alloy", "Glazing", "Cowl", "AutoGlass", "Badge", "Coachwork", "Brightwork", "Moulding", "Pewter", "Tread",
+                ("Glaze", "Enamel", "Rubber", "Alloy", "Glazing", "Cowl", "AutoGlass", "Badge", "Coachwork", "Brightwork", "Moulding", "Pewter", "Tread",
                  "Timber", "Canvas", "Bronze", "CabinGlass", "Lamplight", "Sediment",
                  "Gilt", "Lacquer", "Doubloons", "Shadow", "Jewel", "GneissRock", "Prism", "RootBark", "Fungus")}
     for obj in models:
@@ -89,6 +89,9 @@ def export():
                         name = "Tread" if base.name in {"252b34", "101c26"} else "Pewter"
                 if name:
                     data.materials[0] = finishes[name]
+            if obj.name in ("Toilet", "Booth", "Gnome", "Diver"):
+                earthy = part.name.startswith(("Mud", "Boulder"))
+                data.materials[0] = stone if earthy else finishes["Glaze"]
             tint = data.color_attributes.new(name="Paint", type="BYTE_COLOR", domain="POINT")
             data.color_attributes.active_color = tint
             for v in data.vertices:
@@ -142,6 +145,7 @@ def export():
 
 if __name__ == "__main__":
     import ice
+    import oddities
     import grotto
     import pirate
 
@@ -150,4 +154,5 @@ if __name__ == "__main__":
     grotto.build()
     pirate.build()
     ice.build()
+    oddities.build()
     export()

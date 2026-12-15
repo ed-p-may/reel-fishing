@@ -188,10 +188,10 @@ public sealed class LakeView
             Splash(new((float)cast.Point.X, (float)cast.Point.Z), .2f);
     }
 
-    public void SetDiver(Node3D scene, Lake lake, Walker player)
+    public void SetDiver(Node3D scene, Lake lake, Walker player, Specimens models)
     {
         diver = player;
-        world = new DiveWorld(scene, lake, player, maps);
+        world = new DiveWorld(scene, lake, player, maps, models);
         patch = new MeshInstance3D {
             Mesh = new PlaneMesh { Size = new(8, 8), SubdivideWidth = 127, SubdivideDepth = 127 },
             MaterialOverride = water, Layers = 2, Visible = false, ExtraCullMargin = .25f,
