@@ -161,15 +161,38 @@ public sealed class Walker(Lake lake, Casting cast, Shore? shore = null)
         double p = Phase / Tau + (left ? .5 : 0);
         p -= Round(p);
         double edge = .198 - (.098 + .034 * Sprint) * Run, length = GaitStride;
-        if (Abs(p) <= edge) return ((float)(length * p), 0, 0);
-        double swing = 1 - 2 * edge, u = ((p < 0 ? p + 1 : p) - edge) / swing;
-        double arc = Max(0, Sin(PI * u));
-        double z = length * (edge * (1 - 2 * u * u * (3 - 2 * u)) +
-            swing * u * (1 - u) * (1 - 2 * u) * (1 - (.61 - .19 * Sprint) * Run * arc)) +
-            (.076 + .045 * Sprint) * Run * Pow(arc, 4);
-        double lift = Pow(arc, 1.6) * (.155 + (.114 + .078 * Sprint) * Run) *
-            (1 + (.29 + .28 * Run) * Cos(PI * u));
-        double pitch = Pow(arc, 1.32) * (.21 + .38 * Run - (1.1 + (1.64 + .23 * Sprint) * Run) * Pow(1 - u, 1.48));
-        return ((float)z, (float)Max(lift, -.177 * Sin(pitch)), (float)pitch);
+        static double Ease(double x)
+        {
+            x = Clamp(x, 0, 1);
+            return x * x * (3 - 2 * x);
+        }
+
+        // Roll around the contacting end of the sole. The heel and toe
+        // are 6 and 23 cm from the ankle, 9 cm below it in the boot mesh.
+        double toeOff = .33 - .1 * Run, heelStrike = .12 - .045 * Run;
+        double z = length * p, lift = 0, roll, contactWeight = 1;
+        if (Abs(p) <= edge)
+        {
+            roll = heelStrike * Ease((-p / edge - .48) / .52) - toeOff * Ease((p / edge - .26) / .74);
+        }
+        else
+        {
+            double swing = 1 - 2 * edge, u = ((p < 0 ? p + 1 : p) - edge) / swing;
+            double arc = Max(0, Sin(PI * u));
+            z = length * (edge * (1 - 2 * Ease(u)) +
+                swing * u * (1 - u) * (1 - 2 * u) * (1 - (.61 - .19 * Sprint) * Run * arc)) +
+                (.076 + .045 * Sprint) * Run * Pow(arc, 4);
+            lift = Pow(arc, 1.6) * (.155 + (.114 + .078 * Sprint) * Run) *
+                (1 + (.29 + .28 * Run) * Cos(PI * u));
+            contactWeight = 1 - Ease(arc);
+            // Let the boot trail the bent shin, then unfold before landing.
+            double trail = .53 + .49 * Run + .14 * Sprint;
+            roll = -toeOff - (trail - toeOff) * Ease(u / .31) + (trail + heelStrike) * Ease((u - .31) / .51);
+        }
+        double end = roll < 0 ? -.23 : .06;
+        double rise = .09 * (Cos(roll) - 1) + end * Sin(roll);
+        double pivot = end * (1 - Cos(roll)) + .09 * Sin(roll);
+        z += pivot * contactWeight;
+        return ((float)z, (float)Max(lift + rise * contactWeight, rise), (float)roll);
     }
 }

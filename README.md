@@ -147,15 +147,16 @@ Open [Lincoln.blend](assets/Lincoln.blend) to edit the rig. Alternate outfits an
 
 Keep the lean standing build. For facial proportions and the relaxed expression, follow the [character pipeline](context/CHARACTER-PIPELINE.md). The arm drawing helped identify a high sleeve cap and a low pivot. In the straight-arm study the sleeve top to elbow measures about 1.52 head lengths. The forearm measures 1.28. The figure is about 7.7 heads tall with boots, measured from the scalp under the hat. Check the silhouette in neutral front and profile views before changing the bones. A rear camera shortens the projected forearm. The fingers are sculpted around the tackle, with a separately articulated left hand for the crank and catch.
 
-A stride is the distance from one footfall to the next landing of that same foot. On dry ground the previous run took about 253 steps per minute. The jog now covers 3 m per stride at 4.2 m/s (168 steps per minute). The sprint covers 4 m at 6.6 m/s (198 steps per minute). The extra distance comes primarily during flight. Keep the foot moving backward at ground speed through support. Simply raising the hips can make the planted boot float. Tune travel in `godot/Walker.cs`, leg pose and the corresponding shoulder rotation, arm swing and lean in `godot/Angler.cs`. Check both the side view and the trailing gameplay camera on flat boards and sloped paths.
+A stride is the distance from one footfall to the next landing of that same foot. On dry ground the previous run took about 253 steps per minute. The jog now covers 3 m per stride at 4.2 m/s (168 steps per minute). The sprint covers 4 m at 6.6 m/s (198 steps per minute). The extra distance comes primarily during flight. Keep the point touching the ground moving backward at ground speed through support. The boot rolls from the heel onto the toe. The sole dimensions in `Walker.Foot` come from `build_boots` in `tools/lincoln.py`. Simply raising the hips can make the planted boot float. Tune travel in `godot/Walker.cs`, leg pose and the corresponding shoulder rotation, arm swing and lean in `godot/Angler.cs`. Check both the side view and the trailing gameplay camera on flat boards and sloped paths.
 
 #### Deferred character refinements
 
+- Keep one hand on the kayak paddle until it rests alongside the hull during the switch to casting. The hands currently start reaching for the rod while the blade is still moving.
 - Check boot clearance on oblique approaches near pilings and seats. The step targets follow deck and bank heights without testing individual fittings.
 - Revisit the crank close-up. The fingers can still look cylindrical and overlap the handle internally. Try a lighter thumb-and-index grip and verify contact through a full crank revolution.
 - Check the low bend of the left elbow during the fish hold. Preserve contact with the fish's mouth throughout pickup and release.
 - Check finger contact on narrow gunwales. The climb opens both hands and braces the wrists against the rocking hull. The fingers still use a shared curl across hull shapes.
-- Watch the overlap of the boots and thighs at sprint recovery on slopes. Check toe clearance, foot sliding and transitions into wading before adjusting stride or hip height again.
+- Check toe clearance and sliding on slopes and through the transition to wading. The boot rolls around a flat sole and samples one ground height per foot.
 
 To regenerate the current rig from the project root, use the following command with Blender 5.3. **This overwrites both the Blender file and the GLB.** Save any manual edits separately first.
 

@@ -115,16 +115,18 @@ public sealed class Rowing
         Turn = paddle ? 0 : Pi * Max(Drive, stern);
         Reach = paddle ? Drive : SmoothStep(.68f, 1, Drive);
         steer = Lerp(steer, (float)b.Turn, 1 - Exp(-6 * dt));
-        direction = Lerp(direction, b.Travel < 0 ? -1 : 1, 1 - Exp(-7 * dt));
+        float pull = b.Travel < 0 ? -1 : 1;
+        if (kind == "Canoe" && b.Travel == 0 && b.Turn != 0) pull = -Sign((float)b.Turn) * paddleSide;
+        direction = Lerp(direction, pull, 1 - Exp(-7 * dt));
         float rate = paddle ? (b.Boost ? 1.21f : .79f) : kind == "Row" && b.Boost ? .77f : .54f;
         phase = (phase + dt * effort * Tau * rate) % Tau;
         float stroke = Cos(phase) * effort, drive = Sin(phase);
-        Lean = -.11f - .347f * stroke * direction;
         if (paddle)
         {
-            Paddle(kind == "Kayak", stroke, drive);
+            Paddle(kind == "Kayak", stroke, drive * effort);
             return;
         }
+        Lean = -.11f - .347f * stroke * direction;
         for (int i = 0; i < 2; i++)
         {
             int side = 2 * i - 1;
@@ -152,32 +154,40 @@ public sealed class Rowing
         Vector3 pivot, axis;
         if (kayak)
         {
-            float dip = .71f * stroke * SmoothStep(.82f, 1, Drive);
-            float sweep = .48f * drive * direction * effort;
+            // Opposite shoulders follow the alternating catch. Keep the hips quiet.
+            Lean = -.11f - .035f * (2 * stroke * stroke - effort * effort);
+            float dip = .72f * stroke * SmoothStep(.82f, 1, Drive);
+            float sweep = -.40f * drive * direction;
             axis = new(Sqrt(1 - dip * dip - sweep * sweep), dip, sweep);
-            pivot = new(0, .78f - .035f * effort, -.38f);
-            Twist = -.32f * drive * effort;
+            // Carry the working hand outside the raised knee.
+            pivot = new(-.135f * stroke, .857f - .03f * stroke * stroke, -.418f);
+            Twist = .32f * drive * direction;
             Grips[0] = pivot - axis * .345f;
             Grips[1] = pivot + axis * .345f;
             // Lift clear of the backrest before turning the double blade.
-            pivot.X = -.345f * (1 - SmoothStep(.47f, 1, Drive));
+            pivot.X = Lerp(-.345f, pivot.X, SmoothStep(.47f, 1, Drive));
             pivot.Z *= SmoothStep(0, .65f, Drive);
             pivot.Y = Lerp(.348f, pivot.Y, SmoothStep(0, .36f, Drive)) + .11f * Sin(Pi * Drive);
         }
         else
         {
-            float lift = SmoothStep(-.13f, .75f, -drive) * effort;
-            float sweep = -.405f * stroke * (Boat.Travel != 0 ? direction : -steer * paddleSide) + .1f * steer;
-            Twist = -.26f * stroke * direction * paddleSide;
-            pivot = new Vector3(-.248f, .73f, -.33f).Lerp(
-                new(.055f + .06f * lift, 1.28f + .13f * lift, -.31f + .095f * stroke * direction), effort);
+            // Plant forward, pull past the knee, then lift the blade outboard
+            // for recovery. The top hand presses forward as the shaft comes back.
+            float reach = stroke * direction;
+            float lift = SmoothStep(-.3f, .98f, -drive) * effort;
+            Lean = -.105f - .10f * reach;
+            Twist = .29f * reach * paddleSide;
+            pivot = new Vector3(-.26f, .79f, -.345f).Lerp(
+                new(.008f, 1.147f + .074f * lift, -.475f + .016f * reach), effort);
+            float sweep = -.32f * reach + .03f * steer;
+            float outboard = .55f + .22f * lift;
             axis = new Vector3(.992f, -.125f, 0).Lerp(
-                new Vector3(.465f + .21f * lift, -.888f + .5f * sweep * sweep, sweep).Normalized(), effort).Normalized();
+                new(outboard, -Sqrt(1 - outboard * outboard - sweep * sweep), sweep), effort).Normalized();
             pivot.X *= paddleSide;
             axis.X *= paddleSide;
             int high = paddleSide > 0 ? 0 : 1;
             Grips[high] = pivot;
-            Grips[1 - high] = pivot + axis * .65f;
+            Grips[1 - high] = pivot + axis * .505f;
             pivot = new Vector3(.254f * paddleSide, .437f, -.87f).Lerp(pivot, Drive);
         }
         Axes[0] = Axes[1] = axis;

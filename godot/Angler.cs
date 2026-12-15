@@ -597,9 +597,10 @@ public sealed partial class Angler
             RowHand(1, rowing, ref right, ref grip);
         }
 
-        Arm(-1, 0, "l", left, hand, .43f * charge + .055f*pump, .006f * breath - .015f * stride - .016f * carry + .008f*orbit);
+        float paddle = boat.Spec.Kind is "Kayak" or "Canoe" ? drive : 0;
+        Arm(-1, 0, "l", left, hand, .43f * charge + .055f*pump, .006f * breath - .015f * stride - .016f * carry + .008f*orbit, paddle);
         Arm(1, 1, "r", right, grip, .43f * charge + .072f*raise - .09f * running * passing,
-            .006f * breath + .015f * stride + .028f*raise + .024f * running * Cos(phase));
+            .006f * breath + .015f * stride + .028f*raise + .024f * running * Cos(phase), paddle);
         var solvedLeftBody = ToBody(poseGlobal[bones["hand_l"]].Origin);
         Grip = body.ToGlobal(solvedLeftBody + hand * new Vector3(.018f, .012f, -.079f));
 
@@ -613,13 +614,30 @@ public sealed partial class Angler
     {
         int s = 2 * i - 1;
         var local = body.GlobalTransform.AffineInverse() * row.Hull.GlobalTransform;
-        var axis = (local.Basis * row.Axes[i]).Normalized();
-        if (row.Axes[i].X < 0) axis = -axis;
-        var handle = i == 0 ? Vector3.Up : Vector3.Back;
-        var grip = new Basis(new Quaternion(handle, axis));
+        var axis = row.Axes[i];
+        Basis grip;
+        Vector3 offset;
+        if (row.Boat.Spec.Kind is "Canoe" or "Kayak")
+        {
+            // The upper hand cups the canoe T. Keep the wrist under it.
+            // The other hand and both kayak hands wrap the shaft itself.
+            bool canoe = row.Boat.Spec.Kind == "Canoe";
+            bool top = canoe && s * axis.X < 0;
+            var handle = top ? -s * Vector3.Back.Cross(axis).Normalized() : (canoe ? -axis : -s * axis);
+            var fingers = new Vector3(-s * .61f, .76f, -.25f).Normalized();
+            var wrap = new Basis(new Quaternion(fingers, handle));
+            grip = local.Basis * new Basis(handle, s * (top ? -.63f : .23f)) * wrap;
+            offset = new(-s * .025f, -.019f, -.095f);
+        }
+        else
+        {
+            if (axis.X < 0) axis = -axis;
+            var handle = i == 0 ? Vector3.Up : Vector3.Back;
+            grip = new Basis(new Quaternion(handle, (local.Basis * axis).Normalized()));
+            offset = i == 0 ? new Vector3(0, 0, -.067f) : new Vector3(-.005f, -.003f, -.065f);
+        }
         palm = palm.Slerp(Basis.Identity.Slerp(grip, row.Reach), row.Drive);
         var restHand = body.Transform.AffineInverse() * new Vector3(s * .171f, .332f, -.318f);
-        var offset = i == 0 ? new Vector3(0, 0, -.067f) : new Vector3(-.005f, -.003f, -.065f);
         var targetGrip = local * row.Grips[i] - palm * offset;
         wrist = wrist.Lerp(restHand.Lerp(targetGrip, row.Reach), row.Drive);
     }
@@ -650,20 +668,38 @@ public sealed partial class Angler
         int calfIdx = bones["calf_" + sfx];
         int footIdx = bones["foot_" + sfx];
         int ballIdx = bones["ball_" + sfx];
+        bool kayak = boat.Spec.Kind == "Kayak";
+        bool paddle = kayak || boat.Spec.Kind == "Canoe";
+        var pole = Vector3.Forward;
+        if (paddle && seat > 0)
+        {
+            // Anchor the heel on the kayak tread or canoe floor. Account
+            // for roll about the waterline and fold in for a sideways cast.
+            float side = idxSide == 0 ? -1 : 1;
+            var brace = kayak ? new Vector3(side * .103f, .425f, -.805f)
+                              : new Vector3(side * .142f, .15f, -.59f);
+            brace.Z += .26f * tuck;
+            brace -= heading.Basis.Inverse() * Vector3.Up * (float)boat.Spec.Deck;
+            ankle = ankle.Lerp(brace, seat);
+            var knee = new Vector3(side * (kayak ? .16f : .25f), 1, -1);
+            pole = pole.Lerp(rotation.Inverse() * knee, seat);
+        }
+
         var footBody = body.Transform.AffineInverse() * ankle;
         var hipSkel = poseGlobal[bones["pelvis"]] * restLocal[thighIdx].Origin;
         var hipBody = ToBody(hipSkel);
-
         var axis = footBody - hipBody;
         float span = Clamp(axis.Length(), .12f, thighLen + calfLen - .003f);
-        var kneeBody = hipBody + Joint(axis.Normalized(), Vector3.Forward, span, thighLen, calfLen);
+        var kneeBody = hipBody + Joint(axis.Normalized(), pole, span, thighLen, calfLen);
 
-        bool kayak = boat.Spec.Kind == "Kayak";
-        var thighSeat = rotation.Inverse() * Rotate(kayak ? 1.72f : 1.56f, 0);
-        var bentKnee = hipBody + thighSeat * new Vector3(0, -thighLen, 0);
-        var bentFoot = bentKnee + thighSeat * Rotate((kayak ? -.55f : boat.Spec.Adjustable ? -1.42f : -.94f) - .72f * tuck, 0) * new Vector3(0, -calfLen, 0);
-        kneeBody = kneeBody.Lerp(bentKnee, seat);
-        footBody = footBody.Lerp(bentFoot, seat);
+        if (!paddle && seat > 0)
+        {
+            var thighSeat = rotation.Inverse() * Rotate(1.56f, 0);
+            var bentKnee = hipBody + thighSeat * new Vector3(0, -thighLen, 0);
+            var bentFoot = bentKnee + thighSeat * Rotate((boat.Spec.Adjustable ? -1.42f : -.94f) - .72f * tuck, 0) * new Vector3(0, -calfLen, 0);
+            kneeBody = kneeBody.Lerp(bentKnee, seat);
+            footBody = footBody.Lerp(bentFoot, seat);
+        }
 
         var kneeSkel = ToSkel(kneeBody);
         var footSkel = ToSkel(footBody);
@@ -676,13 +712,13 @@ public sealed partial class Angler
         AimBone(thighIdx, thighDir, kneeOut, thighRestDir[idxSide], legRestOut[idxSide]);
         AimBone(calfIdx, calfDir, kneeOut, calfRestDir[idxSide], legRestOut[idxSide]);
 
-        float footPitch = Lerp(pitch, kayak ? .16f : boat.Spec.Adjustable ? -.47f : .009f, seat);
+        float footPitch = Lerp(pitch, kayak ? .91f - .44f * tuck : boat.Spec.Adjustable ? -.47f : .009f, seat);
         var footDeltaBody = rotation.Inverse() * Rotate(footPitch, 0) * footRestBody[idxSide].Transposed();
         SetGlobalRotation(footIdx, ToSkelBasis(footDeltaBody) * restGlobal[footIdx].Basis);
         skeleton.SetBonePoseRotation(ballIdx, restLocal[ballIdx].Basis.GetRotationQuaternion());
     }
 
-    private void Arm(int s, int idxSide, string sfx, Vector3 wristBody, Basis palmBody, float sweep, float rise)
+    private void Arm(int s, int idxSide, string sfx, Vector3 wristBody, Basis palmBody, float sweep, float rise, float paddle = 0)
     {
         int clavIdx = bones["clavicle_" + sfx];
         int upperIdx = bones["upperarm_" + sfx];
@@ -717,7 +753,10 @@ public sealed partial class Angler
         var shoulder = poseGlobal[clavIdx] * restLocal[upperIdx].Origin;
         var axis = wristSkel - shoulder;
         float span = Clamp(axis.Length(), .06f, maxReach - .003f);
-        var poleSkel = ToSkel(new Vector3(s * (.42f + sweep), -1f, .64f - sweep * 2.38f));
+        var pole = new Vector3(s * (.42f + sweep), -1f, .64f - sweep * 2.38f);
+        // Keep the elbow outside the rib cage as the top hand crosses the bow.
+        if (paddle > 0) pole = pole.Lerp(rotation.Inverse() * new Vector3(s * .94f, -.86f, .25f), paddle);
+        var poleSkel = ToSkel(pole);
         var elbow = shoulder + Joint(axis.Normalized(), poleSkel, span, upperArmLen, lowerArmLen);
         var solvedWrist = shoulder + axis.Normalized() * span;
 

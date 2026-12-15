@@ -1079,11 +1079,18 @@ def build_boots(body: bpy.types.Object, rig: bpy.types.Object) -> bpy.types.Obje
         foot_b = rig.data.bones[f"foot_{side}"]
         ball_b = rig.data.bones[f"ball_{side}"]
         ankle_x = foot_b.head_local.x
-        heel_y = foot_b.head_local.y + 0.042
+        heel_y = foot_b.head_local.y + 0.064
         toe_y = ball_b.tail_local.y - 0.032
         cy = 0.5 * (heel_y + toe_y)
         half_l = 0.5 * abs(heel_y - toe_y)
         half_w = 0.056
+
+        # Centre the collar under the trouser cuff, along the sloping shin.
+        shin = rig.data.bones[f"calf_{side}"].head_local - foot_b.head_local
+        collar = foot_b.head_local.y - cy
+
+        def boot_x(z: float) -> float:
+            return ankle_x + max(0, z - foot_b.head_local.z) * shin.x / shin.z
 
         # Build boot for one foot with 4 material indices: 0 leather, 1 rubber sole, 2 collar, 3 lace
         fbm = bmesh.new()
@@ -1095,7 +1102,7 @@ def build_boots(body: bpy.types.Object, rig: bpy.types.Object) -> bpy.types.Obje
                 ring = []
                 for k in range(segs):
                     a = 2 * math.pi * k / segs
-                    ring.append(fbm.verts.new((ankle_x + sx * math.cos(a), cy + y_off + sy * math.sin(a), z)))
+                    ring.append(fbm.verts.new((boot_x(z) + sx * math.cos(a), cy + y_off + sy * math.sin(a), z)))
                 rings.append(ring)
             for r in range(len(rings) - 1):
                 for k in range(segs):
@@ -1118,26 +1125,26 @@ def build_boots(body: bpy.types.Object, rig: bpy.types.Object) -> bpy.types.Obje
         add_loft([
             (0.020, half_w * 0.95, half_l * 0.95, 0.0),
             (0.048, half_w * 0.90, half_l * 0.88, 0.008),
-            (0.075, half_w * 0.84, half_l * 0.62, 0.036),
-            (0.115, half_w * 0.80, half_l * 0.44, 0.056),
-            (0.158, half_w * 0.78, half_l * 0.41, 0.060),
+            (0.075, half_w * 0.84, half_l * 0.62, 0.039),
+            (0.115, half_w * 0.80, half_l * 0.48, collar - 0.016),
+            (0.158, half_w * 0.78, half_l * 0.39, collar - 0.004),
         ], 0)
 
         # Dark padded ankle collar (z = 0.145 to 0.185)
         add_loft([
-            (0.148, half_w * 0.80, half_l * 0.42, 0.060),
-            (0.172, half_w * 0.84, half_l * 0.45, 0.060),
-            (0.185, half_w * 0.72, half_l * 0.37, 0.060),
-            (0.155, half_w * 0.62, half_l * 0.30, 0.060),
+            (0.148, half_w * 0.80, half_l * 0.40, collar - 0.005),
+            (0.172, half_w * 0.84, half_l * 0.41, collar),
+            (0.185, half_w * 0.72, half_l * 0.35, collar),
+            (0.155, half_w * 0.62, half_l * 0.30, collar),
         ], 2)
 
         # Crisscross laces along front instep
         for j in range(4):
             lz = 0.088 + j * 0.018
-            ly = cy - 0.015 + j * 0.007
+            ly = cy - 0.019 + j * 0.016
             for dir_s in (-1, 1):
-                p0 = Vector((ankle_x - 0.022, ly - 0.008 * dir_s, lz))
-                p1 = Vector((ankle_x + 0.022, ly + 0.008 * dir_s, lz + 0.007))
+                p0 = Vector((boot_x(lz) - 0.022, ly - 0.008 * dir_s, lz))
+                p1 = Vector((boot_x(lz) + 0.022, ly + 0.008 * dir_s, lz + 0.007))
                 mid = 0.5 * (p0 + p1)
                 d = p1 - p0
                 rot = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix().to_4x4()
@@ -1169,8 +1176,9 @@ def build_boots(body: bpy.types.Object, rig: bpy.types.Object) -> bpy.types.Obje
         vg_ball = fobj.vertex_groups.new(name=f"ball_{side}")
         vg_calf = fobj.vertex_groups.new(name=f"calf_{side}")
         for v in fobj.data.vertices:
-            toe_w = smoothstep(cy - 0.02, cy - 0.09, v.co.y) * (1.0 - smoothstep(0.04, 0.08, v.co.z))
-            calf_w = smoothstep(0.11, 0.18, v.co.z) * 0.45
+            toe_w = (1.0 - smoothstep(cy - 0.09, cy - 0.02, v.co.y)) * (1.0 - smoothstep(0.04, 0.08, v.co.z))
+            # Match the cuff's calf influence at the overlap. Keep the sole rigid.
+            calf_w = smoothstep(0.08, 0.17, v.co.z) * 0.91
             foot_w = max(0.0, 1.0 - toe_w - calf_w)
             if foot_w > 0:
                 vg_foot.add([v.index], foot_w, "REPLACE")

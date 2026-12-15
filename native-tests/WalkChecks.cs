@@ -8,8 +8,35 @@ internal static class WalkChecks
         if (!value) throw new InvalidDataException(why);
     }
 
+    private static void BootContact(Lake lake)
+    {
+        var w = new Walker(lake, new Casting(lake));
+        foreach (var (run, sprint, edge) in new[] { (0, 0, .198), (1, 0, .100), (1, 1, .066) })
+        {
+            w.Run = run;
+            w.Sprint = sprint;
+            double stride = Walker.Stride(run, sprint);
+            for (int j = -500; j <= 500; j++)
+            {
+                double phase = j / 1000d;
+                w.Phase = phase * Math.Tau;
+                var foot = w.Foot(false);
+                double s = Math.Sin(foot.Pitch), c = Math.Cos(foot.Pitch);
+                double end = s < 0 ? -.23 : .06;
+                double clearance = foot.Lift + .09 * (1 - c) - end * s;
+                Check(clearance >= -1e-6, "Heel or toe through floor");
+                if (Math.Abs(phase) > edge) continue;
+                double contact = foot.Z - .09 * s + end * c - phase * stride;
+                Check(clearance < 1e-6 && Math.Abs(contact - end) < 1e-6, "Boot lifted or slid through support");
+                if (phase < -.9 * edge) Check(s > .05, "Missing heel strike");
+                if (phase > .9 * edge) Check(s < -.18, "Missing toe push-off");
+            }
+        }
+    }
+
     public static void Run(Lake lake)
     {
+        BootContact(lake);
         foreach (int hz in new[] { 30, 60, 144 })
         {
             var cast = new Casting(lake);
