@@ -3,100 +3,417 @@ using System;
 using System.Collections.Generic;
 using static Godot.Mathf;
 
-// The GLB supplies bind transforms, weights and expressions. The game drives
-// each joint in body space so that both grips follow the moving tackle.
+// Drives Lincoln's 53-bone MPFB2 rig and BotW cel-shaded materials in body space
+// (Forward = -Z, Up = +Y, Left = -X, Right = +X) so rod, crank, oar, paddle and
+// fish contact remain exact while preserving the canonical bone hierarchy.
 public sealed partial class Angler
 {
-    private static readonly Vector3 Shape = new(.795f, 1.878f / 1.755f, .895f);
+    private static readonly Vector3 LegacyScale = new(.795f, 1.878f / 1.755f, .895f);
+    private static readonly Basis FlipY = Basis.FromEuler(new(0, Pi, 0), EulerOrder.Xyz);
+    private static readonly Shader ToonShader = GD.Load<Shader>("res://Angler.gdshader")
+        ?? throw new InvalidOperationException("Missing Angler.gdshader");
+    private static readonly string[] FingerNames = ["index", "middle", "ring", "pinky"];
+    private static readonly string[] FingerSegs = ["01", "02", "03"];
+    private static readonly float[] FingerBaseCurl = [.76f, .92f, 1.02f, 1.12f];
+    private static readonly float[] FingerSegMult = [.58f, .92f, .68f];
+    private static readonly float[] FingerAdduct = [-.06f, 0f, .05f, .11f];
+
     private readonly Node3D heading = new() { Name = "Lincoln" };
-    private readonly Node3D body = GD.Load<PackedScene>("res://data/lincoln.glb").Instantiate<Node3D>();
+    private readonly Node3D body = new() { Name = "Body" };
+    private readonly Node3D model = GD.Load<PackedScene>("res://data/lincoln.glb").Instantiate<Node3D>();
     private readonly Skeleton3D skeleton;
     private readonly Dictionary<string, MeshInstance3D> parts = new();
-    private readonly Dictionary<string, ArrayMesh> winterCloth = new();
     private readonly Dictionary<string, int> bones = new();
-    private readonly Transform3D[] rest;
+    private readonly List<ShaderMaterial> materials = new();
+    private readonly List<ShaderMaterial> fabric = new();
+    private readonly Transform3D[] restGlobal;
+    private readonly Transform3D[] restLocal;
+    private readonly Transform3D[] poseGlobal;
+    private readonly int[] parentIdx;
     private readonly Tackle tackle;
-    private Basis rotation;
+
+    private readonly float pelvisHeight;
+    private readonly float ankleHeight;
+    private readonly float upperArmLen;
+    private readonly float lowerArmLen;
+    private readonly float thighLen;
+    private readonly float calfLen;
+    private readonly Vector3[] armRestDir = new Vector3[2];
+    private readonly Vector3[] foreRestDir = new Vector3[2];
+    private readonly Vector3[] armRestOut = new Vector3[2];
+    private readonly Vector3[] thighRestDir = new Vector3[2];
+    private readonly Vector3[] calfRestDir = new Vector3[2];
+    private readonly Vector3[] legRestOut = new Vector3[2];
+    private readonly Basis[] handRestBody = new Basis[2];
+    private readonly Basis[] footRestBody = new Basis[2];
+
+    private Basis rotation = Basis.Identity;
     private bool hat = true;
-    private int month;
+    private int month = -1;
     private float crank, load;
 
     public Angler(Node3D scene, LakeView view, Specimens models)
     {
         scene.AddChild(heading);
         heading.AddChild(body);
-        skeleton = (Skeleton3D)body.FindChildren("*", "Skeleton3D", true, false)[0];
-        rest = new Transform3D[skeleton.GetBoneCount()];
-        for (int i = 0; i < rest.Length; i++)
+        // Keep Lincoln.blend in standard Blender -Y forward; rotate 180 deg in body space so face is -Z.
+        model.Rotation = new(0, Pi, 0);
+        body.AddChild(model);
+
+        var skels = model.FindChildren("*", "Skeleton3D", true, false);
+        if (skels.Count == 0) throw new InvalidOperationException("Missing Skeleton3D in lincoln.glb");
+        skeleton = (Skeleton3D)skels[0];
+
+        int count = skeleton.GetBoneCount();
+        restGlobal = new Transform3D[count];
+        restLocal = new Transform3D[count];
+        poseGlobal = new Transform3D[count];
+        parentIdx = new int[count];
+        for (int i = 0; i < count; i++)
         {
             bones.Add(skeleton.GetBoneName(i), i);
-            rest[i] = skeleton.GetBoneGlobalRest(i);
+            restGlobal[i] = skeleton.GetBoneGlobalRest(i);
+            restLocal[i] = skeleton.GetBoneRest(i);
+            poseGlobal[i] = restGlobal[i];
+            parentIdx[i] = skeleton.GetBoneParent(i);
         }
-        foreach (MeshInstance3D mesh in body.FindChildren("*", "MeshInstance3D", true, false))
+
+        ValidateRig();
+
+        var whiteTex = MakeWhiteTexture();
+        foreach (MeshInstance3D mesh in model.FindChildren("*", "MeshInstance3D", true, false))
         {
             parts.Add(mesh.Name, mesh);
             mesh.ExtraCullMargin = 2;
             ValidateSkin(mesh);
-            if (mesh.Name.ToString() is "SleeveL" or "SleeveR" or "JoggerL" or "JoggerR" or "Fleece" or "Beanie" or "LakeCap")
-            {
-                var cloth = (StandardMaterial3D)mesh.GetActiveMaterial(0).Duplicate();
-                mesh.MaterialOverride = cloth;
-                fabric.Add((cloth, cloth.AlbedoColor, cloth.Roughness));
-            }
-            if (mesh.Name.ToString() is "SleeveL" or "SleeveR" or "JoggerL" or "JoggerR")
-                winterCloth.Add(mesh.Name, (ArrayMesh)mesh.Mesh);
+            ApplyBotWMaterials(mesh, whiteTex);
         }
-        foreach (int s in new[] { -1, 1 })
+
+        foreach (string part in new[] { "Lincoln_Body", "Eyebrows", "UpperLash", "Teeth", "Braces" })
+            Blend(part, "Smile", 0);
+        foreach (string part in new[] { "Lincoln_Body", "UpperLash" })
+            Blend(part, "Blink", 0);
+        Blend("Lincoln_Body", "LookLeft", 0);
+        Blend("Lincoln_Body", "LookRight", 0);
+
+        pelvisHeight = restGlobal[bones["pelvis"]].Origin.Y;
+        ankleHeight = restGlobal[bones["foot_l"]].Origin.Y;
+        upperArmLen = restGlobal[bones["upperarm_l"]].Origin.DistanceTo(restGlobal[bones["lowerarm_l"]].Origin);
+        lowerArmLen = restGlobal[bones["lowerarm_l"]].Origin.DistanceTo(restGlobal[bones["hand_l"]].Origin);
+        thighLen = restGlobal[bones["thigh_l"]].Origin.DistanceTo(restGlobal[bones["calf_l"]].Origin);
+        calfLen = restGlobal[bones["calf_l"]].Origin.DistanceTo(restGlobal[bones["foot_l"]].Origin);
+
+        for (int i = 0; i < 2; i++)
         {
-            string side = s < 0 ? "L" : "R";
-            Check("Upper" + side, new(.209f * s, 1.342f, 0));
-            Check("Fore" + side, new(.209f * s, .966f, 0));
-            Check("Wrist" + side, new(.209f * s, .666f, 0));
-            Check("Thigh" + side, new(.104f * s, .88f, 0));
-            Check("Shin" + side, new(.104f * s, .47f, -.022f));
-            Check("Boot" + side, new(.104f * s, .097f, 0));
+            string sfx = i == 0 ? "l" : "r";
+            var sh = restGlobal[bones["upperarm_" + sfx]].Origin;
+            var el = restGlobal[bones["lowerarm_" + sfx]].Origin;
+            var wr = restGlobal[bones["hand_" + sfx]].Origin;
+            armRestDir[i] = (el - sh).Normalized();
+            foreRestDir[i] = (wr - el).Normalized();
+            var armChord = (wr - sh).Normalized();
+            var elOff = (el - sh).Slide(armChord);
+            armRestOut[i] = elOff.LengthSquared() > 1e-6f ? elOff.Normalized() : new Vector3(i == 0 ? 1 : -1, 0, -1).Normalized();
+
+            var hp = restGlobal[bones["thigh_" + sfx]].Origin;
+            var kn = restGlobal[bones["calf_" + sfx]].Origin;
+            var ft = restGlobal[bones["foot_" + sfx]].Origin;
+            thighRestDir[i] = (kn - hp).Normalized();
+            calfRestDir[i] = (ft - kn).Normalized();
+            var legChord = (ft - hp).Normalized();
+            var knOff = (kn - hp).Slide(legChord);
+            legRestOut[i] = knOff.LengthSquared() > 1e-6f ? knOff.Normalized() : Vector3.Back;
+
+            // Canonical body-space palm frame: -Z along middle finger, +Y toward index/thumb, +X rightward.
+            var handBody = ToBody(restGlobal[bones["hand_" + sfx]].Origin);
+            var midBody = ToBody(restGlobal[bones["middle_01_" + sfx]].Origin);
+            var palmInBody = ToBody(restGlobal[bones["hand_" + sfx]].Basis.Z).Normalized();
+            var zHand = -(midBody - handBody).Normalized();
+            var xRef = i == 0 ? palmInBody : -palmInBody;
+            var yHand = zHand.Cross(xRef).Normalized();
+            var xHand = yHand.Cross(zHand).Normalized();
+            handRestBody[i] = new Basis(xHand, yHand, zHand);
+
+            // Canonical body-space foot frame: -Z toward toes, +Y up, +X rightward.
+            var footBody = ToBody(restGlobal[bones["foot_" + sfx]].Origin);
+            var ballBody = ToBody(restGlobal[bones["ball_" + sfx]].Origin);
+            var toeFwd = (ballBody - footBody);
+            toeFwd.Y = 0;
+            var zFoot = toeFwd.LengthSquared() > 1e-6f ? -toeFwd.Normalized() : Vector3.Back;
+            var xFoot = Vector3.Up.Cross(zFoot).Normalized();
+            footRestBody[i] = new Basis(xFoot, Vector3.Up, zFoot);
         }
-        Check("Head", new(0, 1.585f, -.019f));
-        Check("Spine", new(0, .88f, 0));
-        Check("Pelvis", new(0, .88f, 0));
-        foreach (string part in new[] { "Eyes", "SmileDetail", "Complexion" }) Blend(part, "Smile", 0);
-        // Flatten the pose hierarchy once, retaining the original inverse binds.
-        for (int i = rest.Length - 1; i >= 0; i--)
-        {
-            skeleton.UnparentBoneAndRest(i);
-            skeleton.SetBonePose(i, rest[i]);
-        }
+
         tackle = new Tackle(scene, heading, view, models);
-        GD.Print($"Lincoln ready: {rest.Length} bones, {parts.Count} skinned parts");
+        GD.Print($"Lincoln ready: {count} bones, {parts.Count} skinned parts");
+    }
+
+    private void ValidateRig()
+    {
+        string[] required = [
+            "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head",
+            "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l",
+            "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r",
+            "thigh_l", "calf_l", "foot_l", "ball_l",
+            "thigh_r", "calf_r", "foot_r", "ball_r",
+        ];
+        foreach (string name in required)
+            if (!bones.ContainsKey(name)) throw new InvalidOperationException($"Missing bone {name}");
+        foreach (string sfx in new[] { "l", "r" })
+        {
+            foreach (string f in FingerNames)
+                foreach (string seg in FingerSegs)
+                    if (!bones.ContainsKey($"{f}_{seg}_{sfx}"))
+                        throw new InvalidOperationException($"Missing finger bone {f}_{seg}_{sfx}");
+            for (int seg = 1; seg <= 3; seg++)
+                if (!bones.ContainsKey($"thumb_0{seg}_{sfx}"))
+                    throw new InvalidOperationException($"Missing thumb bone thumb_0{seg}_{sfx}");
+        }
+        float headY = restGlobal[bones["head"]].Origin.Y;
+        float pelvY = restGlobal[bones["pelvis"]].Origin.Y;
+        if (headY is < 1.50f or > 1.75f || pelvY is < 0.85f or > 1.10f)
+            throw new InvalidOperationException($"Unexpected Lincoln proportions: pelvis={pelvY:F3} head={headY:F3}");
     }
 
     private static void ValidateSkin(MeshInstance3D mesh)
     {
-        using var arrays = mesh.Mesh.SurfaceGetArrays(0);
-        var weights = arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array();
-        if (mesh.Skin == null || weights.Length == 0) throw new InvalidOperationException($"Missing skin on {mesh.Name}");
-        for (int i = 0; i < weights.Length; i += 4)
+        if (mesh.Skin == null) throw new InvalidOperationException($"Missing skin on {mesh.Name}");
+        int surfaces = mesh.Mesh.GetSurfaceCount();
+        if (surfaces == 0) throw new InvalidOperationException($"Empty mesh {mesh.Name}");
+        for (int s = 0; s < surfaces; s++)
         {
-            float sum = weights[i] + weights[i + 1] + weights[i + 2] + weights[i + 3];
-            if (!(Abs(sum - 1) < .001f)) throw new InvalidOperationException($"Invalid weights on {mesh.Name}");
+            using var arrays = mesh.Mesh.SurfaceGetArrays(s);
+            var weights = arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array();
+            if (weights.Length == 0) throw new InvalidOperationException($"Missing weights on {mesh.Name}[{s}]");
+            for (int i = 0; i < weights.Length; i += 4)
+            {
+                float sum = weights[i] + weights[i + 1] + weights[i + 2] + weights[i + 3];
+                if (!(Abs(sum - 1) < .002f))
+                    throw new InvalidOperationException($"Invalid weights ({sum}) on {mesh.Name}[{s}]");
+            }
+            var uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            if (uvs.Length != weights.Length / 4)
+                throw new InvalidOperationException($"Missing UVs on {mesh.Name}[{s}]");
         }
-        if (mesh.Name.ToString() is "Fringe" or "Nape" or "Complexion" &&
-            arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array().Length != weights.Length / 4)
-            throw new InvalidOperationException($"Missing UVs on {mesh.Name}");
-        if (mesh.Name == "Complexion" && mesh.GetActiveMaterial(0) is not StandardMaterial3D { AlbedoTexture: not null })
+        if (mesh.Name == "Lincoln_Body" &&
+            mesh.Mesh.SurfaceGetMaterial(0) is not StandardMaterial3D { AlbedoTexture: not null })
             throw new InvalidOperationException("Lincoln skin texture missing");
     }
 
-    private Vector3 Pivot(string name) => rest[bones[name]].Origin;
-    private void Check(string name, Vector3 at)
+    private static ImageTexture MakeWhiteTexture()
     {
-        if (Pivot(name).DistanceTo(at) > .001f) throw new InvalidOperationException($"Unexpected {name} pivot");
+        using var img = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8);
+        img.Fill(Colors.White);
+        return ImageTexture.CreateFromImage(img);
     }
 
-    private void Pose(string name, Vector3 at, Basis turn)
+    private void ApplyBotWMaterials(MeshInstance3D mesh, Texture2D whiteTex)
     {
-        int i = bones[name];
-        skeleton.SetBonePose(i, new(turn * rest[i].Basis, at));
+        string name = mesh.Name;
+        bool isFabric = name is "Hoodie_Winter" or "Hoodie_Summer" or "Pants_Winter" or "Pants_Summer"
+            or "Beanie_Winter" or "Cap_Summer" or "Boots";
+        int surfaces = mesh.Mesh.GetSurfaceCount();
+        for (int s = 0; s < surfaces; s++)
+        {
+            var src = mesh.Mesh.SurfaceGetMaterial(s) as StandardMaterial3D;
+            string mname = src?.ResourceName ?? "";
+            var toon = new ShaderMaterial { Shader = ToonShader };
+            Texture2D tex = src?.AlbedoTexture ?? whiteTex;
+            Color baseCol = src != null ? new(src.AlbedoColor.R, src.AlbedoColor.G, src.AlbedoColor.B, 1f) : Colors.White;
+            toon.SetShaderParameter("albedo_tex", tex);
+            toon.SetShaderParameter("albedo_tint", baseCol);
+
+            if (name == "Lincoln_Body" || mname.Contains("Mat_Skin"))
+            {
+                toon.SetShaderParameter("albedo_tint", new Color(0.95f, 1.06f, 1.18f, 1f));
+                toon.SetShaderParameter("shadow_tint", new Color(0.85f, 0.76f, 0.78f, 1f));
+                toon.SetShaderParameter("shadow_threshold", 0.22f);
+                toon.SetShaderParameter("shadow_softness", 0.065f);
+                toon.SetShaderParameter("mid_gradient", 0.045f);
+                toon.SetShaderParameter("rim_strength", 0.14f);
+                toon.SetShaderParameter("diffuse_gain", 0.33f);
+                toon.SetShaderParameter("night_fill", 0.085f);
+                toon.SetShaderParameter("rim_threshold", 0.68f);
+                toon.SetShaderParameter("rim_softness", 0.09f);
+                toon.SetShaderParameter("rim_color", new Color(1.0f, 0.94f, 0.80f, 1f));
+                toon.SetShaderParameter("sky_bounce_strength", 0.08f);
+            }
+            else if (name is "Hair_Full" or "Hair_UnderHat")
+            {
+                toon.SetShaderParameter("alpha_scissor", 0.44f);
+                toon.SetShaderParameter("night_fill", 0.04f);
+                toon.SetShaderParameter("albedo_tint", new Color(1.06f, 1.05f, 1.04f, 1f));
+                toon.SetShaderParameter("lit_tint", new Color(1.03f, 1.02f, 1.00f, 1f));
+                toon.SetShaderParameter("shadow_tint", new Color(0.72f, 0.70f, 0.68f, 1f));
+                toon.SetShaderParameter("shadow_threshold", 0.15f);
+                toon.SetShaderParameter("shadow_softness", 0.075f);
+                toon.SetShaderParameter("rim_strength", 0.06f);
+                toon.SetShaderParameter("rim_threshold", 0.78f);
+                toon.SetShaderParameter("rim_softness", 0.09f);
+                toon.SetShaderParameter("rim_color", new Color(0.98f, 0.94f, 0.86f, 1f));
+                toon.SetShaderParameter("spec_strength", 0.04f);
+                toon.SetShaderParameter("spec_threshold", 0.92f);
+                toon.SetShaderParameter("spec_softness", 0.04f);
+            }
+            else if (name == "Eyes")
+            {
+                toon.SetShaderParameter("unshaded_mix", 0.62f);
+                toon.SetShaderParameter("shadow_tint", new Color(0.84f, 0.86f, 0.92f, 1f));
+                toon.SetShaderParameter("rim_strength", 0.0f);
+                toon.SetShaderParameter("spec_strength", 0.16f);
+                toon.SetShaderParameter("spec_threshold", 0.95f);
+            }
+            else if (name == "UpperLash")
+            {
+                toon.SetShaderParameter("alpha_scissor", 0.0f);
+                toon.SetShaderParameter("shadow_tint", new Color(0.65f, 0.52f, 0.45f, 1f));
+                toon.SetShaderParameter("rim_strength", 0.0f);
+            }
+            else if (name == "Eyebrows")
+            {
+                toon.SetShaderParameter("alpha_scissor", 0.36f);
+                toon.SetShaderParameter("night_fill", 0.055f);
+                toon.SetShaderParameter("shadow_tint", new Color(0.74f, 0.68f, 0.64f, 1f));
+                toon.SetShaderParameter("rim_strength", 0.0f);
+            }
+            else if (name is "Teeth" or "Tongue")
+            {
+                toon.SetShaderParameter("unshaded_mix", 0.52f);
+                toon.SetShaderParameter("shadow_tint", new Color(0.80f, 0.80f, 0.86f, 1f));
+                toon.SetShaderParameter("rim_strength", 0.0f);
+            }
+            else if (mname.Contains("Braces_Tie"))
+            {
+                toon.SetShaderParameter("unshaded_mix", 0.35f);
+                toon.SetShaderParameter("shadow_tint", new Color(0.55f, 0.70f, 0.82f, 1f));
+                toon.SetShaderParameter("spec_strength", 0.35f);
+                toon.SetShaderParameter("rim_strength", 0.0f);
+            }
+            else if (name == "Braces" || mname.Contains("Metal"))
+            {
+                toon.SetShaderParameter("shadow_tint", new Color(0.55f, 0.60f, 0.70f, 1f));
+                toon.SetShaderParameter("spec_strength", 0.85f);
+                toon.SetShaderParameter("spec_threshold", 0.86f);
+                toon.SetShaderParameter("rim_strength", 0.25f);
+            }
+            else if (name == "Beanie_Winter" && !mname.Contains("Patch"))
+            {
+                toon.SetShaderParameter("albedo_tint", new Color(1.0f, 1.28f, 1.0f, 1f));
+                toon.SetShaderParameter("diffuse_gain", 0.38f);
+                toon.SetShaderParameter("lit_tint", new Color(1.02f, 0.98f, 0.92f, 1f));
+                toon.SetShaderParameter("shadow_tint", new Color(0.78f, 0.44f, 0.14f, 1f));
+                toon.SetShaderParameter("shadow_threshold", 0.15f);
+                toon.SetShaderParameter("shadow_softness", 0.075f);
+                toon.SetShaderParameter("rim_strength", 0.12f);
+                toon.SetShaderParameter("rim_threshold", 0.74f);
+                toon.SetShaderParameter("rim_color", new Color(1.0f, 0.90f, 0.65f, 1f));
+                toon.SetShaderParameter("sky_bounce_strength", 0.06f);
+            }
+            else if (mname.Contains("Patch"))
+            {
+                toon.SetShaderParameter("shadow_tint", new Color(0.76f, 0.72f, 0.68f, 1f));
+                toon.SetShaderParameter("rim_strength", 0.15f);
+            }
+            else if (name == "Boots")
+            {
+                toon.SetShaderParameter("shadow_tint", new Color(0.62f, 0.52f, 0.46f, 1f));
+                toon.SetShaderParameter("rim_strength", 0.25f);
+                toon.SetShaderParameter("rim_threshold", 0.68f);
+            }
+            else if (name == "Cap_Summer")
+            {
+                toon.SetShaderParameter("albedo_tint", Colors.White);
+                toon.SetShaderParameter("shadow_lift", 0.015f);
+                toon.SetShaderParameter("shadow_tint", new Color(0.62f, 0.68f, 0.80f, 1f));
+                toon.SetShaderParameter("shadow_threshold", 0.16f);
+                toon.SetShaderParameter("shadow_softness", 0.06f);
+                toon.SetShaderParameter("rim_strength", 0.08f);
+                toon.SetShaderParameter("rim_threshold", 0.80f);
+                toon.SetShaderParameter("rim_softness", 0.08f);
+                toon.SetShaderParameter("rim_color", new Color(0.72f, 0.80f, 0.95f, 1f));
+                toon.SetShaderParameter("sky_bounce_strength", 0.14f);
+            }
+            else
+            {
+                bool isLightGray = name == "Pants_Winter";
+                if (name is "Hoodie_Winter" or "Pants_Summer")
+                {
+                    toon.SetShaderParameter("albedo_tint", new Color(1.42f, 1.44f, 1.48f, 1f));
+                    toon.SetShaderParameter("shadow_lift", 0.025f);
+                }
+                else if (name == "Hoodie_Summer")
+                {
+                    toon.SetShaderParameter("albedo_tint", new Color(1.22f, 1.24f, 1.28f, 1f));
+                    toon.SetShaderParameter("shadow_lift", 0.020f);
+                }
+                toon.SetShaderParameter("shadow_tint", isLightGray
+                    ? new Color(0.72f, 0.77f, 0.85f, 1f) : new Color(0.64f, 0.70f, 0.82f, 1f));
+                toon.SetShaderParameter("shadow_threshold", 0.16f);
+                toon.SetShaderParameter("shadow_softness", isLightGray ? 0.095f : 0.07f);
+                toon.SetShaderParameter("rim_strength", 0.28f);
+                toon.SetShaderParameter("rim_threshold", 0.65f);
+                toon.SetShaderParameter("rim_softness", 0.09f);
+                toon.SetShaderParameter("rim_color", new Color(1.0f, 0.95f, 0.82f, 1f));
+                toon.SetShaderParameter("sky_bounce_strength", 0.22f);
+            }
+
+            mesh.SetSurfaceOverrideMaterial(s, toon);
+            materials.Add(toon);
+            if (isFabric && !mname.Contains("Metal")) fabric.Add(toon);
+        }
+    }
+
+    public void Conditions(float day, float cloud)
+    {
+        foreach (var mat in materials)
+        {
+            mat.SetShaderParameter("day_level", day);
+            mat.SetShaderParameter("cloud_cover", cloud);
+        }
+    }
+
+    private static Vector3 ToSkel(Vector3 v) => new(-v.X, v.Y, -v.Z);
+    private static Vector3 ToBody(Vector3 v) => new(-v.X, v.Y, -v.Z);
+    private static Basis ToSkelBasis(Basis b) => FlipY * b * FlipY;
+    private static Vector3 Scaled(float x, float y, float z) => new(x * LegacyScale.X, y * LegacyScale.Y, z * LegacyScale.Z);
+    private static Basis Rotate(float x, float y, float z = 0) => Basis.FromEuler(new(x, y, z), EulerOrder.Xyz);
+
+    private void SetGlobalRotation(int idx, Basis targetGlobalBasis)
+    {
+        var ortho = targetGlobalBasis.Orthonormalized();
+        int p = parentIdx[idx];
+        Basis parentBasis = p >= 0 ? poseGlobal[p].Basis : Basis.Identity;
+        Basis localBasis = (parentBasis.Transposed() * ortho).Orthonormalized();
+        skeleton.SetBonePoseRotation(idx, localBasis.GetRotationQuaternion());
+        Vector3 origin = p >= 0 ? poseGlobal[p] * restLocal[idx].Origin : restLocal[idx].Origin;
+        poseGlobal[idx] = new Transform3D(ortho, origin);
+    }
+
+    private void SetGlobalDelta(string name, Basis deltaBody)
+    {
+        int idx = bones[name];
+        SetGlobalRotation(idx, ToSkelBasis(deltaBody) * restGlobal[idx].Basis);
+    }
+
+    private void AimBone(int idx, Vector3 targetDirSkel, Vector3 targetRefSkel, Vector3 restDirSkel, Vector3 restRefSkel)
+    {
+        var rY = restDirSkel.Normalized();
+        var rZ = restRefSkel.Slide(rY);
+        if (rZ.LengthSquared() < 1e-6f) rZ = Vector3.Back.Slide(rY);
+        rZ = rZ.Normalized();
+        var rX = rY.Cross(rZ).Normalized();
+        var restFrame = new Basis(rX, rY, rZ);
+
+        var tY = targetDirSkel.Normalized();
+        var tZ = targetRefSkel.Slide(tY);
+        if (tZ.LengthSquared() < 1e-6f) tZ = restRefSkel.Slide(tY);
+        if (tZ.LengthSquared() < 1e-6f) tZ = Vector3.Back.Slide(tY);
+        tZ = tZ.Normalized();
+        var tX = tY.Cross(tZ).Normalized();
+        var targetFrame = new Basis(tX, tY, tZ);
+
+        var deltaRot = targetFrame * restFrame.Transposed();
+        SetGlobalRotation(idx, deltaRot * restGlobal[idx].Basis);
     }
 
     private void Blend(string part, string shape, float value)
@@ -110,40 +427,18 @@ public sealed partial class Angler
 
     public void Dress(int currentMonth)
     {
+        if (currentMonth < 1) currentMonth = 1;
+        month = currentMonth;
         bool winter = currentMonth is <= 3 or >= 11;
-        if (month != currentMonth)
-        {
-            foreach (var (name, original) in winterCloth)
-                parts[name].Mesh = winter ? original : Summer(original, name.StartsWith("Sleeve"));
-            month = currentMonth;
-        }
-        parts["Beanie"].Visible = hat && winter;
-        parts["LakeCap"].Visible = hat && !winter;
-        parts["Fringe"].Visible = !hat;
-        parts["Zip"].Visible = winter;
+        parts["Hoodie_Winter"].Visible = winter;
+        parts["Pants_Winter"].Visible = winter;
+        parts["Hoodie_Summer"].Visible = !winter;
+        parts["Pants_Summer"].Visible = !winter;
+        parts["Beanie_Winter"].Visible = hat && winter;
+        parts["Cap_Summer"].Visible = hat && !winter;
+        parts["Hair_UnderHat"].Visible = hat;
+        parts["Hair_Full"].Visible = !hat;
     }
-
-    // Recolor in the rest pose. The cuff boundary must follow the elbow
-    // through a cast, so a shader cutoff at world height would slide.
-    private static ArrayMesh Summer(ArrayMesh original, bool sleeve)
-    {
-        using var arrays = original.SurfaceGetArrays(0);
-        var colors = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
-        var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-        for (int i = 0; i < colors.Length; i++)
-        {
-            if (!sleeve) colors[i] *= new Color(.09f, .15f, .23f);
-            else if (vertices[i].Y < 1.12f) colors[i] *= new Color(.53f, 8.4f, 1.44f);
-        }
-        arrays[(int)Mesh.ArrayType.Color] = colors;
-        var summer = new ArrayMesh { BlendShapeMode = original.BlendShapeMode };
-        for (int i = 0; i < original.GetBlendShapeCount(); i++) summer.AddBlendShape(original.GetBlendShapeName(i));
-        summer.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, original.SurfaceGetBlendShapeArrays(0));
-        summer.SurfaceSetMaterial(0, original.SurfaceGetMaterial(0));
-        return summer;
-    }
-
-    private static Basis Rotate(float x, float y, float z = 0) => Basis.FromEuler(new(x, y, z), EulerOrder.Xyz);
 
     public Vector3 Grip { get; private set; }
     public void DrawLine(Casting sim, Walker w, float t, Node3D? jaw, Landing? landing) =>
@@ -198,51 +493,70 @@ public sealed partial class Angler
         lean = Lerp(lean, rowing.Lean, drive) - vault * (boat.Leaving ? .11f : .38f);
         twist = Lerp(twist, rowing.Twist, drive);
         rotation = Rotate(lean, twist, roll);
-        float cycle = Cos(2 * phase), hip = Lerp(.85f + .048f * cycle,
-            .895f + .015f * sprint + .049f * Pow((1 - cycle) / 2, 3), run) - .13f * run * (1 - run);
-        float y = Lerp(.002f * breath + .86f * (1 - Cos(lean)) - .05f * charge - .088f * brace - .133f * lower,
-            hip - .88f * Shape.Y * Cos(lean), pace);
+
+        float cycle = Cos(2 * phase);
+        float hip = Lerp(pelvisHeight - .055f + .042f * cycle,
+            pelvisHeight - .015f + .015f * sprint + .045f * Pow((1 - cycle) / 2, 3), run) - .09f * run * (1 - run);
+        float y = Lerp(.002f * breath + pelvisHeight * (1 - Cos(lean)) - .05f * charge - .088f * brace - .133f * lower,
+            hip - pelvisHeight * Cos(lean), pace);
         var standing = new Vector3(.025f * pace * Cos(phase) + .013f * settle, y - .16f * vault,
-            .156f * (charge - follow) - .008f * carry - .88f * Shape.Y * Sin(lean));
-        // Keep the sit bones over the centre thwart through the pull and the cast.
-        var sitting = Vector3.Up * (.135f + (float)boat.Spec.SeatRise) - rotation.Y * (.88f * Shape.Y);
+            .14f * (charge - follow) - .008f * carry - pelvisHeight * Sin(lean));
+        var sitting = Vector3.Up * (.135f + (float)boat.Spec.SeatRise) - rotation.Y * pelvisHeight;
         var center = standing.Lerp(sitting, seat);
         if (boat.Transferring && w.Swim.Swimming)
         {
-            // Push up from the water to the gunwale before planting the boots.
             float climb = SmoothStep(.05f, .78f, (float)boat.Progress);
             center.Y -= 1.34f * (1 - climb);
         }
-        body.Transform = new(rotation * Basis.FromScale(Shape), center);
-        Pose("Head", new(0, 1.578f, -.034f), Rotate(-lean * .79f - .41f * reach * (1 - raised) - .126f * raised - .049f * still - .024f * pace * Cos(phase * 2 - .48f)
-            + .022f * breath - .044f * still * (1 + Sin(t * 1.13f)), .13f * Tanh(1.54f * Sin(.62f * t)) - .19f -
-            twist * .62f - .49f * SmoothStep(.54f, 1, raised), -roll * .6f + .059f * raised) * Basis.FromScale(new(1.075f, .995f, 1)));
+        body.Transform = new(rotation, center);
+
+        // 1. Root, pelvis & spine chain
+        poseGlobal[bones["Root"]] = restGlobal[bones["Root"]];
+        var pelvisRot = Rotate(.083f * run * pace - .53f * rowing.Lean * seat * drive, -(.19f + .084f * run) * stride, .06f * stride);
+        SetGlobalDelta("pelvis", pelvisRot);
+        SetGlobalDelta("spine_01", Rotate(-.02f * breath, 0));
+        SetGlobalDelta("spine_02", Rotate(-.015f * breath, 0));
+        SetGlobalDelta("spine_03", Rotate(-.01f * breath, 0));
+
+        // 2. Smooth split neck + head turn and gaze
+        float headPitch = -lean * .79f - .41f * reach * (1 - raised) - .126f * raised - .049f * still -
+            .024f * pace * Cos(phase * 2 - .48f) + .022f * breath - .044f * still * (1 + Sin(t * 1.13f));
+        float headYaw = .13f * Tanh(1.54f * Sin(.62f * t)) - .19f - twist * .62f - .49f * SmoothStep(.54f, 1, raised);
+        float headRoll = -roll * .6f + .059f * raised;
+        SetGlobalDelta("neck_01", Rotate(headPitch * .35f, headYaw * .35f, headRoll * .35f));
+        SetGlobalDelta("head", Rotate(headPitch, headYaw, headRoll));
+
+        // 3. Facial expressions (Blink, Smile + braces arch shift, LookLeft/LookRight)
         float blink = Exp(-Pow(Sin(.81f * t + .42f + .46f * Sin(.76f * t)) * 18, 2));
         float smile = raised * (.86f + .08f * Sin(2.06f * t));
-        Blend("Complexion", "Smile", smile);
-        Blend("SmileDetail", "Smile", smile);
-        Blend("Eyes", "Smile", smile * (1 - blink));
-        Blend("Eyes", "Blink", Max(.04f, blink));
-        Blend("Eyes", "Look", (1 - blink) * .31f * Tanh(4 * Sin(1.24f * t + .82f * Sin(t * .59f))));
-        var pelvis = Rotate(.083f * run * pace - .53f * rowing.Lean * seat * drive, -(.19f + .084f * run) * stride, .06f * stride);
-        Pose("Pelvis", Pivot("Pelvis"), pelvis);
-        // Tuck the boots under the knees when turning across the narrow beam.
-        float tuck = seat * Pow(Abs(Sin(turn + (float)boat.Yaw)), 3);
-        Leg(w, -1, "L", pelvis, charge, follow, seat, vault, tuck, boat);
-        Leg(w, 1, "R", pelvis, charge, follow, seat, vault, tuck, boat);
+        float look = (1 - blink) * .31f * Tanh(4 * Sin(1.24f * t + .82f * Sin(t * .59f)));
+        foreach (string part in new[] { "Lincoln_Body", "Eyebrows", "UpperLash", "Teeth", "Braces" })
+            Blend(part, "Smile", smile);
+        foreach (string part in new[] { "Lincoln_Body", "UpperLash" })
+            Blend(part, "Blink", Max(.04f, blink));
+        Blend("Lincoln_Body", "LookLeft", Max(0f, look));
+        Blend("Lincoln_Body", "LookRight", Max(0f, -look));
 
+        // 4. Legs
+        float tuck = seat * Pow(Abs(Sin(turn + (float)boat.Yaw)), 3);
+        Leg(w, -1, 0, "l", charge, follow, seat, vault, tuck, boat);
+        Leg(w, 1, 1, "r", charge, follow, seat, vault, tuck, boat);
+
+        // 5. Rod, crank, rowing & fish-hold hand targets (in unit-scale metric body space)
         var rod = tackle.Rod;
         rod.Visible = !boat.Transferring && drive < .25f;
-        rod.Position = body.Transform * new Vector3(.171f + .07f * charge + .21f * carry + .04f * run + .395f * reach,
-            1.15f + .107f * hold - .348f * reach + .117f * brace + .31f * charge + .044f * still - .22f * winded + .052f * carry * stride -
-            .12f * carry - .031f * crank + .086f * pump,
-            -.413f + .253f * reach - .098f * still * (1 - reach) * (1 - charge) + .098f * crank + .207f * charge - .235f * follow +
-            .14f * carry - .12f * stride * carry);
+        rod.Position = body.Transform * Scaled(
+            .171f + .07f * charge + .21f * carry + .04f * run + .395f * reach,
+            1.15f + .107f * hold - .348f * reach + .117f * brace + .31f * charge + .044f * still - .22f * winded +
+                .052f * carry * stride - .12f * carry - .031f * crank + .086f * pump,
+            -.413f + .253f * reach - .098f * still * (1 - reach) * (1 - charge) + .098f * crank + .207f * charge -
+                .235f * follow + .14f * carry - .12f * stride * carry);
         float wade = !boat.Transferring ? SmoothStep(.7f, 1.33f, (float)w.Swim.Water) : 0;
         rod.Position += Vector3.Up * (.38f * wade);
-        rod.Rotation = new(.35f + 1.07f * hold + .32f * reach + .66f * brace + charge * 2.35f - .27f * follow + (lift ? .5f : (float)sim.Lift) + .015f * breath -
-            .226f * crank + .068f * pump + carry * (.048f + .047f * stride),
-            -.34f + .21f * carry + .33f * charge - .31f * crank + .29f * follow - .43f * reach - .23f * brace, 1.13f * reach * (1 - raised) - Min(.53f, load * .46f));
+        rod.Rotation = new(.35f + 1.07f * hold + .32f * reach + .66f * brace + charge * 2.35f - .27f * follow +
+            (lift ? .5f : (float)sim.Lift) + .015f * breath - .226f * crank + .068f * pump + carry * (.048f + .047f * stride),
+            -.34f + .21f * carry + .33f * charge - .31f * crank + .29f * follow - .43f * reach - .23f * brace,
+            1.13f * reach * (1 - raised) - Min(.53f, load * .46f));
         if (landing != null)
         {
             float butt = (rod.Basis * new Vector3(0, 0, .35f)).Y;
@@ -251,25 +565,33 @@ public sealed partial class Angler
             rod.Position = origin;
         }
         tackle.Wind(sim, dt, load);
+
         var grip = rotation.Inverse() * rod.Basis;
         var hand = (grip * Rotate(0, 0, -Pi / 2)).Slerp(Basis.Identity, Max(carry, SmoothStep(0, .8f, hold))) *
             Rotate(0, 0, -.2f * reach + .17f * stride * carry) * Rotate(-.38f * reach * (1 - raised), 0);
         var local = body.Transform.AffineInverse();
         var right = local * rod.Position + grip * new Vector3(.005f, .003f, .065f);
         var left = local * tackle.Knob + hand * new Vector3(0, .003f, .052f);
-        left = left.Lerp(new(-.31f, .754f + .194f * run + .038f * stride * stride - (.147f + .065f * sprint) * stride * run,
+        left = left.Lerp(Scaled(-.31f, .754f + .194f * run + .038f * stride * stride - (.147f + .065f * sprint) * stride * run,
             -.127f - .152f * run + (.383f - .136f * run + .084f * sprint) * stride), carry);
-        left = left.Lerp(new(-.204f, 1.03f + .511f * raised + wade * (.6f - .36f * raised) - .082f * lower + .008f * raised * Sin(t * 2.28f),
+        left = left.Lerp(Scaled(-.204f, 1.03f + .511f * raised + wade * (.6f - .36f * raised) - .082f * lower + .008f * raised * Sin(t * 2.28f),
             -.596f - .084f * lower - .041f * raised), reach);
         if (drive > 0 || boat.Transferring)
         {
             RowHand(0, rowing, vault, ref left, ref hand);
             RowHand(1, rowing, vault, ref right, ref grip);
         }
-        Grip = body.ToGlobal(left + hand * new Vector3(.018f, .012f, -.079f));
-        Arm(-1, "L", left, hand, .43f * charge, .006f * breath - .015f * stride - .016f * carry);
-        Arm(1, "R", right, grip, .43f * charge, .006f * breath + .015f * stride);
-        Fingers(left, hand, Max(carry * .28f, (landing?.Open ?? 0) * (.37f + .63f * reach)));
+
+        Arm(-1, 0, "l", left, hand, .43f * charge, .006f * breath - .015f * stride - .016f * carry);
+        Arm(1, 1, "r", right, grip, .43f * charge, .006f * breath + .015f * stride);
+        var solvedLeftBody = ToBody(poseGlobal[bones["hand_l"]].Origin);
+        Grip = body.ToGlobal(solvedLeftBody + hand * new Vector3(.018f, .012f, -.079f));
+
+        float leftOpen = Max(carry * .55f, (landing?.Open ?? 0) * (.45f + .55f * reach));
+        if (drive > .25f && !boat.Transferring) leftOpen = .08f;
+        float rightOpen = boat.Transferring ? .45f : .08f;
+        PoseFingers("l", leftOpen);
+        PoseFingers("r", rightOpen);
     }
 
     private void RowHand(int i, Rowing row, float vault, ref Vector3 wrist, ref Basis palm)
@@ -278,8 +600,8 @@ public sealed partial class Angler
         var boat = row.Boat;
         if (boat.Transferring)
         {
-            var target = boat.Leaving ? new Vector3(s * .47f, 1.34f - s * .26f, .53f * s)
-                : new Vector3(s * .32f, .91f, -.454f);
+            var target = boat.Leaving ? Scaled(s * .47f, 1.34f - s * .26f, .53f * s)
+                : Scaled(s * .32f, .91f, -.454f);
             var contact = new Vector3(s * .233f, row.Hull.Position.Y + (float)boat.Spec.Deck + .114f - heading.Position.Y,
                 row.Rail + .058f);
             wrist = wrist.Lerp(target, vault).Lerp(body.Transform.AffineInverse() * contact, row.Contact);
@@ -287,7 +609,6 @@ public sealed partial class Angler
             return;
         }
 
-        // Work in the actual scaled body frame, including the hull's roll.
         var local = body.GlobalTransform.AffineInverse() * row.Hull.GlobalTransform;
         var axis = (local.Basis * row.Axes[i]).Normalized();
         if (row.Axes[i].X < 0) axis = -axis;
@@ -303,67 +624,132 @@ public sealed partial class Angler
     private static Vector3 Joint(Vector3 axis, Vector3 pole, float span, float upper, float lower)
     {
         float along = (span * span + upper * upper - lower * lower) / (2 * span);
-        return axis * along + pole.Slide(axis).Normalized() * Sqrt(Max(0, upper * upper - along * along));
+        var ortho = pole.Slide(axis);
+        if (ortho.LengthSquared() < 1e-6f) ortho = Vector3.Back.Slide(axis);
+        return axis * along + ortho.Normalized() * Sqrt(Max(0, upper * upper - along * along));
     }
 
-    private void Leg(Walker w, int s, string side, Basis pelvis, float charge, float follow, float seat, float vault, float tuck, Rowboat boat)
+    private void Leg(Walker w, int s, int idxSide, string sfx, float charge, float follow, float seat, float vault, float tuck, Rowboat boat)
     {
+        int thighIdx = bones["thigh_" + sfx];
+        int calfIdx = bones["calf_" + sfx];
+        int footIdx = bones["foot_" + sfx];
+        int ballIdx = bones["ball_" + sfx];
+
         float pace = (float)w.Pace;
         var path = w.Foot(s < 0);
-        float x = s * Lerp(.155f, .118f - .035f * (float)w.Run, pace);
+        float x = s * Lerp(.14f, .112f - .025f * (float)w.Run, pace);
         float z = Lerp(s * (.06f + .16f * charge + .14f * follow), path.Z, pace);
         var world = heading.Transform * new Vector3(x, 0, z);
         float ground = boat.Aboard || seat > 0 || vault > 0 ? 0 : Clamp((float)(w.Floor(world.X, world.Z) - w.Feet), -.12f, .18f);
-        var foot = body.Transform.AffineInverse() * new Vector3(x, .101f + path.Lift * pace + ground + vault * (.17f + .09f * s), z - s * vault * .21f);
-        var hip = Pivot("Pelvis") + pelvis * new Vector3(s * .104f, 0, 0);
-        var axis = foot - hip;
-        var knee = hip + Joint(axis.Normalized(), Vector3.Forward, axis.Length(), .41059f, .37365f);
+        var footBody = body.Transform.AffineInverse() * new Vector3(
+            x, ankleHeight + path.Lift * pace + ground + vault * (.17f + .09f * s), z - s * vault * .21f);
+        var hipSkel = poseGlobal[bones["pelvis"]] * restLocal[thighIdx].Origin;
+        var hipBody = ToBody(hipSkel);
+
+        var axis = footBody - hipBody;
+        float span = Clamp(axis.Length(), .12f, thighLen + calfLen - .003f);
+        var kneeBody = hipBody + Joint(axis.Normalized(), Vector3.Forward, span, thighLen, calfLen);
+
         bool kayak = boat.Spec.Kind == "Kayak";
-        var thigh = rotation.Inverse() * Rotate(kayak ? 1.79f : 1.607f, 0);
-        var bent = hip + thigh * new Vector3(0, -.41f, -.022f);
-        knee = knee.Lerp(bent, seat);
-        foot = foot.Lerp(bent + thigh * Rotate((kayak ? -.55f : boat.Spec.Adjustable ? -1.42f : -.94f) - .72f * tuck, 0) * new Vector3(0, -.373f, .022f), seat);
-        Bone("Thigh" + side, hip, knee, new(0, -.41f, -.022f));
-        Bone("Shin" + side, knee, foot, new(0, -.373f, .022f));
-        Pose("Boot" + side, foot, rotation.Inverse() * Rotate(Lerp(path.Pitch * pace, kayak ? .16f : boat.Spec.Adjustable ? -.47f : .009f, seat), 0));
+        var thighSeat = rotation.Inverse() * Rotate(kayak ? 1.72f : 1.56f, 0);
+        var bentKnee = hipBody + thighSeat * new Vector3(0, -thighLen, 0);
+        var bentFoot = bentKnee + thighSeat * Rotate((kayak ? -.55f : boat.Spec.Adjustable ? -1.42f : -.94f) - .72f * tuck, 0) * new Vector3(0, -calfLen, 0);
+        kneeBody = kneeBody.Lerp(bentKnee, seat);
+        footBody = footBody.Lerp(bentFoot, seat);
+
+        var kneeSkel = ToSkel(kneeBody);
+        var footSkel = ToSkel(footBody);
+        var thighDir = (kneeSkel - hipSkel).Normalized();
+        var calfDir = (footSkel - kneeSkel).Normalized();
+        var legChord = (footSkel - hipSkel).Normalized();
+        var kneeOut = (kneeSkel - hipSkel).Slide(legChord);
+        if (kneeOut.LengthSquared() < 1e-5f) kneeOut = ToSkel(Vector3.Forward);
+
+        AimBone(thighIdx, thighDir, kneeOut, thighRestDir[idxSide], legRestOut[idxSide]);
+        AimBone(calfIdx, calfDir, kneeOut, calfRestDir[idxSide], legRestOut[idxSide]);
+
+        float footPitch = Lerp(path.Pitch * pace, kayak ? .16f : boat.Spec.Adjustable ? -.47f : .009f, seat);
+        var footDeltaBody = rotation.Inverse() * Rotate(footPitch, 0) * footRestBody[idxSide].Transposed();
+        SetGlobalRotation(footIdx, ToSkelBasis(footDeltaBody) * restGlobal[footIdx].Basis);
+        skeleton.SetBonePoseRotation(ballIdx, restLocal[ballIdx].Basis.GetRotationQuaternion());
     }
 
-    private void Bone(string name, Vector3 a, Vector3 b, Vector3 bind)
+    private void Arm(int s, int idxSide, string sfx, Vector3 wristBody, Basis palmBody, float sweep, float rise)
     {
-        var delta = b - a;
-        var turn = new Basis(new Quaternion(bind.Normalized(), delta.Normalized()));
-        int i = bones[name];
-        skeleton.SetBonePose(i, new(turn * rest[i].Basis * Basis.FromScale(new(1, delta.Length() / bind.Length(), 1)), a));
+        int clavIdx = bones["clavicle_" + sfx];
+        int upperIdx = bones["upperarm_" + sfx];
+        int lowerIdx = bones["lowerarm_" + sfx];
+        int handIdx = bones["hand_" + sfx];
+        int spine03 = bones["spine_03"];
+
+        var wristSkel = ToSkel(wristBody);
+        var clavOrigin = poseGlobal[spine03] * restLocal[clavIdx].Origin;
+        var restShoulder = poseGlobal[spine03] * (restGlobal[spine03].AffineInverse() * restGlobal[upperIdx].Origin);
+        var clavArm = restShoulder - clavOrigin;
+
+        // Subtle anatomical clavicle lift & horizontal forward reach protraction (keeps shoulders level).
+        var spineDelta = poseGlobal[spine03].Basis * restGlobal[spine03].Basis.Transposed();
+        var reachVec = wristSkel - restShoulder;
+        float reachDist = reachVec.Length();
+        float maxReach = upperArmLen + lowerArmLen;
+        float protract = Clamp((reachDist - (maxReach - .06f)) / .14f, 0f, 1f);
+        float elev = rise + .028f * SmoothStep(1.36f, 1.88f, wristBody.Y);
+        var fwdReach = new Vector3(0f, 0f, Max(0f, reachVec.Z));
+        var reachDir = fwdReach.LengthSquared() > 1e-6f ? fwdReach.Normalized() : Vector3.Zero;
+        var desiredShoulder = restShoulder + Vector3.Up * elev + reachDir * (.042f * protract);
+        var fromClav = clavArm.Normalized();
+        var toClav = (desiredShoulder - clavOrigin).Normalized();
+        var axisC = fromClav.Cross(toClav);
+        float ang = Acos(Clamp(fromClav.Dot(toClav), -1f, 1f));
+        var clavRot = axisC.LengthSquared() > 1e-8f && ang > 1e-4f
+            ? new Basis(axisC.Normalized(), Min(ang, .26f))
+            : Basis.Identity;
+        SetGlobalRotation(clavIdx, clavRot * spineDelta * restGlobal[clavIdx].Basis);
+
+        var shoulder = poseGlobal[clavIdx] * restLocal[upperIdx].Origin;
+        var axis = wristSkel - shoulder;
+        float span = Clamp(axis.Length(), .06f, maxReach - .003f);
+        var poleSkel = ToSkel(new Vector3(s * (.42f + sweep), -1f, .64f - sweep * 2.38f));
+        var elbow = shoulder + Joint(axis.Normalized(), poleSkel, span, upperArmLen, lowerArmLen);
+        var solvedWrist = shoulder + axis.Normalized() * span;
+
+        var upperDir = (elbow - shoulder).Normalized();
+        var lowerDir = (solvedWrist - elbow).Normalized();
+        var armChord = (solvedWrist - shoulder).Normalized();
+        var elbowOut = (elbow - shoulder).Slide(armChord);
+        if (elbowOut.LengthSquared() < 1e-5f) elbowOut = poleSkel;
+
+        AimBone(upperIdx, upperDir, elbowOut, armRestDir[idxSide], armRestOut[idxSide]);
+        AimBone(lowerIdx, lowerDir, elbowOut, foreRestDir[idxSide], armRestOut[idxSide]);
+
+        var handDeltaBody = palmBody * handRestBody[idxSide].Transposed();
+        SetGlobalRotation(handIdx, ToSkelBasis(handDeltaBody) * restGlobal[handIdx].Basis);
     }
 
-    private void Arm(int s, string side, Vector3 wrist, Basis palm, float sweep, float rise)
+    private void PoseFingers(string sfx, float open)
     {
-        var a = new Vector3(s * .209f, 1.342f + rise + .067f * SmoothStep(1.24f, 1.86f, wrist.Y),
-            -.064f * SmoothStep(.27f, .67f, -wrist.Z));
-        var vector = (wrist - a) * Shape;
-        float distance = vector.Length(), follow = Clamp(distance - .59f, 0, .085f);
-        var axis = vector.Normalized();
-        a += axis * follow / Shape;
-        float span = Max(.002f, distance - follow);
-        var elbow = a + Joint(axis, new(s * (.42f + sweep), -1, .64f - sweep * 2.38f), span, .301f, .299f) / Shape;
-        Blend("Sleeve" + side, "Flex", 1 - SmoothStep(.29f, .6f, span));
-        Bone("Upper" + side, a, elbow, Vector3.Down * .376f);
-        Bone("Fore" + side, elbow, wrist, Vector3.Down * .3f);
-        Pose("Wrist" + side, wrist, palm);
-    }
-
-    private void Fingers(Vector3 wrist, Basis hand, float open)
-    {
-        var origin = Pivot("WristL");
-        for (int i = 0; i < 4; i++)
+        float sgn = sfx == "l" ? 1f : -1f;
+        float curl = Lerp(1f, .06f, Clamp(open, 0f, 1f));
+        for (int f = 0; f < FingerNames.Length; f++)
         {
-            string finger = "Base" + i, tip = "Tip" + i;
-            float f = SmoothStep(.026f * i, .85f + .05f * i, open);
-            var start = wrist + hand * (Pivot(finger) - origin);
-            var curl = hand * Rotate((1.5f - i) * f * .071f, -1.14f - .026f * i + f * (1.01f + .075f * i));
-            Pose(finger, start, curl);
-            Pose(tip, start + curl * (Pivot(tip) - Pivot(finger)), curl * Rotate(0, -1.16f - .057f * i + f * (1.04f + .057f * i)));
+            float baseC = FingerBaseCurl[f] * curl;
+            for (int seg = 0; seg < FingerSegs.Length; seg++)
+            {
+                int idx = bones[$"{FingerNames[f]}_{FingerSegs[seg]}_{sfx}"];
+                float zAdd = seg == 0 ? FingerAdduct[f] * sgn * Lerp(1f, .35f, open) : 0f;
+                var local = Basis.FromEuler(new(baseC * FingerSegMult[seg], 0f, zAdd), EulerOrder.Zyx);
+                skeleton.SetBonePoseRotation(idx, (restLocal[idx].Basis * local).GetRotationQuaternion());
+            }
         }
-        Pose("Thumb", wrist + hand * (Pivot("Thumb") - origin), hand * Rotate(.37f * (1 - open), .26f - .85f * open));
+        int t1 = bones["thumb_01_" + sfx];
+        int t2 = bones["thumb_02_" + sfx];
+        int t3 = bones["thumb_03_" + sfx];
+        var t1Rot = Basis.FromEuler(new(Lerp(.28f, .04f, open), Lerp(.12f, 0f, open) * sgn, Lerp(-.34f, .04f, open) * sgn), EulerOrder.Zyx);
+        var t2Rot = Basis.FromEuler(new(Lerp(.24f, .02f, open), 0f, 0f), EulerOrder.Zyx);
+        var t3Rot = Basis.FromEuler(new(Lerp(.18f, 0f, open), 0f, 0f), EulerOrder.Zyx);
+        skeleton.SetBonePoseRotation(t1, (restLocal[t1].Basis * t1Rot).GetRotationQuaternion());
+        skeleton.SetBonePoseRotation(t2, (restLocal[t2].Basis * t2Rot).GetRotationQuaternion());
+        skeleton.SetBonePoseRotation(t3, (restLocal[t3].Basis * t3Rot).GetRotationQuaternion());
     }
 }

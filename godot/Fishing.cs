@@ -171,6 +171,7 @@ public sealed partial class Fishing
         angler.Dress(month);
         rowing.Rain(weather.Rain);
         float day = SmoothStep(-.145f, .1f, (float)sky.Sun.Altitude);
+        angler.Conditions(day, cloud);
         var d = day > .5f ? sky.Sun.Direction : sky.Moon.Direction;
         sun.LookAt(-new Vector3((float)d.X, Max(.12f, (float)d.Y), (float)d.Z));
         sun.LightColor = new Color("a4bce5").Lerp(new Color("ffeacb"), day);

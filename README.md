@@ -129,19 +129,19 @@ The app includes the [sound bank](data/sounds.md). That page lists the recording
 
 ### Editing Lincoln
 
-Run `tools/mac.sh export` after replacing `data/lincoln.glb`. The reference photos stay outside the build. Blender is only needed to change the model.
+Run `tools/mac.sh export` after replacing `data/lincoln.glb`. The reference photos stay outside the build. Blender (with the MPFB2 extension) and `uv` are only needed to regenerate the model. See [context/CHARACTER-PIPELINE.md](context/CHARACTER-PIPELINE.md) for the full MPFB2 + BotW cel-shading build playbook.
 
-Open [Lincoln.blend](assets/Lincoln.blend) to edit the rig. Both hats are hidden in the Outliner so the hair is visible. Include both hats, the 24-bone armature, vertex colors, skin weights, UVs and shape keys when exporting a replacement GLB. Preserve the mesh and bone names. [Angler.cs](godot/Angler.cs) drives the joints, clothing, hats and expressions.
+Open [Lincoln.blend](assets/Lincoln.blend) to edit the rig. Alternate outfits and hats (`Beanie_Winter`, `Cap_Summer`, `Hair_UnderHat`, `Hoodie_Summer`, `Pants_Summer`) are hidden in the Outliner so winter Lincoln with full hair is visible by default. Include all 16 meshes, the 53-bone `game_engine` armature (`Lincoln_Rig`), skin weights, UVs, packed albedo textures, and shape keys (`Blink`, `Smile`, `LookLeft`, `LookRight`) when exporting a replacement GLB in neutral rest pose (`-Y` forward in Blender). [Angler.cs](godot/Angler.cs) and [SwimPose.cs](godot/SwimPose.cs) preserve the 53-bone hierarchy, apply [Angler.gdshader](godot/Angler.gdshader), and drive limbs, fingers, clothing, hats, wetness, and expressions.
 
-- Keep the jaw and neck connected on `Complexion` so the shading follows the head turn. Keep the packed `Lincoln skin` image and the `Skin` UV map on this mesh. Preserve `Smile` on `Complexion`, `SmileDetail` and `Eyes`, plus `Blink` and `Look` on `Eyes`.
-- Keep `Flex` on `SleeveL` and `SleeveR` for elbow folds. The shoulder, elbow and wrist rest heights are 1.342, 0.966 and 0.666 m. If you move those pivots, update the rest checks and limb placement in `godot/Angler.cs`. The game targets 0.301 m upper arms and 0.299 m forearms after body scaling. These are visual proportions for the game.
-- Keep the matching edges of `JoggerL` and `JoggerR` together at the waist and weight the shared seam to `Pelvis`. Running adjusts joint offsets for the nonuniform body scale, so preserve the hip, knee and ankle pivots.
-- Keep the `Flow` UV map on `Nape` and `Fringe`. Putting on either hat hides only `Fringe`.
-- Preserve the `Pelvis` joint for hip rotation and the wrist and finger pivots for rod, paddle and catch contact. Run `tools/mac.sh export` to verify the imported skeleton in the app.
+- Preserve the mesh names (`Lincoln_Body`, `Eyes`, `Eyebrows`, `UpperLash`, `Teeth`, `Tongue`, `Braces`, `Hair_Full`, `Hair_UnderHat`, `Hoodie_Winter`, `Hoodie_Summer`, `Pants_Winter`, `Pants_Summer`, `Beanie_Winter`, `Cap_Summer`, `Boots`) and `game_engine` bone names (`Root`, `pelvis`, `spine_01`–`03`, `neck_01`, `head`, `clavicle/upperarm/lowerarm/hand_l/r`, 30 finger bones, `thigh/calf/foot/ball_l/r`).
+- Keep `Blink`, `Smile`, `LookLeft`, and `LookRight` on `Lincoln_Body`, `Blink` + `Smile` on `UpperLash`, and `Smile` on `Eyebrows`, `Teeth`, and `Braces` (with `Braces` preserving both metal and ligature-tie material primitives).
+- Keep all four starter NLA actions (`Idle_Relaxed`, `Fishing_Ready`, `Catch_Hold`, `Walk_Cycle`) or add new clips directly on `Lincoln_Rig`; leave the armature in neutral rest pose on glTF export (`export_tangents=False`, `export_all_influences=False`).
+- Seasonal swaps toggle `Hoodie_Winter` + `Pants_Winter` (Nov–Mar) vs `Hoodie_Summer` + `Pants_Summer` (Apr–Oct). Pressing **V** toggles `Beanie_Winter` / `Cap_Summer` + `Hair_UnderHat` against `Hair_Full`.
+- Run `tools/mac.sh test` and `tools/mac.sh export` to verify bone presence, proportions, normalized skin weights, UVs, and expressions in the exported app.
 
 #### Character notes · December 12, 2026
 
-Keep the lean standing build and current face as the baseline. The arm drawing helped identify a high sleeve cap and a low pivot. In the straight-arm study the sleeve top to elbow measures about 1.52 head lengths. The forearm measures 1.28. The figure is about 7.7 heads tall with boots, measured from the scalp under the hat. Check the silhouette in neutral front and profile views before changing the bones. A rear camera shortens the projected forearm. The fingers are sculpted around the tackle, with a separately articulated left hand for the crank and catch.
+Keep the lean standing build. For facial proportions and the relaxed expression, follow the [character pipeline](context/CHARACTER-PIPELINE.md). The arm drawing helped identify a high sleeve cap and a low pivot. In the straight-arm study the sleeve top to elbow measures about 1.52 head lengths. The forearm measures 1.28. The figure is about 7.7 heads tall with boots, measured from the scalp under the hat. Check the silhouette in neutral front and profile views before changing the bones. A rear camera shortens the projected forearm. The fingers are sculpted around the tackle, with a separately articulated left hand for the crank and catch.
 
 A stride is the distance from one footfall to the next landing of that same foot. On dry ground the previous run took about 253 steps per minute. The jog now covers 3 m per stride at 4.2 m/s (168 steps per minute). The sprint covers 4 m at 6.6 m/s (198 steps per minute). The extra distance comes primarily during flight. Keep the foot moving backward at ground speed through support. Simply raising the hips can make the planted boot float. Tune travel in `godot/Walker.cs`, leg pose and the corresponding shoulder rotation, arm swing and lean in `godot/Angler.cs`. Check both the side view and the trailing gameplay camera on flat boards and sloped paths.
 
@@ -153,7 +153,7 @@ A stride is the distance from one footfall to the next landing of that same foot
 - Refine the fixed right fist when the rod is stowed, particularly when climbing. Swimming mirrors the open left hand. Check oar and paddle contact before changing the wrist.
 - Watch the overlap of the boots and thighs at sprint recovery on slopes. Check toe clearance, foot sliding and transitions into wading before adjusting stride or hip height again.
 
-To regenerate the original rig from the project root, use the following command with Blender 5.3. **This overwrites both the Blender file and the GLB.** Save any manual edits separately first.
+To regenerate the current rig from the project root, use the following command with Blender 5.3. **This overwrites both the Blender file and the GLB.** Save any manual edits separately first.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python tools/lincoln.py

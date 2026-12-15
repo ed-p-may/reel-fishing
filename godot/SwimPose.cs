@@ -1,11 +1,9 @@
 using Godot;
-using System.Collections.Generic;
 using static Godot.Mathf;
 
 public sealed partial class Angler
 {
-    private readonly List<(StandardMaterial3D Cloth, Color Color, float Roughness)> fabric = new();
-    private float wetness;
+    private float wetness = -1f;
     private bool immersed;
 
     private void Waterline(bool wet)
@@ -24,11 +22,7 @@ public sealed partial class Angler
     {
         if (wet == wetness) return;
         wetness = wet;
-        foreach (var (cloth, color, roughness) in fabric)
-        {
-            cloth.AlbedoColor = color.Darkened(.51f * wet);
-            cloth.Roughness = Lerp(roughness, .47f, wet);
-        }
+        foreach (var cloth in fabric) cloth.SetShaderParameter("wet_amount", wet);
     }
 
     // The hips are the pivot. Body +Y becomes forward at full extension.
@@ -50,36 +44,68 @@ public sealed partial class Angler
         float incline = -Pi / 2 + .114f + .29f * inhale - (float)swim.Tilt * below;
         rotation = Rotate(Lerp(incline, -.42f + .04f * scull, tread), 0);
         float hip = Lerp(-.167f - .133f * tuck + .022f * inhale, -.5f + .036f * scull, tread);
-        body.Transform = new(rotation * Basis.FromScale(Shape), Vector3.Up * hip - rotation.Y * (.88f * Shape.Y));
-        Pose("Pelvis", Pivot("Pelvis"), Basis.Identity);
-        Pose("Head", Pivot("Head"), Rotate(Lerp(.48f + .69f * inhale - .28f * below, .4f, tread), 0));
-        Blend("Eyes", "Blink", Exp(-Pow(Sin(time * 1.81f) * 19, 2)));
+        body.Transform = new(rotation, Vector3.Up * hip - rotation.Y * pelvisHeight);
+
+        poseGlobal[bones["Root"]] = restGlobal[bones["Root"]];
+        SetGlobalDelta("pelvis", Basis.Identity);
+        SetGlobalDelta("spine_01", Basis.Identity);
+        SetGlobalDelta("spine_02", Basis.Identity);
+        SetGlobalDelta("spine_03", Basis.Identity);
+
+        float headPitch = Lerp(.48f + .69f * inhale - .28f * below, .4f, tread);
+        SetGlobalDelta("neck_01", Rotate(headPitch * .35f, 0));
+        SetGlobalDelta("head", Rotate(headPitch, 0));
+
+        float blink = Exp(-Pow(Sin(time * 1.81f) * 19, 2));
+        foreach (string part in new[] { "Lincoln_Body", "Eyebrows", "UpperLash", "Teeth", "Braces" })
+            Blend(part, "Smile", 0);
+        foreach (string part in new[] { "Lincoln_Body", "UpperLash" })
+            Blend(part, "Blink", blink);
+        Blend("Lincoln_Body", "LookLeft", 0);
+        Blend("Lincoln_Body", "LookRight", 0);
+
         for (int i = 0; i < 2; i++)
         {
             int s = i * 2 - 1;
-            string side = i == 0 ? "L" : "R";
-            var wrist = new Vector3(s * Lerp(.13f + .59f * sweep, .67f + .14f * scull, tread),
+            string sfx = i == 0 ? "l" : "r";
+            var wrist = Scaled(
+                s * Lerp(.13f + .59f * sweep, .67f + .14f * scull, tread),
                 Lerp(1.944f - .564f * gather - .16f * sweep, 1.39f - .031f * scull + .043f * churn, tread),
                 Lerp(-.154f - .26f * gather + .068f * sweep, -.33f - .12f * churn, tread));
             var palm = Rotate(0, -s * sweep * effort * .78f) *
                 Rotate(Lerp(1.43f - gather * 1.12f, .23f + scull * .26f, tread), 0, s * 1.4f);
-            Arm(s, side, wrist, palm, .17f * sweep, 0);
-            if (i == 0) Fingers(wrist, palm, 1);
-            StrokePoints[i] = body.ToGlobal(wrist);
+            Arm(s, i, sfx, wrist, palm, .17f * sweep, 0);
+            PoseFingers(sfx, .96f);
+            StrokePoints[i] = body.ToGlobal(ToBody(poseGlobal[bones["hand_" + sfx]].Origin));
+
+            int thighIdx = bones["thigh_" + sfx];
+            int calfIdx = bones["calf_" + sfx];
+            int footIdx = bones["foot_" + sfx];
+            int ballIdx = bones["ball_" + sfx];
 
             float spread = Lerp(.15f * tuck + .3f * whip - .036f, .56f + .12f * s * scull, tread);
-            var thigh = Rotate(Lerp(.036f + .59f * tuck, 1.45f + .13f * s * scull, tread),
+            var thighRot = Rotate(Lerp(.036f + .59f * tuck, 1.45f + .13f * s * scull, tread),
                 s * Lerp(.29f * tuck - .85f * whip, .43f * churn, tread), -s * spread);
-            var shin = thigh * Rotate(-Lerp(.09f + 1.94f * tuck, 1.53f + .28f * s * scull, tread), 0);
-            var ankle = shin * Rotate(Lerp(-1.46f + .09f * scull + .61f * tuck + 1.1f * whip, -.37f + .36f * churn, tread),
+            var shinRot = thighRot * Rotate(-Lerp(.09f + 1.94f * tuck, 1.53f + .28f * s * scull, tread), 0);
+            var ankleRot = shinRot * Rotate(Lerp(-1.46f + .09f * scull + .61f * tuck + 1.1f * whip, -.37f + .36f * churn, tread),
                 s * Lerp(.92f * whip, .45f + .34f * churn, tread), s * Lerp(-.36f * (1 - whip), -.21f * scull, tread));
-            var start = Pivot("Thigh" + side);
-            var knee = start + thigh * new Vector3(0, -.41f, -.022f);
-            var foot = knee + shin * new Vector3(0, -.373f, .022f);
-            Pose("Thigh" + side, start, thigh);
-            Pose("Shin" + side, knee, shin);
-            Pose("Boot" + side, foot, ankle);
-            StrokePoints[i + 2] = body.ToGlobal(foot);
+
+            var hipSkel = poseGlobal[bones["pelvis"]] * restLocal[thighIdx].Origin;
+            var hipBody = ToBody(hipSkel);
+            var kneeBody = hipBody + thighRot * new Vector3(0, -thighLen, 0);
+            var footBody = kneeBody + shinRot * new Vector3(0, -calfLen, 0);
+            var kneeSkel = ToSkel(kneeBody);
+            var footSkel = ToSkel(footBody);
+            var thighDir = (kneeSkel - hipSkel).Normalized();
+            var calfDir = (footSkel - kneeSkel).Normalized();
+            var kneeOut = ToSkel(thighRot * Vector3.Forward);
+
+            AimBone(thighIdx, thighDir, kneeOut, thighRestDir[i], legRestOut[i]);
+            AimBone(calfIdx, calfDir, kneeOut, calfRestDir[i], legRestOut[i]);
+            var footDeltaBody = ankleRot * footRestBody[i].Transposed();
+            SetGlobalRotation(footIdx, ToSkelBasis(footDeltaBody) * restGlobal[footIdx].Basis);
+            skeleton.SetBonePoseRotation(ballIdx, restLocal[ballIdx].Basis.GetRotationQuaternion());
+            StrokePoints[i + 2] = body.ToGlobal(ToBody(poseGlobal[footIdx].Origin));
         }
     }
 }

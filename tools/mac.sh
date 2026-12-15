@@ -79,7 +79,7 @@ cp godot/reader/{articles.json,bowl.webp,strike.webp,weather.webp} "$pack/reader
 sed '/^run\/main_scene=/d' godot/project.godot > "$pack/project.godot"
 godot --headless --path "$pack" --import 2>&1 | tee "$work/pack-import.log"
 if grep -q "ERROR:" "$work/pack-import.log"; then exit 1; fi
-cp godot/{project.godot,export_presets.cfg,Bowl.tscn,Relief.gdshader,Shore.gdshader,Sky.gdshader,Water.gdshader,Dive.gdshader,GreatWhite.gdshader,Shower.gdshader,Fish.gdshader,Marine.gdshader,Relic.gdshader,Weeds.gdshader,Bubbles.gdshader,LakeLight.gdshaderinc} "$pack/"
+cp godot/{project.godot,export_presets.cfg,Bowl.tscn,Angler.gdshader,Relief.gdshader,Shore.gdshader,Sky.gdshader,Water.gdshader,Dive.gdshader,GreatWhite.gdshader,Shower.gdshader,Fish.gdshader,Marine.gdshader,Relic.gdshader,Weeds.gdshader,Bubbles.gdshader,LakeLight.gdshaderinc} "$pack/"
 for f in godot/*.cs; do echo > "$pack/${f##*/}"; done
 printf '\n[editor]\nexport/convert_text_resources_to_binary=false\n' >> "$pack/project.godot"
 printf '\ncustom_template/release="%s"\n' "$template" >> "$pack/export_presets.cfg"

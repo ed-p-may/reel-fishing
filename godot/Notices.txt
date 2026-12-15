@@ -35,6 +35,8 @@ Weather data by Open-Meteo (https://open-meteo.com/).
 Weather readings are summarized for the game.
 https://creativecommons.org/licenses/by/4.0/
 
-The ash grain is an original generated texture. See Credits.txt for
-the sound and shore material sources, Godot-Notices.txt for the engine
-and its components, and LICENSE.TXT and THIRD-PARTY-NOTICES.TXT for .NET.
+The ash grain is an original generated texture. Base character mesh, rig,
+and hair/face textures are derived from MPFB2 / MakeHuman Community assets
+(CC0 1.0 Public Domain). See Credits.txt for the sound and shore material
+sources, Godot-Notices.txt for the engine and its components, and LICENSE.TXT
+and THIRD-PARTY-NOTICES.TXT for .NET.
