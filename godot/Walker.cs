@@ -18,8 +18,22 @@ public sealed class Walker(Lake lake, Casting cast, Shore? shore = null)
     private double vx, vz;
     private int contact;
 
-    public bool Blocked(double x, double z) => shore != null && !cast.OnDock(x, z) && shore.Blocked(x, z);
-    public double Floor(double x, double z) => cast.OnDock(x, z) ? Max(.52, lake.Height(x, z)) : lake.Height(x, z);
+    public bool Blocked(double x, double z) => shore != null && !cast.OnDock(x, z) && (shore.Blocked(x, z) || lake.CabinSolid(x, z));
+    public double Floor(double x, double z)
+    {
+        double ground = lake.Height(x, z);
+        if (cast.OnDock(x, z)) return Max(.52, ground);
+        if (shore == null || !Lake.NearCamp(x, z)) return ground;
+        var (u, v) = lake.BunkLocal(x, z);
+        foreach (double offset in Lake.CabinOffsets)
+        {
+            double side = Abs(u - offset);
+            if (side < 3.31 && Abs(v) <= 3.6) return Lake.BunkFloor;
+            if (side < 1.22 && v is > -7.2 and < -3.6)
+                return Max(ground, Lake.BunkFloor - .18 * Ceiling((-v - 3.6) / .36));
+        }
+        return ground;
+    }
     public static double Stride(double run, double sprint) => 1.82 + (1.18 + sprint) * run;
     internal double WaterAt(double x, double z) => cast.OnDock(x, z) ? 0 : Max(0, -lake.Height(x, z));
     private static double Approach(double a, double b, double rate, double dt) =>

@@ -17,6 +17,19 @@ internal static class ShoreChecks
             if (!passes) throw new InvalidDataException(message);
         }
 
+        var camper = new Walker(lake, new Casting(lake), shore);
+        var pier = lake.Docks[1];
+        var entry = pier.Offset(-9, -9);
+        camper.Ride(entry.X, entry.Z, camper.Floor(entry.X, entry.Z));
+        camper.Yaw = pier.Yaw + PI;
+        for (int i = 0; i < 360 && lake.BunkLocal(camper.X, camper.Z).Z < -.2; i++)
+            camper.Tick(1d/60, 1, 0, false, false);
+        Check(lake.BunkLocal(camper.X, camper.Z).Z >= -.2 && Abs(camper.Feet - Lake.BunkFloor) < .1, "Cabin approach");
+        camper.Yaw = pier.Yaw;
+        for (int i = 0; i < 300; i++) camper.Tick(1d/60, 1, 0, false, false);
+        Check(lake.BunkLocal(camper.X, camper.Z).Z < -4, "Cabin exit");
+        var wall = pier.Offset(-17, -12.15);
+        Check(camper.Blocked(wall.X, wall.Z), "Cabin wall");
         // Sample at least once per metre, including both endpoints at bends.
         int segments = 0;
         foreach (var road in lake.Gis.GetProperty("roads").EnumerateArray())

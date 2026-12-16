@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using static System.Math;
 
-internal enum Sighting { None, Balloon, Aurora, Rainbow, Shower, Star, Fireflies }
+internal enum Sighting { None, Balloon, Aurora, Rainbow, Shower, Star, Fireflies, Triangle }
 
 // One opportunity across the whole group. Waiting for the weather or
 // turning the camera never changes the roll. All clocks here are local to play.
@@ -48,6 +48,7 @@ internal sealed class SkyEvents
         {
             0 => Sighting.Aurora,
             1 => Sighting.Shower,
+            2 => Sighting.Triangle,
             _ => Sighting.None
         };
     }
@@ -86,6 +87,7 @@ internal sealed class SkyEvents
     {
         Sighting.Balloon => morning && sun is > .065 and < .62 && breeze <= 7 && cloud < .32,
         Sighting.Rainbow => now - lastRain is >= 0 and <= 5400 && sun is > .045 and < .50 && cloud < .73,
+        Sighting.Triangle => sun < -PI / 10 && cloud < .18,
         Sighting.Aurora => sun < -.25 && moon < .18 && cloud < .19,
         Sighting.Shower => sun < -.21 && cloud < .21,
         Sighting.Star => sun < -.18 && cloud < .32,
@@ -95,7 +97,7 @@ internal sealed class SkyEvents
 
     private Sighting Choose(bool openSky, bool nearReeds)
     {
-        if (Eligible(rare) && (rare != Sighting.Shower || openSky)) return rare;
+        if (Eligible(rare) && (rare == Sighting.Aurora || openSky)) return rare;
         if (!ordinary) return Sighting.None;
         if (Eligible(Sighting.Rainbow)) return Sighting.Rainbow;
         if (Eligible(Sighting.Balloon)) return Sighting.Balloon;
@@ -116,11 +118,18 @@ internal sealed class SkyEvents
             var choice = Choose(openSky, nearReeds);
             if (choice == Sighting.None || (choice == previous && now - previousTime is >= 0 and < 172800)) return;
             Begin(choice);
+            if (choice == Sighting.Triangle) return;
             try { File.WriteAllText(history, $"{Kind} {now}"); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             return;
         }
 
+        // A sky change removes the whole formation on this frame, even at dawn.
+        if (Kind == Sighting.Triangle && (!playing || !Eligible(Kind)))
+        {
+            Kind = Sighting.None;
+            return;
+        }
         Age += dt;
         if (ending > 0 || !Eligible(Kind)) ending += dt;
         if (Age >= Duration || ending >= 4) Kind = Sighting.None;
@@ -136,6 +145,7 @@ internal sealed class SkyEvents
             Sighting.Aurora => 210,
             Sighting.Rainbow => 110,
             Sighting.Fireflies => 150,
+            Sighting.Triangle => 7,
             Sighting.Star => 1,
             _ => 200
         };
@@ -155,7 +165,7 @@ internal sealed class SkyEvents
         {
             if (Kind == Sighting.None) return 0;
             if (Kind is Sighting.Star or Sighting.Shower) return ending > 0 ? 0 : 1;
-            double seconds = Kind switch { Sighting.Aurora => 45, Sighting.Fireflies => 24, _ => 10 };
+            double seconds = Kind switch { Sighting.Triangle => .48, Sighting.Aurora => 45, Sighting.Fireflies => 24, _ => 10 };
             double t = Min(1 - ending / 4, Min(Age, Duration - Age) / seconds);
             return (float)(t * t * (3 - 2 * t));
         }

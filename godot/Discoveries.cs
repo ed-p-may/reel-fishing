@@ -4,7 +4,7 @@ using static System.Math;
 
 public readonly record struct DiscoverySite(string Name, double X, double Y, double Z, double Angle)
 {
-    public bool Unmarked => Name is "Toilet" or "Booth" or "Gnome" or "Diver";
+    public bool Unmarked => Name is "Toilet" or "Booth" or "Gnome" or "Diver" or "Foundation";
 }
 
 public sealed class Discoveries
@@ -47,6 +47,7 @@ public sealed class Discoveries
         ("Booth", -356, 260, 0, .052),
         ("Gnome", 116, 516, 0, .031),
         ("Diver", 108, 584, 0, .041),
+        ("Foundation", 304, -552, 0, 0),
     ];
 
     private readonly List<Box> boxes = [];
@@ -75,6 +76,21 @@ public sealed class Discoveries
                 Solid(-4.1, 0, 2.55, 4.26, 4.86);
                 Solid(4.1, 0, 2.55, 4.26, 4.86);
                 Solid(0, 0, 4.6, 3.04, 5.55, 3.66);
+            }
+            else if (name == "Foundation")
+            {
+                // No overhead slabs. The breaks in the masonry line up with the front stairs.
+                foreach (int side in new[] { -1, 1 })
+                {
+                    Solid(side * 4, 0, .30, 3.65, .68);
+                    Solid(side * 2.37, 3.42, 1.34, .27, .68);
+                    Solid(side * 2.37, -3.42, 1.34, .27, .68);
+                }
+                Solid(0, 4.18, .91, .66, .59);
+                Solid(2.9, -2.4, .59, .51, 3.35);
+                Solid(-2.65, -1.94, .44, .93, .62);
+                Solid(1.69, .63, .53, 1.41, 1.04);
+                Solid(-1.64, 6.55, .25, .55, 1.64);
             }
             else boxes.Add(ModelBounds(lake, site));
             if (name == "Booth") Booth = site;
@@ -162,11 +178,12 @@ public sealed class Discoveries
                 "Booth" => (.52, 1.15),
                 "Gnome" => (.29, .56),
                 "Diver" => (.21, .27),
+                "Foundation" => (4.3, 7.1),
                 _ => (0d, 0d),
             };
             if (width == 0) continue;
             double dx = x - site.X, dz = z - site.Z;
-            if (Abs(dx) > 4 + radius || Abs(dz) > 4 + radius) continue;
+            if (Abs(dx) > 8 + radius || Abs(dz) > 8 + radius) continue;
             double c = Cos(site.Angle), s = Sin(site.Angle);
             if (Abs(dx * c - dz * s) < width + .27 + radius &&
                 Abs(dx * s + dz * c) < length + .21 + radius) return true;
