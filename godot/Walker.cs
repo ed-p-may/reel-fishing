@@ -81,7 +81,7 @@ public sealed class Walker(Lake lake, Casting cast, Shore? shore = null)
         var start = lake.RampStart;
         Ride(start.X, start.Z, start.Feet);
         Yaw = SwimHeading = start.Yaw;
-        Swim = new Swimmer();
+        Swim = new Swimmer { Scuba = Swim.Scuba };
         Stamina = 20;
         Resting = Phase = 0;
         contact = 0;
@@ -114,7 +114,7 @@ public sealed class Walker(Lake lake, Casting cast, Shore? shore = null)
         sprint &= forward > 0 && Swim.Water == 0;
         double scale = Swim.Speed(jog, sprint) / Max(1, length);
         double heading = Swim.Swimming ? Yaw + orbit : Yaw;
-        double s = Sin(heading), c = Cos(heading), response = length > 0 ? 11 : 19;
+        double s = Sin(heading), c = Cos(heading), response = length > 0 ? 11 : Swim.Scuba && Swim.Swimming ? 4 : 19;
         vx = Approach(vx, (forward * s + side * c) * scale, response, dt);
         vz = Approach(vz, (side * s - forward * c) * scale, response, dt);
         double ahead = vx * s - vz * c;

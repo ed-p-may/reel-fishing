@@ -18,6 +18,7 @@ public sealed class LakeView
         water = Material("Water"), below = Material("Dive"), drops = Material("Shower");
     private readonly ShaderMaterial[] lighting;
     private readonly Shoreline shore;
+    internal DiveShed Shed => shore.Shed;
     private readonly HiddenPlaces places;
     private int month;
     private DiveWorld? world;

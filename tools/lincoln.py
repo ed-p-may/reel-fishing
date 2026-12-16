@@ -2098,6 +2098,10 @@ def _build_scene():
     hair_full, hair_under = prepare_short02_hair(hair_full, bm_obj, brows, rig)
     boots = build_boots(bm_obj, rig)
 
+    sys.path.insert(0, str(ROOT / "tools"))
+    import lincoln_scuba
+    lincoln_scuba.build(bm_obj, rig, duplicate_body_subset, transfer_weights_and_bind)
+
     # 8. Strip covered torso & leg skin polygons on Lincoln_Body so skin never clips through clothes
     bm_skin = bmesh.new()
     bm_skin.from_mesh(bm_obj.data)
@@ -2195,7 +2199,7 @@ def _build_scene():
     )
 
     # Keep alternate outfits and hats available in the Outliner while showing winter Lincoln + full hair by default
-    for hide_name in ("Beanie_Winter", "Cap_Summer", "Hair_UnderHat", "Hoodie_Summer", "Pants_Summer"):
+    for hide_name in ("DiveSuit", "DivePack", "DiveDry", "DiveWet", "Beanie_Winter", "Cap_Summer", "Hair_UnderHat", "Hoodie_Summer", "Pants_Summer"):
         if hide_name in bpy.data.objects:
             bpy.data.objects[hide_name].hide_set(True)
             bpy.data.objects[hide_name].hide_render = True

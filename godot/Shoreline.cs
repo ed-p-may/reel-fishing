@@ -13,6 +13,7 @@ public sealed class Shoreline
     private readonly List<ShaderMaterial> waterline = new();
     private readonly List<(ShaderMaterial Mat, Texture2D Summer, Texture2D Winter)> deciduous = new();
     private readonly Grove grove;
+    internal DiveShed Shed { get; }
     private int month;
     public IEnumerable<ShaderMaterial> Materials => materials.Values;
 
@@ -102,6 +103,9 @@ public sealed class Shoreline
             node.Buffer = transforms;
         }
         if (data.BaseStream.ReadByte() != -1) throw new InvalidDataException("Unexpected extra scenery records");
+        var shed = new ShaderMaterial { Shader = shader };
+        materials.Add(("shed", 0), shed);
+        Shed = new DiveShed(root, lake, shed);
         foreach (var (kind, mesh, style) in new[] { ("cobble", Cobble(), 8), ("rush", Rush(), 14) })
         {
             var mat = new ShaderMaterial { Shader = shader };

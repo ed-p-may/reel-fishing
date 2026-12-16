@@ -112,6 +112,31 @@ internal static class ShoreChecks
             var target = route.Offset(d-2+cast.Range);
             Check(cast.State == CastState.Flight && lake.Depth(target.X,target.Z) > 0, "Access cast missed water");
         }
+        var beach = lake.BeachStart;
+        var diver = new Walker(lake, new Casting(lake), shore);
+        diver.Ride(beach.X, beach.Z, beach.Feet);
+        foreach (var target in new[] { (Shore.ShedX, 960), (Shore.ShedX, Shore.ShedZ) })
+        {
+            diver.Yaw = Atan2(target.Item1 - diver.X, diver.Z - target.Item2);
+            for (int i = 0; i < 600 && double.Hypot(diver.X-target.Item1, diver.Z-target.Item2) > .1; i++)
+                diver.Tick(1d/60, 1, 0, false, false);
+        }
+        Check(Shore.AtDiveShed(diver.X, diver.Z) && diver.Z < Shore.ShedZ && diver.Feet > 0,
+            "Cannot reach the dive shed from the beach");
+        Check(!Shore.AtDiveShed(Shore.ShedX, Shore.ShedZ + 2.7), "Dive gear reachable behind shed");
+
+        Check(!Shore.AtDiveShed(Shore.ShedX + 1.1, Shore.ShedZ - .5), "Door prompt at side wall");
+        var door = new ShedDoor();
+        Check(!door.Open && door.Hint == "Open door", "The doorway gives away the discovery");
+        door.Push();
+        door.Tick(.35f, true);
+        door.Push();
+        Check(!door.Open && door.Hint == "", "Second press skips door swing");
+        door.Tick(.5f, true);
+        Check(door.Open && door.Hint == "Take scuba kit", "Open door should offer the kit");
+        door.Tick(1.2f, false);
+        Check(!door.Open && door.Progress == 0 && door.Hint == "Open door", "Door stays open after leaving");
+
         // Walk into the launch shed from the drive. Reversing clears it.
         var walker = new Walker(lake, new Casting(lake), shore) { Yaw = ramp.Yaw + PI/2 };
         var approach = ramp.Offset(-23, 6);

@@ -222,6 +222,7 @@ public sealed partial class Angler
         {
             var src = mesh.Mesh.SurfaceGetMaterial(s) as StandardMaterial3D;
             string mname = src?.ResourceName ?? "";
+            if (mname.Contains("Sea glass")) continue; // Preserve the translucent glTF lenses.
             var toon = new ShaderMaterial { Shader = ToonShader };
             Texture2D tex = src?.AlbedoTexture ?? whiteTex;
             Color baseCol = src != null ? new(src.AlbedoColor.R, src.AlbedoColor.G, src.AlbedoColor.B, 1f) : Colors.White;
@@ -362,6 +363,14 @@ public sealed partial class Angler
                 toon.SetShaderParameter("sky_bounce_strength", 0.22f);
             }
 
+            if (name.StartsWith("Dive", StringComparison.Ordinal))
+            {
+                toon.SetShaderParameter("shadow_lift", .027f);
+                toon.SetShaderParameter("night_fill", .08f);
+                toon.SetShaderParameter("rim_strength", .14f);
+                toon.SetShaderParameter("spec_strength", mname.Contains("Stainless") ? .64f :
+                    mname.Contains("Marigold") ? .32f : .08f);
+            }
             mesh.SetSurfaceOverrideMaterial(s, toon);
             materials.Add(toon);
             if (isFabric && !mname.Contains("Metal")) fabric.Add(toon);
@@ -442,21 +451,25 @@ public sealed partial class Angler
         }
     }
 
-    public void ToggleHat() { hat = !hat; Dress(month); }
+    private bool scuba, fins;
+
+    public void ToggleHat() { if (scuba) return; hat = !hat; Dress(month); }
 
     public void Dress(int currentMonth)
     {
         if (currentMonth < 1) currentMonth = 1;
         month = currentMonth;
         bool winter = currentMonth is <= 3 or >= 11;
-        parts["Hoodie_Winter"].Visible = winter;
-        parts["Pants_Winter"].Visible = winter;
-        parts["Hoodie_Summer"].Visible = !winter;
-        parts["Pants_Summer"].Visible = !winter;
-        parts["Beanie_Winter"].Visible = hat && winter;
-        parts["Cap_Summer"].Visible = hat && !winter;
-        parts["Hair_UnderHat"].Visible = hat;
-        parts["Hair_Full"].Visible = !hat;
+        parts["DiveSuit"].Visible = parts["DivePack"].Visible = scuba;
+        parts["DiveDry"].Visible = scuba && !fins;
+        parts["DiveWet"].Visible = scuba && fins;
+        parts["Boots"].Visible = !scuba;
+        parts["Hoodie_Winter"].Visible = parts["Pants_Winter"].Visible = !scuba && winter;
+        parts["Hoodie_Summer"].Visible = parts["Pants_Summer"].Visible = !scuba && !winter;
+        parts["Beanie_Winter"].Visible = !scuba && hat && winter;
+        parts["Cap_Summer"].Visible = !scuba && hat && !winter;
+        parts["Hair_UnderHat"].Visible = !scuba && hat;
+        parts["Hair_Full"].Visible = scuba || !hat;
     }
 
     public Vector3 Grip { get; private set; }
@@ -465,6 +478,13 @@ public sealed partial class Angler
 
     public void Frame(Walker w, Casting sim, float dt, float t, bool lift, Landing? landing, Rowing rowing, bool duck = false)
     {
+        bool swimmingKit = w.Swim.Scuba && (w.Swim.Swimming || rowing.Boat.DeepLanding && rowing.Boat.Progress > .5);
+        if (scuba != w.Swim.Scuba || fins != swimmingKit)
+        {
+            scuba = w.Swim.Scuba;
+            fins = swimmingKit;
+            Dress(month);
+        }
         WetClothing((float)w.Swim.Wet);
         Waterline(w.Swim.Water > .15);
         var boat = rowing.Boat;
@@ -555,7 +575,7 @@ public sealed partial class Angler
 
         // 5. Rod, crank, rowing & fish-hold hand targets (in unit-scale metric body space)
         var rod = tackle.Rod;
-        rod.Visible = drive < .25f && !rowing.PickingUpBlades &&
+        rod.Visible = !scuba && drive < .25f && !rowing.PickingUpBlades &&
             (transition >= 1 || sim.State != CastState.Idle);
         // Lead with the elbow. The wrist follows an oval, lifting on the
         // forward stroke and passing lower on its way back past the hip.
@@ -613,6 +633,13 @@ public sealed partial class Angler
             -.127f - .152f * run + (.383f - .136f * run + .084f * sprint) * stride), carry);
         left = left.Lerp(Scaled(-.204f, 1.03f + .511f * raised + wade * (.6f - .36f * raised) - .082f * lower + .008f * raised * Sin(t * 2.28f),
             -.596f - .084f * lower - .041f * raised), reach);
+        if (scuba && !duck)
+        {
+            float armSwing = stride * (.15f + .12f * run);
+            left = new(-.29f, .94f + .18f * seat, -.12f - armSwing - .2f * seat);
+            right = new(.29f, .94f + .18f * seat, -.12f + armSwing - .2f * seat);
+            hand = grip = Rotate(-1.24f, 0);
+        }
         if (drive > 0)
         {
             RowHand(0, rowing, ref left, ref hand);

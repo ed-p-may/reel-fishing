@@ -75,7 +75,7 @@ public sealed partial class Fishing
         seat.OffsetRight = seat.OffsetLeft + 130;
         jump.OffsetTop = seat.OffsetTop = compact ? -172 : -122;
         jump.OffsetBottom = seat.OffsetBottom = jump.OffsetTop + 40;
-        retrieve.Visible = available && !cast.Taut;
+        retrieve.Visible = available && !player.Swim.Scuba && !cast.Taut;
         retrieve.Text = "R    " + Casting.Actions[cast.Action] + "    ›";
         liftButton.Visible = available && cast.State == CastState.Fish;
         void Mark(Control item, bool show, double x, double y, double z)

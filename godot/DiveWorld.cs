@@ -13,7 +13,7 @@ public sealed class DiveWorld
     private float peekTime;
     private readonly OmniLight3D treasure;
     private readonly MultiMeshInstance3D motes, breath;
-    private readonly ShaderMaterial motesMaterial;
+    private readonly ShaderMaterial motesMaterial, breathMaterial;
     private float progress;
 
     public DiveWorld(Node3D scene, Lake lake, Walker player, WaterMaps maps, Specimens models)
@@ -73,7 +73,7 @@ public sealed class DiveWorld
         }
         library.Free();
         motes = Particles(scene, 1800, 0, out motesMaterial);
-        breath = Particles(scene, 12, 1, out _);
+        breath = Particles(scene, 12, 1, out breathMaterial);
     }
 
     private static void Prepare(Node3D library)
@@ -165,10 +165,18 @@ public sealed class DiveWorld
             motes.Position = eye.Snapped(Vector3.One * 14);
             motesMaterial.SetShaderParameter("murk", silt);
         }
-        breath.Visible = submerged && player.Swim.Depth > .4 && player.Swim.Phase < .46;
+        breath.Visible = submerged && player.Swim.Depth > .4 && (player.Swim.Scuba || player.Swim.Phase < .46);
         if (breath.Visible)
-            breath.Position = new((float)player.X + .31f * Cos((float)player.SwimHeading),
-                -(float)player.Swim.Depth, (float)player.Z + .31f * Sin((float)player.SwimHeading));
+        {
+            float yaw = (float)player.SwimHeading;
+            var right = new Vector3(Cos(yaw), 0, Sin(yaw));
+            var forward = new Vector3(right.Z, 0, -right.X);
+            var head = new Vector3((float)player.X, -(float)player.Swim.Depth, (float)player.Z);
+            breathMaterial.SetShaderParameter("regulator", player.Swim.Scuba);
+            breath.Position = head + right * .31f;
+            if (player.Swim.Scuba)
+                breath.Position += forward * .52f - Vector3.Up * .16f;
+        }
         bed.Update(eye, submerged, month);
     }
 }

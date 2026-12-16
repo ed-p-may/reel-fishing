@@ -3,10 +3,11 @@
 - DATE: 2026-12-15
 - STATUS: Merged to main
 - AUTHOR: Codex, Claude
-- ISSUE: #17, #16, #14, #18
+- ISSUE: #11
 
 | Item | State | Issue | Plan |
 | --- | --- | --- | --- |
+| Town Beach scuba kit | Merged to main | [#11](https://github.com/ed-p-may/reel-fishing/issues/11) | [Character pipeline](../context/CHARACTER-PIPELINE.md#4-cloth-simulated-garments-and-hidden-skin-stripping) |
 | Hidden places and night lights | Merged to main | [#17](https://github.com/ed-p-may/reel-fishing/issues/17), [#16](https://github.com/ed-p-may/reel-fishing/issues/16), [#14](https://github.com/ed-p-may/reel-fishing/issues/14), [#18](https://github.com/ed-p-may/reel-fishing/issues/18) | [Scenery](../context/GRAPHICS.md#hidden-places) |
 | Lake mysteries | Merged to main | [#12](https://github.com/ed-p-may/reel-fishing/issues/12), [#13](https://github.com/ed-p-may/reel-fishing/issues/13), [#15](https://github.com/ed-p-may/reel-fishing/issues/15) | [Encounters](../context/ARCHITECTURE.md#lake-encounters) |
 | Wildlife and drifting duck | Merged to main with six skinned [animal rigs](../context/GRAPHICS.md#animal-rigs) | [#38](https://github.com/ed-p-may/reel-fishing/issues/38), [#24](https://github.com/ed-p-may/reel-fishing/issues/24), [#23](https://github.com/ed-p-may/reel-fishing/issues/23), [#22](https://github.com/ed-p-may/reel-fishing/issues/22), [#21](https://github.com/ed-p-may/reel-fishing/issues/21), [#20](https://github.com/ed-p-may/reel-fishing/issues/20), [#19](https://github.com/ed-p-may/reel-fishing/issues/19) | [Encounters](../context/ARCHITECTURE.md#lake-encounters) |

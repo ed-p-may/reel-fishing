@@ -26,7 +26,7 @@ public sealed partial class Fishing
     private bool DiveHud()
     {
         var swim = player.Swim;
-        air.Visible = swimPower.Visible = reserves.Visible = swim.Swimming && !boat.Transferring;
+        air.Visible = swimPower.Visible = reserves.Visible = !swim.Scuba && swim.Swimming && !boat.Transferring;
         if (!swim.Swimming) return false;
         release.Visible = caption.Visible = tackle.Visible = choose.Visible = power.Visible = false;
         air.Value = swim.Breath;
