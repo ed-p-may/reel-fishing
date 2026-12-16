@@ -2,18 +2,26 @@ using System;
 using System.IO;
 using static System.Math;
 
-internal enum Encounter { None, Snapper, Eagle, Bears, Beaver, Moose, Otter, Duck }
+internal enum Encounter { None, Snapper, Eagle, Bears, Beaver, Moose, Otter, Duck, Sasquatch, Footprint, Humps, Shadow }
 
 // Routes use Dock's along/side coordinates, in metres. Only the viewing
 // direction is borrowed from the camera. A selected route stays in the world.
 internal sealed class Encounters(Random random, string history)
 {
-    private bool spent = random.Next(7) != 0;
+    // One ticket for the group. A miss leaves the ordinary wildlife lottery intact.
+    private readonly bool mystery = random.Next(20) == 19;
+    private readonly bool ordinary = random.Next(7) == 0;
+    private bool ended;
     private double delay = 12 + random.NextDouble() * 20;
     public Encounter Kind { get; private set; }
     public Dock Route { get; private set; }
-    public bool Finished => spent && Kind == Encounter.None;
-    public void End() => Kind = Encounter.None;
+    public bool Finished => ended || (!mystery && !ordinary);
+
+    public void End()
+    {
+        if (Kind != Encounter.None) ended = true;
+        Kind = Encounter.None;
+    }
 
     public static readonly Dock Crossing = new(-354, 826, 7 * PI / 6);
     public static readonly Dock Shelf = new(-452, -36, PI / 2);
@@ -70,10 +78,17 @@ internal sealed class Encounters(Random random, string history)
         distance <= 1.95 && height < 1.45 && idle && !transferring && (!boarding || click);
 
     public void Tick(double dt, Lake lake, WaterMaps maps, Walker p, Rowboat boat, double yaw,
-        int month, double sun, WeatherState weather, long now, bool underwater)
+        int month, double sun, WeatherState weather, long now, bool underwater, bool contours = false)
     {
-        if (spent || dt <= 0 || (delay -= dt) > 0) return;
+        if (Finished || Kind != Encounter.None || dt <= 0 || (delay -= dt) > 0) return;
         delay = 4;
+        if (mystery)
+        {
+            if (!underwater && !contours && !p.Swim.Swimming && !boat.Transferring && sun > .035 &&
+                !weather.Rain && !weather.Snow && month is >= 4 and <= 11)
+                Mystery(lake, p, boat, yaw, weather, now);
+            return;
+        }
         if (sun < .07 || weather.Fog || weather.Snow || weather.Rain || weather.Wind > 14 ||
             boat.Transferring || boat.Speed > .1 || p.Pace > .2) return;
         var look = new Dock(p.X, p.Z, yaw);
@@ -158,14 +173,71 @@ internal sealed class Encounters(Random random, string history)
         else if (duck) Begin(Encounter.Duck, drift, now);
     }
 
+    // The last stride disappears behind
+    // the near evergreen at (-439.66, -209.75). Local +X faces open water.
+    internal static readonly Dock Hemlocks = new(-440.45, -207.85, 0);
+
+    private void Mystery(Lake lake, Walker p, Rowboat boat, double yaw, WeatherState weather, long now)
+    {
+        double dx = p.X - Hemlocks.X, dz = p.Z - Hemlocks.Z;
+        double distance = double.Hypot(dx, dz);
+        if (distance is > 32 and < 91 && dx > .88 * distance &&
+            -dx * Sin(yaw) + dz * Cos(yaw) > .94 * distance && !weather.Fog)
+        {
+            Kind = Encounter.Sasquatch;
+            Route = Hemlocks;
+            return;
+        }
+        if (!boat.Aboard && p.Pace < .3)
+        {
+            var ahead = new Dock(p.X, p.Z, yaw);
+            for (double i = 4; i <= 12; i += .5)
+            {
+                var (x, z) = ahead.Offset(i);
+                if (lake.Grade(x, z) is > .36 and < .57 && lake.Forest(x, z) > .35 &&
+                    !lake.OnDock(x, z) && lake.Height(x, z) > 0)
+                {
+                    Kind = Encounter.Footprint;
+                    Route = new(x, z, yaw);
+                    return;
+                }
+            }
+        }
+        if (weather.Wind <= 4 && Solar.LakeTime(DateTimeOffset.FromUnixTimeSeconds(now)).Hour < 11)
+        {
+            for (int ahead = 26; ahead <= 62; ahead += 9)
+            {
+                var (x, z) = new Dock(p.X, p.Z, yaw).Offset(ahead, -9);
+                var path = new Dock(x, z, yaw + PI / 2);
+                if (!Clear(lake, boat, path, 18, 4, true)) continue;
+                Kind = Encounter.Humps;
+                Route = path;
+                return;
+            }
+        }
+        if (!boat.Aboard || boat.Speed > .38 || Abs(boat.Turn) > .12 || weather.Wind > 10) return;
+        var centre = new Dock(boat.X, boat.Z, boat.Yaw);
+        for (int i = -12; i <= 12; i++)
+            for (int offset = -1; offset <= 2; offset++)
+            {
+                var (x, z) = centre.Offset(offset, i);
+                if (lake.Height(x, z) > -5 || lake.OnDock(x, z)) return;
+            }
+        var start = centre.Offset(.85, -8);
+        Route = new(start.X, start.Z, boat.Yaw + PI / 2);
+        Kind = Encounter.Shadow;
+    }
+
     private void Begin(Encounter kind, Dock route, long now)
     {
-        spent = true;
         try
         {
             if (File.Exists(history) && File.ReadAllText(history).Split(' ') is [var name, var stamp] &&
                 name == kind.ToString() && long.TryParse(stamp, out long last) && now - last is >= 0 and < 172800)
+            {
+                ended = true;
                 return;
+            }
             File.WriteAllText(history, $"{kind} {now}");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }

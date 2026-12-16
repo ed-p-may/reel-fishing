@@ -6,6 +6,7 @@ varying vec3 wn;
 uniform vec2 halfLake;
 uniform bool foggy;
 uniform bool topo;
+uniform vec4 footprint;
 uniform sampler2D bathy : filter_linear, repeat_disable;
 varying vec3 wp;
 void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;wn=NORMAL;}
@@ -147,6 +148,21 @@ void fragment(){
  bed*=1.0-0.22*major*(1.0-smoothstep(1.0,3.4,px));
  bed=mix(bed,vec3(0.91,1.0,0.99),ink*(0.65+0.24*major)*(1.0-smoothstep(0.5,2.0,grad)));
  painted=mix(painted,bed,smoothstep(0.1,2.7,feet)*(1.0-smoothstep(88.0,190.0,dist)));
+ }
+ if(dot(footprint.zw,footprint.zw)>.5){
+  vec2 delta=wp.xz-footprint.xy;
+  vec2 f=footprint.zw;
+  vec2 foot=vec2(dot(delta,vec2(-f.y,f.x)),dot(delta,f));
+  if(length(foot)<.4){
+   float depth=min(length((foot-vec2(.014,-.128))/vec2(.087,.127)),
+                   length((foot-vec2(-.009,.061))/vec2(.124,.137)));
+   for(int i=0;i<5;i++){
+    float toe=float(i);
+    vec2 centre=vec2(-.098+.055*toe,.233-.004*toe*toe);
+    depth=min(depth,length((foot-centre)/vec2(.032-.0027*toe,.043-.004*toe)));
+   }
+   painted*=.51+.57*smoothstep(.77,1.04,depth)-.08*smoothstep(1.04,1.27,depth);
+  }
  }
  ALBEDO=pow(clamp(painted,vec3(0.0),vec3(1.0)),vec3(2.2));
  EMISSION=ALBEDO*(1.-.57*day*(1.-.78*cloud));

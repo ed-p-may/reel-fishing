@@ -5,6 +5,7 @@ using static Godot.Mathf;
 internal sealed class EncounterModel
 {
     public readonly Node3D Body = new();
+    private readonly ShaderMaterial? shadow;
     private readonly Skeleton3D skeleton = null!;
     private readonly int[] feet = new int[4], wings = new int[2], wrists = new int[2];
     private readonly int head, tail, detail;
@@ -40,6 +41,7 @@ internal sealed class EncounterModel
 
     public EncounterModel(Encounter kind)
     {
+        if (kind == Encounter.Footprint) return;
         if (kind == Encounter.Duck)
         {
             Duck();
@@ -56,12 +58,12 @@ internal sealed class EncounterModel
             if (index < 0) throw new System.IO.InvalidDataException($"{kind} is missing {name}");
             return index;
         }
-        head = Bone("Head");
-        if (kind is Encounter.Beaver or Encounter.Otter or Encounter.Snapper) tail = Bone("Tail");
+        if (kind != Encounter.Shadow) head = Bone("Head");
+        if (kind is Encounter.Beaver or Encounter.Otter or Encounter.Snapper or Encounter.Humps or Encounter.Shadow) tail = Bone("Tail");
         if (kind is Encounter.Moose or Encounter.Eagle or Encounter.Snapper) detail = Bone("Detail");
         if (kind == Encounter.Eagle)
             for (int i = 0; i < 2; i++) { wings[i] = Bone($"Wing{i}"); wrists[i] = Bone($"Wrist{i}"); }
-        else
+        else if (kind is not (Encounter.Shadow or Encounter.Humps))
             for (int i = 0; i < 4; i++) feet[i] = Bone($"Foot{i}");
         foreach (MeshInstance3D skin in model.FindChildren("*", "MeshInstance3D", true, false))
         {
@@ -71,6 +73,19 @@ internal sealed class EncounterModel
             material.AlbedoColor = Colors.White;
             material.AlbedoTexture = GD.Load<Texture2D>("res://data/coat.png");
             if (material.AlbedoTexture == null) throw new System.IO.InvalidDataException($"Missing coat texture for {kind}");
+            if (kind == Encounter.Shadow)
+            {
+                skin.Layers = 2;
+                skin.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                shadow = new ShaderMaterial { Shader = GD.Load<Shader>("res://BassShadow.gdshader"), RenderPriority = 1 };
+                skin.MaterialOverride = shadow;
+            }
+            if (kind == Encounter.Humps)
+            {
+                var crest = new ShaderMaterial { Shader = GD.Load<Shader>("res://Crests.gdshader") };
+                crest.SetShaderParameter("coat", material.AlbedoTexture);
+                skin.MaterialOverride = crest;
+            }
             parts.Add(skin);
         }
     }
@@ -81,7 +96,7 @@ internal sealed class EncounterModel
     {
         foreach (var kind in System.Enum.GetValues<Encounter>())
         {
-            if (kind is Encounter.None or Encounter.Duck) continue;
+            if (kind is Encounter.None or Encounter.Duck or Encounter.Footprint) continue;
             var model = new EncounterModel(kind);
             try
             {
@@ -106,6 +121,11 @@ internal sealed class EncounterModel
     public void Head(Vector3 angles) => Rotate(head, angles);
     public void Tail(Vector3 angles) => Rotate(tail, angles);
     public void Wing(int side, float beat, float bend) { Rotate(wings[side], new(0, 0, beat)); Rotate(wrists[side], new(0, 0, bend)); }
+    public void Scull(float beat)
+    {
+        shadow!.SetShaderParameter("beat", beat);
+        Tail(new(0, .44f * Sin(beat - .81f), 0));
+    }
     public void Paw(int leg, float swing) => Rotate(feet[leg], new(swing, 0, 0));
     public Vector3 FootRest(int leg) => skeleton.GetBoneRest(feet[leg]).Origin;
     public void Step(int leg, Vector3 position) => skeleton.SetBonePosePosition(feet[leg], position);

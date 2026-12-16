@@ -59,6 +59,9 @@ uniform vec3 mouthB;
 uniform vec2 hit;
 uniform vec3 animal_wakes[3];
 uniform vec2 animal_course;
+uniform vec4 swell;
+uniform vec4 passing_body;
+uniform float passing_strength;
 uniform vec3 wildlife_ring = vec3(0.,0.,-10.);
 uniform vec2 heading;
 uniform vec3 lineEntry;
@@ -166,6 +169,14 @@ void fragment(){
    foam+=crest*(.22+.38*value_noise(p*11.-time*2.));
   }
  }
+ if(swell.w>0.){
+  vec2 delta=p-swell.xy;
+  float d=length(delta);
+  float front=d-swell.z;
+  float pulse=exp(-abs(front)*1.46)*swell.w;
+  slope+=delta/(.1+d)*.32*sin(front*9.)*pulse;
+  foam+=.27*pulse;
+ }
  float since=time-wildlife_ring.z;
 
  if(since>=0.0 && since<1.5){
@@ -254,6 +265,14 @@ void fragment(){
  float contact=smoothstep(0.22,0.45,shallow+0.08*(bubbles-0.5)+0.061*(b-0.84));
  float film=0.22+0.28*fres+0.32*foam+0.18*bubbles;
  opacity=mix(opacity,film*(0.046+0.954*contact),shallows*(1.0-smoothstep(16.0,34.0,dist)));
+ if(passing_strength>0. && !topo){
+  vec2 delta=p-passing_body.xy+.34*slope;
+  vec2 axis=passing_body.zw;
+  vec2 local=vec2(dot(delta,axis),dot(delta,vec2(-axis.y,axis.x)));
+  float shade=1.-smoothstep(.45,1.23,length(local/vec2(2.96,.97))+.22*(b-.8));
+  col*=1.-.38*shade*passing_strength;
+  opacity*=1.-.09*shade*passing_strength;
+ }
  if(topo) opacity=mix(0.19+0.08*fres,opacity,smoothstep(75.0,180.0,dist));
  ALBEDO=pow(clamp(col,vec3(0.0),vec3(1.0)),vec3(2.2)); ALPHA=opacity;
 }

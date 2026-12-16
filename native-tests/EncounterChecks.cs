@@ -4,9 +4,14 @@ using System.Linq;
 
 internal static class EncounterChecks
 {
-    private sealed class Rolls(int choice = 0, bool miss = false) : Random
+    private sealed class Rolls(int choice = 0, bool miss = false, bool mystery = false) : Random
     {
-        public override int Next(int maxValue) => maxValue == 7 ? (miss ? 1 : 0) : choice;
+        public override int Next(int maxValue) => maxValue switch
+        {
+            20 => mystery ? 19 : 0,
+            7 => miss ? 1 : 0,
+            _ => choice
+        };
         public override double NextDouble() => .5;
     }
 
@@ -41,6 +46,46 @@ internal static class EncounterChecks
         try
         {
             Check(new Encounters(new Rolls(miss: true), history).Finished, "Quiet outing");
+            long morning = new DateTimeOffset(2026, 7, 14, 8, 0, 0, TimeSpan.FromHours(-4)).ToUnixTimeSeconds();
+            Encounters Secret(double yaw, long when, double wind = 2)
+            {
+                var ticket = new Encounters(new Rolls(miss: true, mystery: true), history);
+                ticket.Tick(35, lake, maps, player, boat, yaw, 7, .32, clear with { Wind = wind }, when, false);
+                return ticket;
+            }
+            var bank = Encounters.Hemlocks;
+            player.Ride(bank.X + 43, bank.Z, 0);
+            Check(Secret(-Math.PI / 2, morning).Kind == Encounter.Sasquatch, "Distant evergreen gap");
+            player.Ride(bank.X + 14, bank.Z, 0);
+            Check(Secret(-Math.PI / 2, morning).Kind != Encounter.Sasquatch, "No close view");
+            player.Ride(bank.X - 3.3, bank.Z + 1.1, 1);
+            Check(Secret(Math.PI / 2, morning).Kind == Encounter.Footprint, "Separate wooded mud clue");
+            var tip = lake.Docks[0].Offset(10);
+            player.Ride(tip.X, tip.Z, .52);
+            Check(Secret(lake.Docks[0].Yaw, morning).Kind == Encounter.Humps, "Open water beyond dock");
+            player.Ride(0, 0, 0);
+            var arcs = Secret(0, morning);
+            Check(arcs.Kind == Encounter.Humps && Secret(0, morning, 7).Kind == Encounter.None &&
+                Secret(0, morning + 21600).Kind == Encounter.None, "Deep calm morning only");
+            arcs.End();
+            Check(arcs.Finished, "No repeat");
+            var row = boat.Fleet.First(b => b.Spec.Kind == "Row");
+            var berth = (row.X, row.Z, row.Yaw);
+            row.X = row.Z = row.Yaw = 0;
+            boat.Transfer();
+            for (int i = 0; i < 240 && boat.Transferring; i++) boat.Tick(1d / 60, 0, 0, false, 7);
+            Check(boat.Aboard && Secret(0, morning + 21600).Kind == Encounter.Shadow, "Deep drift");
+            var held = new Encounters(new Rolls(mystery: true), history);
+            foreach (var (dive, chart) in new[] { (true, false), (false, true) })
+            {
+                held.Tick(35, lake, maps, player, boat, 0, 7, .32, clear, morning, dive, chart);
+                Check(held.Kind == Encounter.None && !held.Finished, "Wait for an unobstructed surface view");
+            }
+            held.Tick(5, lake, maps, player, boat, 0, 7, .32, clear, morning, false);
+            Check(held.Kind == Encounter.Humps && File.ReadAllText(history) == "", "One shared draw, no mystery save");
+            boat.LeaveForTravel();
+            (row.X, row.Z, row.Yaw) = berth;
+            player.Ride(lake.DockStart.X, lake.DockStart.Z, .52);
             var dock = lake.Docks[0];
             var dockVisit = Try(dock.Yaw);
             Check(dockVisit.Kind == Encounter.Otter, "Empty sunny end");
@@ -96,7 +141,7 @@ internal static class EncounterChecks
                     last = y;
                 }
             }
-            Console.WriteLine("Seven encounters, routes, boarding priority and cooldown passed.");
+            Console.WriteLine("Seven encounters, three mysteries, routes, boarding priority and cooldown passed.");
         }
         finally { File.Delete(history); }
     }
