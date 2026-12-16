@@ -47,6 +47,7 @@ public sealed partial class Fishing
     private Node3D? jaw;
     private FishMotion? fishMotion;
     private MeshInstance3D[] fishParts = [];
+    internal bool SkyAvailable => Active && !Inspecting && !EncounterSeen && !wildlife.Visited && !sharkSeen && cast.State == CastState.Idle;
     internal bool EncounterSeen { get; private set; }
     public bool Inspecting => inspectingDuck || landing != null || Paused;
     private float pitch = .15f, zoom = 3.32f, orbit, viewLift, castView, time, lastForward = -1, notice;
@@ -365,7 +366,7 @@ public sealed partial class Fishing
     public void Scenery(double delta)
     {
         visitors.Frame(delta, camera.Position);
-        if (!EncounterSeen)
+        if (!EncounterSeen && !view.Sights.FormationSeen)
         {
             DeepGlimpse((float)Math.Min(delta, .1));
             sharkSeen |= shark.Visible;
@@ -468,7 +469,7 @@ public sealed partial class Fishing
             encounters.Frame(dt, player, boat, month, altitude, visitorWeather!);
             EncounterSeen |= encounters.Active;
         }
-        if (!EncounterSeen && !wildlife.Finished)
+        if (!EncounterSeen && !view.Sights.FormationSeen && !wildlife.Finished)
         {
             bool moving = held.Contains(Key.W) || held.Contains(Key.A) || held.Contains(Key.S) ||
                 held.Contains(Key.D) || held.Contains(Key.Left) || held.Contains(Key.Right);
@@ -512,6 +513,21 @@ public sealed partial class Fishing
             gaze + Tan(Max(-.22f, pitch)) * zoom + .21f * craftView + viewLift * 5.3f);
         var look = eye - basis.Z * (back + viewLift * 3.7f);
         look.Y = gaze - .19f * (float)player.Run + .71f * castView - 1.15f * narrow;
+        if (Lake.NearCamp(player.X, player.Z))
+        {
+            // Keep the camera on Lincoln's side of the walls and below the rafters.
+            var focus = new Vector3((float)player.X, gaze, (float)player.Z);
+            var (u, v) = lake.BunkLocal(player.X, player.Z);
+            if (System.Array.Exists(Lake.CabinOffsets, dx => System.Math.Abs(u - dx) < 3.2) && System.Math.Abs(v) < 3.5)
+                eye.Y = Min(eye.Y, (float)Lake.BunkFloor + 2.45f);
+            for (float d = .18f; d < back; d += .12f)
+            {
+                var sample = focus.Lerp(eye, d / back);
+                if (!lake.CabinSolid(sample.X, sample.Z)) continue;
+                eye = focus.Lerp(eye, (d - .12f) / back);
+                break;
+            }
+        }
         camera.Position = eye;
         camera.LookAt(look);
         if (pitch < -.22f) camera.RotateObjectLocal(Vector3.Right, -.22f - pitch);

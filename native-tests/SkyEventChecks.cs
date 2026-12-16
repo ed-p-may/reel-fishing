@@ -94,6 +94,34 @@ internal static class SkyEventChecks
         events.Tick(1, true, true, false);
         Check(events.Finished, "Short trail cannot replay");
 
+        var rareNight = nights.First(t => Draw(t) == Sighting.Triangle);
+        var saved = File.Exists(path) ? File.ReadAllText(path) : null;
+        events = New(1);
+        Wait(rareNight, clear with { Fog = true });
+        Wait(rareNight, clear with { Cloud = .4 });
+        Wait(rareNight, clear, open: false);
+        Wait(rareNight, clear with { Rain = true });
+        var twilight = rareNight;
+        while (Solar.At(twilight).Sun.Altitude < -Math.PI / 10) twilight = twilight.AddMinutes(-1);
+        Wait(twilight, clear);
+        None("Triangle waits for a clear view");
+        Wait(rareNight, clear);
+        Check(events.Kind == Sighting.Triangle && events.Duration == 7, "One formation on a rare night");
+        var dawn = rareNight;
+        while (Solar.At(dawn).Sun.Altitude < -Math.PI / 10) dawn = dawn.AddMinutes(1);
+        events.Observe(dawn.AddMinutes(-1), Solar.At(dawn.AddMinutes(-1)), clear);
+        events.Tick(.8, true, true, false);
+        Check(events.Strength > 0, "Visible before astronomical twilight");
+        events.Observe(dawn, Solar.At(dawn), clear);
+        events.Tick(.016, true, true, false);
+        Check(events.Finished && events.Strength == 0 && (File.Exists(path) ? File.ReadAllText(path) : null) == saved,
+            "First twilight frame clears all lights without saving");
+        events = New(1);
+        Wait(twilight.AddMinutes(1), clear);
+        Check(events.Kind == Sighting.Triangle, "Eligible just after dusk");
+        events.Tick(7, true, true, false);
+        Wait(rareNight, clear);
+        Check(events.Finished && events.Strength == 0, "Formation leaves together without a repeat");
         foreach (var kind in new[] { Sighting.Shower, Sighting.Aurora })
         {
             var t = nights.First(t => Draw(t) == kind && Solar.At(t).MoonStrength < .18);

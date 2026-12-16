@@ -77,7 +77,27 @@ public sealed class Shoreline
                 continue;
             }
             var transforms = Read<float>(data, 16 * count);
-            if (kind == "tree") grove.Plant(id, transforms);
+            if (kind == "tree")
+            {
+                // Cull once before both the billboard and close grove consume this batch.
+                int kept = 0;
+                for (int i = 0; i < transforms.Length; i += 16)
+                {
+                    float x = transforms[i+3], z = transforms[i+11];
+                    if (Lake.NearCamp(x, z))
+                    {
+                        var (u, v) = lake.BunkLocal(x, z);
+                        if (u is > -14 and < 5 && v is > -7 and < 6) continue;
+                        if (Math.Abs(u) < 3 && v is > -12 and <= -7) continue;
+                    }
+                    if (kept != i) Array.Copy(transforms, i, transforms, kept, 16);
+                    kept += 16;
+                }
+                if (kept == 0) continue;
+                Array.Resize(ref transforms, kept);
+                count = kept / 16;
+                grove.Plant(id, transforms);
+            }
             var node = Add(kind, mesh, mat, count);
             node.Buffer = transforms;
         }

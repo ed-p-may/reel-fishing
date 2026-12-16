@@ -18,6 +18,7 @@ public sealed class LakeView
         water = Material("Water"), below = Material("Dive"), drops = Material("Shower");
     private readonly ShaderMaterial[] lighting;
     private readonly Shoreline shore;
+    private readonly HiddenPlaces places;
     private int month;
     private DiveWorld? world;
     private Walker diver = null!;
@@ -34,6 +35,7 @@ public sealed class LakeView
         Sights = new SkyShow(scene, camera, lake, sky);
         maps = new WaterMaps(lake);
         shore = new Shoreline(scene, lake, paint, ground, data);
+        places = new HiddenPlaces(scene, lake);
         lighting = [ground, sky, water, below, .. shore.Materials];
         void Add(Mesh mesh, ShaderMaterial shader, uint layer, out MeshInstance3D node)
         {
@@ -120,6 +122,7 @@ public sealed class LakeView
         }
         static Vector3 Direction(SkyVector v) => new((float)v.X, (float)v.Y, (float)v.Z);
         float altitude = (float)state.Sun.Altitude;
+        places.Season(month, altitude);
         float wind = Mathf.Clamp(.18f + (float)weather.Wind / 9, .18f, 2.2f);
         foreach (var material in lighting)
         {
@@ -251,6 +254,7 @@ public sealed class LakeView
         bool wet = WaterMaps.Submerged(p.X, p.Y, p.Z);
         ground.SetShaderParameter("time", (float)time);
         shore.Frame(p, wet, (float)time);
+        places.Frame(p);
         world?.Frame(p, wet, month, (float)delta);
         if (world != null)
         {

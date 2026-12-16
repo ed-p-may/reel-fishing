@@ -22,6 +22,11 @@ public sealed class DiveWorld
         this.maps = maps;
         bed = new Benthos(scene, lake, player.Finds, maps);
         var library = GD.Load<PackedScene>("res://data/relics.glb").Instantiate<Node3D>();
+        var places = GD.Load<PackedScene>("res://data/places.glb").Instantiate<Node3D>();
+        var ruin = places.GetNode<Node3D>("Foundation");
+        places.RemoveChild(ruin);
+        library.AddChild(ruin);
+        places.Free();
         Prepare(library);
         var ship = (Node3D)library.GetNode<Node3D>("Wreck").Duplicate();
         var chest = (Node3D)library.GetNode<Node3D>("Treasure").Duplicate();
@@ -43,6 +48,7 @@ public sealed class DiveWorld
             item.Visible = false;
             item.Position = new((float)x, (float)y, (float)z);
             if (wreck) item.Basis = Basis.FromEuler(new(.051f, 0, -.195f), EulerOrder.Xyz);
+            else if (name == "Foundation") item.Rotation = Vector3.Zero;
             else if (cave)
             {
                 item.AddChild(new OmniLight3D { Position = new(0, 2.3f, 0), OmniRange = 5.5f, LightEnergy = .72f,
@@ -95,7 +101,7 @@ public sealed class DiveWorld
                     finish.SetShaderParameter("glaze", name == "Glaze");
                     finish.SetShaderParameter("wood", name is "Timber" or "Lacquer" or "Moulding");
                     finish.SetShaderParameter("patina", name switch {
-                        "Glaze" => .68f,
+                        "Foundation" => .7f, "Glaze" => .68f,
                         "GneissRock" or "RootBark" or "Patina" => 1f, "Coachwork" or "Rubber" or "Alloy" => .49f, _ => 0f });
                     finish.SetShaderParameter("glow", name switch {
                         "Glimmer" or "Fungus" or "Lamplight" => .64f, "Jewel" or "Doubloons" or "Prism" => .23f, _ => 0f });

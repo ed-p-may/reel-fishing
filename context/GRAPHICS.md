@@ -78,3 +78,9 @@ On the original machine, open `_private/graphics-review/snowmobile-2026-12-13/co
 The source was 1200 × 740 and the CLI result was 1248 × 832 despite instructions to preserve the frame. Both redraws kept the sled recognizable and gave the skis and track more convincing contact with the bed. They separated clear glass, faded paint, rubber and metal. They differed in damage and light shafts. Pixel differences against either redraw would confound surface changes with reframing.
 
 At the time of the study, [the exporter](../tools/relics.py) grouped finishes into Patina and Glimmer and [the runtime](../godot/DiveWorld.cs) gave most vehicle parts one patina. The later sled upgrade separates those finishes. Use the pilot image to judge contact, scale and material contrast. Compare the two in-game sites for regional haze and check the top of the saddle from behind.
+
+## Hidden places
+
+[HiddenPlaces.cs](../godot/HiddenPlaces.cs) places the flyer and fictional camp relative to the ramp and an existing pier. The picture in `data/bronco-memory.png` is a dry-land render of the same Bronco in the relic library. Keep the lettering on the board and check it at walking height. The canoe rack stays when the boats come out of storage in June and when they return to storage in September.
+
+Keep cabin openings, bunks and steps in [places.py](../tools/places.py) aligned with Lake.BunkLocal, Walker.Floor and the chase camera. Check entry and exit from the pier and the top bunk in daylight. DiveWorld takes the foundation from the same library and applies the submerged relic shader. Its collision boxes in Discoveries leave the roof open for automatic ascent. Keep all three sites unmarked.

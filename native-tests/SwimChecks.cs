@@ -185,7 +185,7 @@ internal static class SwimChecks
     {
         (int X, int Z)[] locations = [(-160, -82), (-419, -729), (-87, 831), (404, -383),
             (-433, -731), (-113, 882), (506, -460), (-260, 812), (22, -901),
-            (-440, -740), (-356, 260), (116, 516), (108, 584)];
+            (-440, -740), (-356, 260), (116, 516), (108, 584), (304, -552)];
         var depths = new Dictionary<(double, double), double>();
         foreach (var (x, z) in locations) depths[(x, z)] = -lake.Height(x, z);
         var diver = new Walker(lake, new Casting(lake));
@@ -195,7 +195,25 @@ internal static class SwimChecks
         {
             var (name, x, y, z, _) = site;
             double bed = depths[(x, z)];
-            if (name is "Grotto" or "Rootwood" or "Icefall")
+            if (name == "Foundation")
+            {
+                unmarked++;
+                Check(site.Unmarked && finds.Occupied(x, z) && !finds.Occupied(x + 6, z), "Unmarked house footprint");
+                Check(finds.Obscured(x, y + 2, z - 2.4, x + 4, y + 2, z - 2.4), "Solid brick chimney");
+                Place(diver, x, z + 9);
+                diver.Yaw = 0;
+                Hold(diver, 4, 1, .96);
+                Hold(diver, 10, 1, 0);
+                Check(diver.Z < z - 4 && diver.Swim.Depth > 2 && diver.Swim.Breath > 3, "House in one breath");
+                Hold(diver, 9, 0, 0);
+                Check(diver.Swim.Depth == 0 && diver.Swim.Recovering, "Automatic ascent past back wall");
+                Place(diver, lake.RampStart.X, lake.RampStart.Z);
+                Place(diver, x, z, 3.2);
+                Hold(diver, 22, 0, 0);
+                Check(diver.Swim.Depth == 0 && diver.Swim.Recovering, "Open roof escape");
+                Place(diver, lake.RampStart.X, lake.RampStart.Z);
+            }
+            else if (name is "Grotto" or "Rootwood" or "Icefall")
             {
                 caveCount++;
                 Check(y == -bed, $"{name} origin follows the original survey");
@@ -244,7 +262,7 @@ internal static class SwimChecks
             Check(lake.Depth(x, z) == bed / .3048 && lake.Height(x, z) == -bed,
                 $"{name} collision changes the original survey");
         }
-        Check(caveCount == 3 && vehicleCount == 5 && unmarked == 4 && Abs(lake.Height(-160, -82) + 15.69) < 1e-6, "Discovery inventory and wreck sounding");
+        Check(caveCount == 3 && vehicleCount == 5 && unmarked == 5 && Abs(lake.Height(-160, -82) + 15.69) < 1e-6, "Discovery inventory and wreck sounding");
 
         Place(diver, -146, -82.8);
         diver.Yaw = -PI / 2;

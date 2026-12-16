@@ -5,6 +5,7 @@ using static Godot.Mathf;
 internal sealed class SkyShow(Node3D scene, Camera3D camera, Lake lake, ShaderMaterial sky)
 {
     private readonly SkyEvents events = new(new System.Random(), ProjectSettings.GlobalizePath("user://last-sighting.txt"));
+    public bool FormationSeen { get; private set; }
     public bool Claimed { get; private set; }
     private Sighting active;
     private Vector3 radiant, across, flight, center;
@@ -43,12 +44,18 @@ internal sealed class SkyShow(Node3D scene, Camera3D camera, Lake lake, ShaderMa
                     swarm = Horizon.Fireflies(lake);
                     scene.AddChild(swarm);
                     break;
+                case Sighting.Triangle:
+                    FormationSeen = true;
+                    radiant = SkyRay();
+                    across = radiant.Cross(Vector3.Up).Normalized();
+                    break;
                 case Sighting.Star:
                 case Sighting.Shower:
                     radiant = SkyRay();
                     across = camera.Basis.X;
                     break;
                 case Sighting.None:
+                    sky.SetShaderParameter("formation", Vector4.Zero);
                     sky.SetShaderParameter("veil", 0f);
                     sky.SetShaderParameter("bow", 0f);
                     sky.SetShaderParameter("meteor", Vector4.Zero);
@@ -63,6 +70,13 @@ internal sealed class SkyShow(Node3D scene, Camera3D camera, Lake lake, ShaderMa
         float age = (float)events.Age;
         switch (active)
         {
+            case Sighting.Triangle:
+                float slide = .21f * SmoothStep(2, 4.6f, age) - .095f;
+                float climb = Max(0, age - 5.74f);
+                var direction = (radiant + across * slide).Normalized()
+                    .Rotated(across, 1.22f * climb * climb);
+                sky.SetShaderParameter("formation", new Vector4(direction.X, direction.Y, direction.Z, strength));
+                break;
             case Sighting.Aurora: sky.SetShaderParameter("veil", strength); break;
             case Sighting.Rainbow: sky.SetShaderParameter("bow", strength); break;
             case Sighting.Star:

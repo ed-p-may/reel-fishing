@@ -13,6 +13,7 @@ uniform mat3 starsRotation;
 uniform float bow;
 uniform float veil;
 uniform vec4 meteor;
+uniform vec4 formation;
 uniform vec4 trail;
 
 // Angle around the antisolar point. The secondary spectrum runs inward.
@@ -68,6 +69,14 @@ void fragment(){
  float night=1.0-smoothstep(-0.23,-0.055,sun.y);
  if(night>0.0) base+=starlight(starsRotation*d)*(1.0-disk)*night*(1.0-cloud)*smoothstep(0.0,0.4,h);
  if(veil>0. && d.z<-.28) base+=veil*aurora(d)*night*(1.-disk);
+ if(formation.w>0. && dot(d,formation.xyz)>.995){
+  vec3 side=normalize(cross(formation.xyz,vec3(0.,1.,0.)));
+  vec3 up=cross(side,formation.xyz);
+  vec2 q=vec2(dot(d,side),dot(d,up));
+  float r=min(length(q-vec2(0.,.016)),length(vec2(abs(q.x)-.017,q.y+.012)));
+  float core=r/max(.00155,aa);
+  base+=formation.w*vec3(1.,.86,.66)*(1.35*exp(-.5*core*core)+.38*exp(-r*147.));
+ }
  if(meteor.w>0. && dot(meteor.xyz,d)>.97){
   float along=-dot(d,trail.xyz);
   float progress=clamp(along/max(.0001,trail.w),0.,1.);

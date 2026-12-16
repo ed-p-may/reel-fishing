@@ -64,6 +64,36 @@ public sealed class Lake
 
     public JsonElement Gis { get; }
     public Dock[] Docks { get; }
+
+    // Local X follows the pier's right side, +Z runs inland. The floor and
+    // camera use the same opening and footprint as the cabin in places.py.
+    public const double BunkFloor = 5.78;
+    public (double X, double Z) BunkLocal(double x, double z)
+    {
+        var pier = Docks[1];
+        double dx = x - pier.X, dz = z - pier.Z;
+        double s = Math.Sin(pier.Yaw), c = Math.Cos(pier.Yaw);
+        return (dx * c + dz * s + 9, -dx * s + dz * c - 17);
+    }
+
+    public static bool NearCamp(double x, double z) => Math.Abs(x - 670) <= 36 && Math.Abs(z + 160) <= 40;
+
+    public bool CabinSolid(double x, double z)
+    {
+        if (!NearCamp(x, z)) return false;
+        var (u, v) = BunkLocal(x, z);
+        foreach (double offset in CabinOffsets)
+        {
+            double side = Math.Abs(u - offset);
+            if (side > 3.44 || Math.Abs(v) > 3.32) continue;
+            if (side > 2.84 || v > 2.77 || (v < -2.77 && side > .79) ||
+                (v is > 1 and < 2.56 && side is > .34 and < 3)) return true;
+        }
+        return false;
+    }
+
+    public static readonly double[] CabinOffsets = [0, -9];
+
     public (double X, double Z, double Yaw, double Feet) DockStart { get; }
     public (double X, double Z, double Yaw, double Feet) RampStart => (-519, -737.2, RampYaw, Height(-519, -737.2));
     public (double X, double Z, double Yaw, double Feet) BeachStart => (84, 954, -1.15, Height(84, 954));
