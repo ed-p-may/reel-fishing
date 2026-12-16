@@ -23,13 +23,20 @@ internal static class WalkChecks
                 var foot = w.Foot(false);
                 double s = Math.Sin(foot.Pitch), c = Math.Cos(foot.Pitch);
                 double end = s < 0 ? -.23 : .06;
-                double clearance = foot.Lift + .09 * (1 - c) - end * s;
+                double toe = foot.Pitch + foot.Flex;
+                double toeY = foot.Lift + .09 - .065 * c + .127 * s - .025 * Math.Cos(toe) + .103 * Math.Sin(toe);
+                double heelY = foot.Lift + .09 * (1 - c) - .06 * s;
+                double clearance = Math.Min(heelY, toeY);
+                Check(foot.Flex >= 0 && toe <= Math.Max(0, foot.Pitch) + 1e-6, "Toe bent beyond flat");
+                if (Math.Abs(phase) > .42) Check(foot.Flex == 0, "Toe stayed flexed in flight");
                 Check(clearance >= -1e-6, "Heel or toe through floor");
                 if (Math.Abs(phase) > edge) continue;
-                double contact = foot.Z - .09 * s + end * c - phase * stride;
+                double contact = foot.Z - phase * stride + (s < 0
+                    ? -.065 * s - .127 * c - .025 * Math.Sin(toe) - .103 * Math.Cos(toe)
+                    : -.09 * s + .06 * c);
                 Check(clearance < 1e-6 && Math.Abs(contact - end) < 1e-6, "Boot lifted or slid through support");
-                if (phase < -.9 * edge) Check(s > .05, "Missing heel strike");
-                if (phase > .9 * edge) Check(s < -.18, "Missing toe push-off");
+                if (phase < -.9 * edge) Check(s > .2, "Missing heel strike");
+                if (phase > .9 * edge) Check(s < -.5 && foot.Flex > .38, "Missing toe push-off");
             }
         }
     }

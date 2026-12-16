@@ -57,7 +57,7 @@ Keep photos, measurements and overlays in ignored private studies. Never put the
 3. Transfer skeleton weights via `DATA_TRANSFER` (`POLYINTERP_NEAREST`), normalize all vertex groups, and assign deterministic fallback bones to any unweighted vertices.
 4. Before trimming the body, run [lincoln_scuba.py](../tools/lincoln_scuba.py) through the main generator. Cut the wetsuit from the full weighted MPFB2 surface and keep overlap at the wrists. The pack follows `spine_03`. The two mask positions follow `head`, with a weighted hose between the valve and mouthpiece underwater. Bind each fin to its own foot. Export all four dive meshes hidden by default in the editable file.
 5. Delete covered torso and leg polygons from `Lincoln_Body` (keeping head, neck, and hands) so skin can never poke through clothing during deep knee bends, rowing, or swimming.
-6. Fit the boot collar to the shin at the trouser hem. Match its calf weight to the cuff (about 90%) and fade to the foot below the ankle. The sole follows the foot and toe. Check the side view at heel strike, push-off and peak knee bend. The skin under the trousers ends above the boot, so a gap between these meshes exposes the background.
+6. Fit the boot collar to the shin at the trouser hem. Match its calf weight to the cuff (about 90%) and fade to the foot below the ankle. The sole follows the foot and toe. If the rig changes, remeasure the ankle-to-ball offset and sole depth in `Walker.Foot` and the tread allowance in `Angler.Leg`. Check the side view at heel strike, push-off and peak knee bend. The skin under the trousers ends above the boot, so a gap between these meshes exposes the background.
 
 ### 5. Stylized normals and compact BotW textures
 
@@ -75,6 +75,7 @@ Keep photos, measurements and overlays in ignored private studies. Never put the
 
 - Keep `assets/Lincoln.blend` in standard Blender `-Y` forward so Blender front view (Numpad `1`) and external animation tools work without axis workarounds. Rotate the instantiated GLB `180°` around Y inside `Angler.cs` so game body space stays `Forward = -Z`, `Up = +Y`, `Left = -X`, `Right = +X`.
 - **Preserve the 53-bone parent-child hierarchy** in `Skeleton3D` (do not flatten with `UnparentBoneAndRest`). Drive procedural IK top-down by tracking `poseGlobal[]` and converting desired global bone orientations into parent-local quaternions (`SetBonePoseRotation`), using bend-plane aim frames (`AimBone`) to eliminate forearm and thigh twist.
+- In `SwimPose.cs`, open the knees outward in body space before applying the thigh and shin pitches. Check the tuck from above and treading from behind.
 - Because the canonical 53-bone `game_engine` skeleton (`Root`, `pelvis`, `spine_01..03`, `neck_01`, `head`, `clavicle_l/r`, `upperarm_l/r`, `lowerarm_l/r`, `hand_l/r`, 30 finger bones, `thigh_l/r`, `calf_l/r`, `foot_l/r`, `ball_l/r`) and 4 starter NLA clips (`Idle_Relaxed`, `Fishing_Ready`, `Catch_Hold`, `Walk_Cycle`) remain intact in both `assets/Lincoln.blend` and `data/lincoln.glb`, dedicated keyframed animations (walking, jogging, sprinting, casting, reeling, rowing, paddling, swimming, diving, catch hold) can be authored directly on `Lincoln_Rig` and blended in Godot alongside procedural hand/tackle IK.
 
 ## Gotchas to remember on future characters

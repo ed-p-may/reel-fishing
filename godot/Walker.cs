@@ -170,7 +170,7 @@ public sealed class Walker(Lake lake, Casting cast, Shore? shore = null)
         contact = next;
     }
 
-    public (float Z, float Lift, float Pitch) Foot(bool left)
+    public (float Z, float Lift, float Pitch, float Flex) Foot(bool left)
     {
         double p = Phase / Tau + (left ? .5 : 0);
         p -= Round(p);
@@ -183,8 +183,8 @@ public sealed class Walker(Lake lake, Casting cast, Shore? shore = null)
 
         // Roll around the contacting end of the sole. The heel and toe
         // are 6 and 23 cm from the ankle, 9 cm below it in the boot mesh.
-        double toeOff = .33 - .1 * Run, heelStrike = .12 - .045 * Run;
-        double z = length * p, lift = 0, roll, contactWeight = 1;
+        double toeOff = .55 + .12 * Run, heelStrike = .31 - .06 * Run;
+        double z = length * p, lift = 0, roll, contactWeight = 1, toeLoad = 1;
         if (Abs(p) <= edge)
         {
             roll = heelStrike * Ease((-p / edge - .48) / .52) - toeOff * Ease((p / edge - .26) / .74);
@@ -199,14 +199,23 @@ public sealed class Walker(Lake lake, Casting cast, Shore? shore = null)
             lift = Pow(arc, 1.6) * (.155 + (.114 + .078 * Sprint) * Run) *
                 (1 + (.29 + .28 * Run) * Cos(PI * u));
             contactWeight = 1 - Ease(arc);
+            toeLoad = 1 - Ease(u / .31);
             // Let the boot trail the bent shin, then unfold before landing.
-            double trail = .53 + .49 * Run + .14 * Sprint;
+            double trail = .79 + .35 * Run + .14 * Sprint;
             roll = -toeOff - (trail - toeOff) * Ease(u / .31) + (trail + heelStrike) * Ease((u - .31) / .51);
         }
-        double end = roll < 0 ? -.23 : .06;
-        double rise = .09 * (Cos(roll) - 1) + end * Sin(roll);
-        double pivot = end * (1 - Cos(roll)) + .09 * Sin(roll);
+        // The ball joint is 127 mm forward and 65 mm below the ankle.
+        // Keep the forefoot down as the heel rises, then release it in flight.
+        double flex = Min(.42, Max(0, -roll)) * toeLoad;
+        double toe = roll + flex;
+        double rise = .09 * (Cos(roll) - 1) + .06 * Sin(roll);
+        double pivot = .06 * (1 - Cos(roll)) + .09 * Sin(roll);
+        if (roll < 0)
+        {
+            rise = .065 * Cos(roll) - .127 * Sin(roll) + .025 * Cos(toe) - .103 * Sin(toe) - .09;
+            pivot = .065 * Sin(roll) + .127 * Cos(roll) + .025 * Sin(toe) + .103 * Cos(toe) - .23;
+        }
         z += pivot * contactWeight;
-        return ((float)z, (float)Max(lift + rise * contactWeight, rise), (float)roll);
+        return ((float)z, (float)Max(lift + rise * contactWeight, rise), (float)roll, (float)flex);
     }
 }
