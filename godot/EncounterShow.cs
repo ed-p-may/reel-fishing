@@ -19,7 +19,10 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         family = [];
         spray?.QueueFree();
         spray = null;
-        if (visits.Kind is Encounter.Beaver or Encounter.Bears) view.AnimalWakes(Vector2.Zero, wakes);
+        if (visits.Kind is Encounter.Beaver or Encounter.Bears or Encounter.Humps) view.AnimalWakes(Vector2.Zero, wakes);
+        if (visits.Kind == Encounter.Humps) view.Swell(Vector4.Zero);
+        if (visits.Kind == Encounter.Shadow) view.Undertow(Vector4.Zero, 0);
+        if (visits.Kind == Encounter.Footprint) view.PrintAt(Vector4.Zero);
         visits.End();
     }
 
@@ -36,7 +39,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         {
             var forward = -camera.Basis.Z;
             visits.Tick(dt, lake, view.Maps, player, boat, Atan2(forward.X, -forward.Z), month, sun, weather,
-                System.DateTimeOffset.UtcNow.ToUnixTimeSeconds(), camera.Position.Y < 0);
+                System.DateTimeOffset.UtcNow.ToUnixTimeSeconds(), camera.Position.Y < 0, view.Contours);
             if (visits.Kind == Encounter.None) return;
             family = new EncounterModel[visits.Kind == Encounter.Bears ? 3 : 1];
             for (int i = 0; i < family.Length; i++)
@@ -52,6 +55,8 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         if (visits.Kind != Encounter.Bears) Animal.Fade(t, visits.Kind switch
         {
             Encounter.Snapper => 29,
+            Encounter.Sasquatch => 3.24f,
+            Encounter.Shadow => 6,
             Encounter.Moose => 26,
             Encounter.Duck => 37.5f,
             Encounter.Eagle => 10,
@@ -59,6 +64,20 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         });
         switch (visits.Kind)
         {
+            case Encounter.Sasquatch:
+                Sasquatch(t, player);
+                break;
+            case Encounter.Footprint:
+                var mark = Point(0);
+                view.PrintAt(new(mark.X, mark.Z, Sin((float)visits.Route.Yaw), -Cos((float)visits.Route.Yaw)));
+                if (t > 55 || !Near(player, mark, 24)) End();
+                break;
+            case Encounter.Humps:
+                Humps(t, player);
+                break;
+            case Encounter.Shadow:
+                Shadow(t, player, boat);
+                break;
             case Encounter.Duck:
                 FloatDuck();
                 if (t >= 37.5f) End();
@@ -117,7 +136,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
                 Otter(t);
                 break;
         }
-        if (visits.Kind is Encounter.Beaver or Encounter.Bears)
+        if (visits.Kind is Encounter.Beaver or Encounter.Bears or Encounter.Humps)
             view.AnimalWakes(new(Sin((float)visits.Route.Yaw), -Cos((float)visits.Route.Yaw)), wakes);
         if (spray != null && visits.Kind != Encounter.Snapper)
         {
@@ -173,6 +192,81 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
             origin.Y += (Clamp(rise, -height * .5f, height * .5f) + lift) / scale;
             model.Step(i, origin);
         }
+    }
+
+    private int skips;
+
+    private void Sasquatch(float t, Walker player)
+    {
+        var origin = Point(0);
+        if (t >= 3.24f || Near(player, origin, 24) || camera.Position.DistanceTo(origin) < 21)
+        {
+            End();
+            return;
+        }
+        float stride = SmoothStep(1.68f, 3.14f, t);
+        var at = Point(2.12f * stride, 0, -.18f * stride);
+        at.Y = (float)lake.Grade(at.X, at.Z) + .08f * Sin(Pi * stride);
+        Animal.Body.Position = at;
+        float swing = SmoothStep(1.13f, 1.82f, t) - SmoothStep(1.82f, 2.58f, t);
+        Animal.Body.Rotation = new(-.1f, -1.04f * (1 - stride) + .28f * swing, 0);
+        Animal.Head(new(-.09f, -.36f * (1 - stride), 0));
+        Animal.Paw(0, -.52f + 1.85f * swing);
+        Animal.Paw(1, .24f - .64f * swing);
+        // The leading foot clears the roots as the weight shifts to the bank.
+        float reach = .53f * Cos(Pi * stride);
+        Animal.Paw(2, -reach);
+        Animal.Paw(3, reach);
+        Animal.Step(2, Animal.FootRest(2) + Vector3.Up * (.19f * Sin(Pi * stride)));
+        if (skips < 3 && t >= .34f + .61f * skips)
+        {
+            spray?.QueueFree();
+            Splash(Point(-1 - 1.24f * skips, 0, 8 + 3.4f * skips), false);
+            spray!.Scale = Vector3.One * (1.65f - skips * .18f);
+            splashAge = 0;
+            skips++;
+        }
+    }
+
+    private void Humps(float t, Walker player)
+    {
+        var centre = Point(9);
+        if (t > 23 || camera.Position.Y < .08f || player.Swim.Swimming || Near(player, centre, 13))
+        {
+            End();
+            return;
+        }
+        float lift = SmoothStep(.25f, 2, t) - SmoothStep(4.5f, 6.35f, t);
+        var at = Point(4.8f + 1.3f * t, -.87f + .68f * lift);
+        Animal.Body.Position = at;
+        Animal.Body.Visible = t < 6.35f;
+        Animal.Body.Rotation = new(.075f * Cos(.49f * t), -(float)visits.Route.Yaw, 0);
+        Animal.Head(new(.09f * Sin(2 * t), 0, 0));
+        Animal.Tail(new(.09f * Sin(2 * t - 2), 0, 0));
+        if (t >= 5)
+            view.Swell(new(centre.X, centre.Z, (t - 5) * 4, SmoothStep(5, 6, t) * (1 - SmoothStep(21, 23, t))));
+        for (int i = 0; i < 3; i++)
+        {
+            var crest = Point(4.8f + 1.3f * t + (1 - i) * 3);
+            wakes[i] = new(crest.X, crest.Z, lift * .86f);
+        }
+    }
+
+    private void Shadow(float t, Walker player, Rowboat boat)
+    {
+        if (t >= 6 || camera.Position.Y < .12f || !boat.Aboard || boat.Transferring ||
+            player.Swim.Swimming || view.Contours)
+        {
+            End();
+            return;
+        }
+        float beat = 4.3f * t;
+        var at = Point(2.7f * t, -.69f - .11f * Cos(t), .16f * Sin(beat));
+        Animal.Body.Position = at;
+        Animal.Body.Rotation = new(.02f, -(float)visits.Route.Yaw + .07f * Sin(beat), 1.32f);
+        Animal.Scull(beat);
+        view.Undertow(new(at.X, at.Z, Sin((float)visits.Route.Yaw), -Cos((float)visits.Route.Yaw)),
+            SmoothStep(0, 1, t) * (1 - SmoothStep(5, 6, t)));
     }
 
     private void Moose(float t)

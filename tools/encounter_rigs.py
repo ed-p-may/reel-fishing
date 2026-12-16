@@ -1,4 +1,4 @@
-"""Build the six encounter characters. Blender coordinates are right, forward, up in metres.
+"""Build the nine encounter characters. Blender coordinates are right, forward, up in metres.
 
 Run from the repo root with Blender 5.3 in background factory mode.
 Writes assets/Encounters.blend and data/encounters/*.glb. See context/GRAPHICS.md.
@@ -377,6 +377,11 @@ def pelt(c, rows, coat, throat, chin, *, fuzz=0.04):
         steps=4,
         rough=0.016,
     )
+    groom(c, rows[-1][0] * fuzz, extent=rows[-1][0])
+
+
+def groom(c, size, *, extent=None):
+    upright = extent is None
     # Sample the subdivided skin itself so guard hairs follow the weighted neck.
     c.fur_start = len(c.points)
     rand = Random(73)
@@ -388,10 +393,13 @@ def pelt(c, rows, coat, throat, chin, *, fuzz=0.04):
         for _ in range(3):
             u, v = rand.random(), rand.random()
             root = a.lerp(b, u).lerp(e.lerp(d, u), v)
-            head = root.y > c.bones[HEAD][0][1]
-            length = rows[-1][0] * fuzz * rand.uniform(0.52, 1.25) * (0.36 if head else 1)
+            head = root.z > 2.11 if upright else root.y > c.bones[HEAD][0][1]
+            length = size * rand.uniform(0.52, 1.25) * (0.36 if head else 1)
             fall = 1.6 if c.name == "Moose" else 0.42
             flow = Vector((rand.uniform(-0.32, 0.32), -1, -fall + rand.uniform(-0.34, 0.34)))
+            if upright:
+                normal = -(b - a).cross(e - a).normalized()
+                flow = Vector((flow.x, rand.uniform(-0.18, 0.18), -1))
             tangent = (flow - normal * flow.dot(normal)).normalized()
             width = normal.cross(tangent) * length * 0.064
             c.fur_normals.extend([(normal - tangent * rand.uniform(0.03, 0.36)).normalized()] * 4)
@@ -401,15 +409,11 @@ def pelt(c, rows, coat, throat, chin, *, fuzz=0.04):
             start = len(c.points)
             c.points.extend((base - width, base + width, root + normal * length * 0.1, tip))
             c.colors.extend((tint * 0.8, tint * 0.8, tint, tint * 1.12))
-            c.weights.extend(
-                [
-                    blend(
-                        HEAD,
-                        (root.y - c.bones[HEAD][0][1]) / (rows[-1][0] * 0.32) + 0.45,
-                    )
-                ]
-                * 4
-            )
+            if upright:
+                weights = c.weights[face[0]]
+            else:
+                weights = blend(HEAD, (root.y - c.bones[HEAD][0][1]) / (extent * 0.32) + 0.45)
+            c.weights.extend([weights] * 4)
             for indices in ((0, 1, 2), (0, 3, 1), (1, 3, 2), (2, 3, 0)):
                 c.faces.append(tuple(start + i for i in indices))
                 c.uv.append(((0.21, 0.24), (0.22, 0.24), (0.215, 0.26)))
@@ -1289,12 +1293,162 @@ def snapper():
     return c
 
 
+def sasquatch():
+    c = Character("Sasquatch")
+    c.joint(HEAD, (0, 0.16, 2.03))
+
+    # Upright sections, weighted into the stooped neck and swinging limbs.
+    def shag(bone, rows, coat):
+        c.loft(bone, coat, rows, axis=1, sides=24, steps=3, rough=0.025)
+
+    shag(
+        lambda p: blend(HEAD, (p.z - 1.88) / 0.36),
+        [
+            (0, 0, 0.96, 0.17, 0.14),
+            (0, -0.05, 1.18, 0.37, 0.27),
+            (0, -0.03, 1.48, 0.32, 0.25),
+            (0, 0.04, 1.82, 0.49, 0.34),
+            (0, 0.09, 2, 0.44, 0.29),
+            (0, 0.14, 2.14, 0.26, 0.21),
+            (0, 0.24, 2.3, 0.194, 0.205),
+            (0, 0.22, 2.47, 0.135, 0.15),
+            (0, 0.2, 2.52, 0.04, 0.06),
+        ],
+        "593a25",
+    )
+    for i, s in enumerate(SIDES):
+        arm = c.joint(f"Foot{i}", (s * 0.43, 0.05, 1.89))
+        leg = c.joint(f"Foot{i + 2}", (s * 0.185, 0, 1.13))
+        shag(
+            lambda p: blend(arm, (2.04 - p.z) / 0.31),
+            [
+                (s * 0.59, 0.23, 0.84, 0.095, 0.08),
+                (s * 0.61, 0.17, 1.06, 0.133, 0.124),
+                (s * 0.62, -0.02, 1.36, 0.135, 0.155),
+                (s * 0.55, 0.01, 1.67, 0.17, 0.19),
+                (s * 0.46, 0.06, 1.88, 0.18, 0.19),
+                (s * 0.39, 0.07, 2.01, 0.08, 0.09),
+            ],
+            "50321e",
+        )
+        shag(
+            lambda p: blend(leg, (1.33 - p.z) / 0.34),
+            [
+                (s * 0.22, -0.06, 0.105, 0.091, 0.12),
+                (s * 0.22, -0.10, 0.34, 0.139, 0.159),
+                (s * 0.21, 0.065, 0.63, 0.143, 0.164),
+                (s * 0.195, 0.01, 0.91, 0.18, 0.2),
+                (s * 0.18, -0.05, 1.15, 0.185, 0.2),
+                (s * 0.16, 0, 1.29, 0.1, 0.105),
+            ],
+            "432f23",
+        )
+    groom(c, 0.129)
+    c.bead(HEAD, "39251b", (0, 0.392, 2.214), (0.15, 0.106, 0.135))
+    c.bead(HEAD, "211916", (0, 0.474, 2.246), (0.076, 0.052, 0.05))
+    for i, s in enumerate(SIDES):
+        c.bead(HEAD, "443021", (s * 0.076, 0.413, 2.345), (0.111, 0.055, 0.038))
+        c.bead(HEAD, "130e0b", (s * 0.077, 0.439, 2.303), (0.026, 0.021, 0.016))
+        arm, leg = f"Foot{i}", f"Foot{i + 2}"
+        c.bead(arm, "34251c", (s * 0.59, 0.256, 0.803), (0.09, 0.106, 0.136))
+        c.bead(leg, "36241b", (s * 0.22, 0.05, 0.083), (0.126, 0.218, 0.082))
+        for j in range(5):
+            c.bead(leg, "412d21", (s * (0.13 + 0.043 * j), 0.237 - 0.009 * j, 0.056), (0.031, 0.071, 0.044))
+            c.strand(
+                arm,
+                "38281c",
+                [
+                    (s * 0.59, 0.18 + 0.038 * j, 0.79),
+                    (s * 0.58, 0.19 + 0.038 * j, 0.651 + 0.01 * abs(j - 2)),
+                    (s * 0.538, 0.21 + 0.038 * j, 0.618 + 0.012 * abs(j - 2)),
+                ],
+                [0.026, 0.022, 0.01],
+            )
+    return c
+
+
+def humps():
+    c = Character("Humps")
+    # Only the three dorsal crests exist. Their common spine stays submerged.
+    for bone, y, k in [(HEAD, 3.18, 1), (BODY, 0, 0.86), (TAIL, -2.93, 0.7)]:
+        if bone != BODY:
+            c.joint(bone, (0, y, 0))
+        c.loft(
+            bone,
+            "43504a",
+            [
+                (0, y + t * 1.65 * k, -0.62 * t * t, k * (0.61 - 0.43 * t * t), k * (0.57 - 0.34 * t * t))
+                for t in [i / 8 for i in range(-8, 9)]
+            ],
+            tile=1,
+            sides=32,
+            rough=0.012,
+            shade=lambda tint, f, u, v: tint * (0.73 + 0.22 * v),
+        )
+    return c
+
+
+def shadow():
+    c = Character("Shadow")
+    c.joint(TAIL, (0, -1.93, 0))
+
+    def sweep(p):
+        return blend(TAIL, (-p.y - 1.42) / 1.56)
+
+    # The forward mass dissolves in the water. No head or face to uncover.
+    c.loft(
+        sweep,
+        "172522",
+        [
+            (0, y, 0, w, h)
+            for y, w, h in [
+                (-3, 0.28, 0.29),
+                (-2.4, 0.315, 0.37),
+                (-1.51, 0.59, 0.66),
+                (-0.24, 0.82, 0.95),
+                (1, 0.84, 0.93),
+                (2.1, 0.71, 0.76),
+                (3.03, 0.46, 0.51),
+                (3.55, 0.17, 0.19),
+            ]
+        ],
+        tile=1,
+        sides=32,
+        steps=5,
+    )
+    for s in SIDES:
+        c.loft(
+            TAIL,
+            "1d2c24",
+            [
+                (0, -2.69, 0, 0.26, 0.28),
+                (0, -3.24, s * 0.28, 0.19, 0.44),
+                (0, -3.81, s * 0.59, 0.103, 0.51),
+                (0, -4.19, s * 0.91, 0.046, 0.27),
+                (0, -4.31, s * 1.12, 0.018, 0.06),
+            ],
+            tile=2,
+        )
+        c.loft(
+            BODY,
+            "1b2823",
+            [
+                (s * 0.55, 1.68, 0, 0.09, 0.1),
+                (s * 0.88, 1.16, -0.12, 0.24, 0.09),
+                (s * 1.21, 0.51, -0.23, 0.22, 0.06),
+                (s * 1.36, 0.28, -0.26, 0.032, 0.015),
+            ],
+            tile=2,
+        )
+    return c
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     OUTPUT.mkdir(exist_ok=True)
     image = paint()
-    for i, build in enumerate([otter, beaver, bears, moose, eagle, snapper]):
+    for i, build in enumerate([otter, beaver, bears, moose, eagle, snapper, sasquatch, humps, shadow]):
         character = build()
         mat = bpy.data.materials.new(character.name + "Coat")
         tree = mat.node_tree

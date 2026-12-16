@@ -38,18 +38,20 @@ Check the runtime material before adding geometry. An export may combine finishe
 
 ## Animal rigs
 
-[Encounters.blend](../assets/Encounters.blend) holds six editable armatures and their skinned meshes. Each rig is offset in Blender for inspection. Each [runtime GLB](../data/encounters/) has its root at the origin. The rubber duck and the earlier stillness visitors have separate sources.
+[Encounters.blend](../assets/Encounters.blend) holds nine editable armatures and their skinned meshes. Each rig is offset in Blender for inspection. Each [runtime GLB](../data/encounters/) has its root at the origin. The rubber duck and the earlier stillness visitors have separate sources.
 
-To regenerate the six rigs from the repository root, protect manual changes first. This overwrites the Blender project, all six GLBs and their shared texture.
+To regenerate the nine rigs from the repository root, protect manual changes first. This overwrites the Blender project, all nine GLBs and their shared texture.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python tools/encounter_rigs.py
 tools/mac.sh export
 ```
 
-The [generator](../tools/encounter_rigs.py) builds original cross sections, skin weights and UVs in metres. Blender +Y faces forward, which becomes Godot −Z. The rest bones point along Blender +Z, so local rotations in Godot start at identity. The six rigs use the same weight and UV checks as Lincoln. Each mesh combines vertex pigment with one 1024 × 1024 sRGB texture generated locally with Blender’s NumPy. It contains short undercoat marks, mottled skin, feather vanes and paddle scales. Mammal guard hairs grow from the subdivided skin and share its neck weighting. Keep their custom normals when editing the mesh. Recalculating those normals gives each narrow tuft a dark edge. The image is packed in the editable project. Godot binds the shared PNG once imported. Keep the atlas out of individual GLBs.
+The [generator](../tools/encounter_rigs.py) builds original cross sections, skin weights and UVs in metres. Blender +Y faces forward, which becomes Godot −Z. The rest bones point along Blender +Z, so local rotations in Godot start at identity. The nine rigs use the same weight and UV checks as Lincoln. Each mesh combines vertex pigment with one 1024 × 1024 sRGB texture generated locally with Blender’s NumPy. It contains short undercoat marks, mottled skin, feather vanes and paddle scales. Mammal guard hairs grow from the subdivided skin and share its neck weighting. Keep their custom normals when editing the mesh. Recalculating those normals gives each narrow tuft a dark edge. The image is packed in the editable project. Godot binds the shared PNG once imported. Keep the atlas out of individual GLBs.
 
 [EncounterModel.cs](../godot/EncounterModel.cs) binds the bones used by [EncounterShow.cs](../godot/EncounterShow.cs). Check the snapper’s closed eyelids, the eagle’s wrist bend and fish, the beaver’s tail pivot, both cubs’ waterlines, the moose’s dipped neck and the otter’s inverted pose after editing. The export gate loads each rig in a headless app. Ordinary play only loads the selected animal.
+
+Sasquatch uses the mammal grooming pass with vertical sections and a downward comb. The two front limb joints drive the long arms. Check the final stride from the water against the evergreen trunks. [Crests.gdshader](../godot/Crests.gdshader) clips the three dorsal arcs at lake level in both cameras. Without the clip, the mirror shows the cut bases. [BassShadow.gdshader](../godot/BassShadow.gdshader) draws the skinned tail and a partial body on layer 2 over the surface tint. Keep the moving shape depth-tested against the hull and out of the mirror. Check the normal helm camera before judging its scale.
 
 ## Google handoff
 

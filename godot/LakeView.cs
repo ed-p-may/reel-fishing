@@ -217,6 +217,14 @@ public sealed class LakeView
         water.SetShaderParameter("strokes", strokes);
     }
 
+    internal void PrintAt(Vector4 pose) => ground.SetShaderParameter("footprint", pose);
+    internal void Swell(Vector4 wave) => water.SetShaderParameter("swell", wave);
+    internal void Undertow(Vector4 course, float strength)
+    {
+        water.SetShaderParameter("passing_body", course);
+        water.SetShaderParameter("passing_strength", strength);
+    }
+
     internal void AnimalWakes(Vector2 course,Vector3[] wakes)
     {
         water.SetShaderParameter("animal_course",course);
