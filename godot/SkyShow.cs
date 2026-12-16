@@ -5,6 +5,7 @@ using static Godot.Mathf;
 internal sealed class SkyShow(Node3D scene, Camera3D camera, Lake lake, ShaderMaterial sky)
 {
     private readonly SkyEvents events = new(new System.Random(), ProjectSettings.GlobalizePath("user://last-sighting.txt"));
+    public bool Claimed { get; private set; }
     private Sighting active;
     private Vector3 radiant, across, flight, center;
     private MeshInstance3D? balloon;
@@ -30,6 +31,7 @@ internal sealed class SkyShow(Node3D scene, Camera3D camera, Lake lake, ShaderMa
         if (active != events.Kind)
         {
             active = events.Kind;
+            Claimed = true;
             switch (active)
             {
                 case Sighting.Balloon:

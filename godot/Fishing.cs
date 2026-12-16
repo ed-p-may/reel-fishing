@@ -18,6 +18,8 @@ public sealed partial class Fishing
     private readonly LakeAudio audio;
     private readonly Visitors visitors;
     private readonly Wildlife wildlife;
+    private readonly EncounterShow encounters;
+    private bool sharkSeen;
     private WeatherState? visitorWeather;
     private double altitude;
     private readonly HashSet<Key> held = new();
@@ -45,7 +47,8 @@ public sealed partial class Fishing
     private Node3D? jaw;
     private FishMotion? fishMotion;
     private MeshInstance3D[] fishParts = [];
-    public bool Inspecting => landing != null || Paused;
+    internal bool EncounterSeen { get; private set; }
+    public bool Inspecting => inspectingDuck || landing != null || Paused;
     private float pitch = .15f, zoom = 3.32f, orbit, viewLift, castView, time, lastForward = -1, notice;
     private bool away, jog, right, pointer;
     public bool Away => away;
@@ -70,6 +73,7 @@ public sealed partial class Fishing
         rowing = new Rowing(scene, boat);
         audio = new LakeAudio(scene);
         visitors = new Visitors(scene);
+        encounters = new EncounterShow(scene, lake, view, audio, camera);
         wildlife = new Wildlife(scene, lake, view);
         player.Step += (board, speed) => {
             if (player.Swim.Water > 0) audio.SwimCue("wade");
@@ -260,6 +264,7 @@ public sealed partial class Fishing
         Interrupt();
         cast.Reset();
         wildlife.Interrupt();
+        encounters.End();
         panel.Visible = !panel.Visible;
         if (Active) Frame(0);
         else
@@ -280,6 +285,7 @@ public sealed partial class Fishing
 
     public void InputEvent(InputEvent input)
     {
+        if (inspectingDuck) { DuckInput(input); return; }
         if (desk.Visible) { PageInput(input); return; }
         if (log.Visible)
         {
@@ -303,6 +309,8 @@ public sealed partial class Fishing
                 landing.Zoom((wheel.ButtonIndex == MouseButton.WheelUp ? -.08f : .08f) * wheel.Factor);
             return;
         }
+        if (input is InputEventMouseButton { Pressed:true, ButtonIndex:MouseButton.Left } mouse &&
+            camera.GetViewport().GuiGetHoveredControl() is not Button && LiftDuck(mouse.Position)) return;
         if (input is InputEventKey { Echo: false } key)
         {
             if (!key.Pressed)
@@ -320,7 +328,7 @@ public sealed partial class Fishing
                     break;
                 case Key.Escape: cast.Reset(); StopInput(); break;
                 case Key.Space: Press(); break;
-                case Key.E: Transfer(); break;
+                case Key.E: if (!LiftDuck(null)) Transfer(); break;
                 case Key.X: ToggleView(); break;
                 case Key.J: Jump(); break;
                 case Key.C: Seat(); break;
@@ -357,7 +365,11 @@ public sealed partial class Fishing
     public void Scenery(double delta)
     {
         visitors.Frame(delta, camera.Position);
-        DeepGlimpse((float)Math.Min(delta, .1));
+        if (!EncounterSeen)
+        {
+            DeepGlimpse((float)Math.Min(delta, .1));
+            sharkSeen |= shark.Visible;
+        }
         if (Active && !Paused && visitorWeather != null)
             audio.Environment((float)Math.Min(delta, .1), lake, altitude, visitorWeather,
                 new Vector3((float)player.X, (float)player.Feet, (float)player.Z), camera.Basis.X, boat, visitors.NearestGoose, visitors.Boat);
@@ -408,10 +420,11 @@ public sealed partial class Fishing
         view.Wake(rowing);
         audio.Boat(dt, rowing);
         audio.Frame(dt, cast);
-        angler.Frame(player, cast, dt, time, lift, landing, rowing);
+        angler.Frame(player, cast, dt, time, lift, landing, rowing, inspectingDuck);
         angler.Visible = true;
         camera.Fov = 54;
-        if (landing == null) Chase(dt);
+        if (inspectingDuck) ShowDuck();
+        else if (landing == null) Chase(dt);
         view.Stroke(angler.StrokePoints, !boat.Transferring);
         var eye = camera.Position;
         audio.Submerged(WaterMaps.Submerged(eye.X, eye.Y, eye.Z), dt, player, camera.Basis.X);
@@ -439,16 +452,29 @@ public sealed partial class Fishing
             }
         }
         angler.DrawLine(cast, player, time, jaw, landing);
-        if (!wildlife.Finished && visitorWeather != null && conditions is { } current)
-        {
-            bool moving = held.Contains(Key.W) || held.Contains(Key.A) || held.Contains(Key.S) ||
-                held.Contains(Key.D) || held.Contains(Key.Left) || held.Contains(Key.Right);
-            wildlife.Frame(dt, player, angler, rowing, cast, current.Month, altitude,
-                visitorWeather, moving || lifting || held.Contains(Key.F) || landing != null);
-        }
+        if (visitorWeather != null && conditions is { } current && !inspectingDuck)
+            VisitorsFrame(dt, current.Month);
         models.Swim(population, player, view.Contours, eye.Y < 0);
         profile.UpdateSection(cast, population, player, view.Contours);
         Hud();
+    }
+
+    private void VisitorsFrame(float dt, int month)
+    {
+        if (encounters.Active && cast.State != CastState.Idle) encounters.End();
+        bool clear = !view.Sights.Claimed && !wildlife.Visited && !sharkSeen;
+        if (clear && !encounters.Finished && cast.State == CastState.Idle)
+        {
+            encounters.Frame(dt, player, boat, month, altitude, visitorWeather!);
+            EncounterSeen |= encounters.Active;
+        }
+        if (!EncounterSeen && !wildlife.Finished)
+        {
+            bool moving = held.Contains(Key.W) || held.Contains(Key.A) || held.Contains(Key.S) ||
+                held.Contains(Key.D) || held.Contains(Key.Left) || held.Contains(Key.Right);
+            wildlife.Frame(dt, player, angler, rowing, cast, month, altitude,
+                visitorWeather!, moving || lifting || held.Contains(Key.F) || landing != null);
+        }
     }
 
     private void Chase(float dt)

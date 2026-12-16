@@ -24,6 +24,9 @@ public sealed class LakeAudio
     private Loop breeze = null!, waterline = null!, hull = null!;
     private const string ShoreBus = "Waterline";
     private readonly AudioEffectPanner shorePan = new();
+    private const string SlapBus = "Tail splash";
+    private readonly AudioEffectPanner slapPan = new();
+    private Shot slap = null!;
     private Shot woodland = null!, flock = null!;
     private readonly AudioEffectPanner woodlandPan = new(), flockPan = new(), visitorPan = new();
     private const string WoodlandBus = "Woodland calls", FlockBus = "Goose calls", VisitorBus = "Visitor motors";
@@ -142,7 +145,7 @@ public sealed class LakeAudio
         AudioServer.SetBusName(bus, LakeBus);
         AudioServer.AddBusEffect(bus, filter);
         parent.TreeExiting += () => {
-            foreach (string name in new[] { PhoneBus, ShoreBus, VisitorBus, FlockBus, WoodlandBus, LakeBus })
+            foreach (string name in new[] { SlapBus, PhoneBus, ShoreBus, VisitorBus, FlockBus, WoodlandBus, LakeBus })
             {
                 int index = AudioServer.GetBusIndex(name);
                 if (index > 0) AudioServer.RemoveBus(index);
@@ -159,6 +162,8 @@ public sealed class LakeAudio
         engines["Bass"] = (LoopAt(bank, "electric"), 1.25f, .077f);
         engines["Dual"] = (LoopAt(bank, "outboard"), 1.43f, .28f);
         engines["Pontoon"] = (LoopAt(bank, "motor"), .83f, .16f);
+        AddPanner(SlapBus, slapPan);
+        slap = new Shot(Player(bank, SlapBus));
         AddPanner(ShoreBus, shorePan);
         breeze = Bed(wind, .85);
         waterline = Bed(bankWater, .47, ShoreBus);
@@ -241,6 +246,13 @@ public sealed class LakeAudio
         shot.Player.VolumeDb = Mathf.LinearToDb(volume);
         shot.Player.PitchScale = pitch;
         shot.Player.Play(bounds[0]);
+    }
+
+    public void Slap(float pan)
+    {
+        if (!ready || !Audible) return;
+        slapPan.Pan = pan;
+        Play(slap, "splash3", .61f, .64f);
     }
 
     public void SwimCue(string cue)
@@ -456,6 +468,7 @@ public sealed class LakeAudio
         Mix(visitorOutboard, cruiser ? gain : 0, .86f, dt);
         Retire(woodland, dt);
         Retire(flock, dt);
+        Retire(slap, dt);
     }
 
     private static void Retire(Shot shot, double dt)
@@ -536,6 +549,7 @@ public sealed class LakeAudio
         Stop(visitorOutboard);
         woodland.Player.Stop();
         flock.Player.Stop();
+        slap.Player.Stop();
         phone.Stop();
         foreach (var voice in engines.Values) Stop(voice.Engine);
     }

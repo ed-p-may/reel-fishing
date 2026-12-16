@@ -58,6 +58,7 @@ public partial class Bowl : Node3D
             {
                 fishing.CheckAudio();
                 fishing.CheckGuide();
+                EncounterModel.CheckRigs();
                 SetProcess(false);
                 GetTree().Quit();
             }
@@ -240,7 +241,7 @@ public partial class Bowl : Node3D
         if (fishing.Active) fishing.Frame(delta);
         else FlyFrame(delta);
         fishing.Scenery(delta);
-        view.Sights.Frame(delta, fishing.Active && !fishing.Inspecting);
+        view.Sights.Frame(delta, !fishing.EncounterSeen && fishing.Active && !fishing.Inspecting);
         view.Frame(delta);
     }
 

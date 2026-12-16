@@ -23,6 +23,7 @@ esac
 inputs=(
   data/{shore,bowl,hills,cover,sentinel}.bin data/gis.json
   data/{lincoln,angling,boats,relics,wildlife}.glb data/sounds.{json,mp3} data/{breeze,waterline,hull}.ogg
+  data/encounters/{Bears,Beaver,Eagle,Moose,Otter,Snapper}.glb data/encounters/coat.png
   data/land/{lichen_rock,grass_ground,asphalt_02,forest_leaves_02,sandy_gravel,river_small_rocks,old_stone_wall,roof_slates_02,bark_brown_02}.webp
   data/fish/{trout,perch,pickerel,bass,crappie,bluegill,scales}.webp
   data/materials/ash.webp
@@ -65,9 +66,12 @@ cp "$work/data/lincoln.glb.import" "$work/data/angling.glb.import"
 cp "$work/data/lincoln.glb.import" "$work/data/boats.glb.import"
 cp "$work/data/lincoln.glb.import" "$work/data/relics.glb.import"
 cp "$work/data/lincoln.glb.import" "$work/data/wildlife.glb.import"
+for animal in Bears Beaver Eagle Moose Otter Snapper; do
+  cp "$work/data/lincoln.glb.import" "$work/data/$animal.glb.import"
+done
 # Keep fine markings and ground cover stable as they recede.
-for ground in grass_ground forest_leaves_02 trout perch pickerel bass crappie bluegill scales; do
-  printf '[remap]\nimporter="texture"\n\n[params]\nmipmaps/generate=true\n' > "$work/data/$ground.webp.import"
+for texture in {grass_ground,forest_leaves_02,trout,perch,pickerel,bass,crappie,bluegill,scales}.webp coat.png; do
+  printf '[remap]\nimporter="texture"\n\n[params]\nmipmaps/generate=true\n' > "$work/data/$texture.import"
 done
 dotnet run --project native-tests -- "$work/data"
 if [[ "$1" == import || "$1" == run ]]; then
@@ -142,6 +146,7 @@ mkdir "$work/home"
 if ! env -i HOME="$work/home" PATH=/usr/bin:/bin "$work/$app/Contents/MacOS/Reel Fishing" \
     --headless --verbose --quit-after 120 > "$work/launch.log" 2>&1 ||
     grep -q 'ERROR:' "$work/launch.log" || ! grep -q '^Terrain ready:' "$work/launch.log" ||
+    ! grep -q "^Encounter rigs ready" "$work/launch.log" ||
     ! grep -q "^Sound bank ready" "$work/launch.log" || ! grep -q "^Field guide ready" "$work/launch.log"; then
   cat "$work/launch.log" >&2
   echo "The exported app failed to load the lake. Previous app preserved." >&2

@@ -1,12 +1,13 @@
 # Active work
 
 - DATE: 2026-12-15
-- STATUS: Complete
+- STATUS: Merged to main
 - AUTHOR: Codex, Claude
-- ISSUE: #30, #29, #28, #27, #26, #25
+- ISSUE: #38, #24, #23, #22, #21, #20, #19
 
 | Item | State | Issue | Plan |
 | --- | --- | --- | --- |
+| Wildlife and drifting duck | Merged to main with six skinned [animal rigs](../context/GRAPHICS.md#animal-rigs) | [#38](https://github.com/ed-p-may/reel-fishing/issues/38), [#24](https://github.com/ed-p-may/reel-fishing/issues/24), [#23](https://github.com/ed-p-may/reel-fishing/issues/23), [#22](https://github.com/ed-p-may/reel-fishing/issues/22), [#21](https://github.com/ed-p-may/reel-fishing/issues/21), [#20](https://github.com/ed-p-may/reel-fishing/issues/20), [#19](https://github.com/ed-p-may/reel-fishing/issues/19) | [Encounters](../context/ARCHITECTURE.md#lake-encounters) |
 | Sky and wetlands | Merged to main | [#30](https://github.com/ed-p-may/reel-fishing/issues/30), [#29](https://github.com/ed-p-may/reel-fishing/issues/29), [#28](https://github.com/ed-p-may/reel-fishing/issues/28), [#27](https://github.com/ed-p-may/reel-fishing/issues/27), [#26](https://github.com/ed-p-may/reel-fishing/issues/26), [#25](https://github.com/ed-p-may/reel-fishing/issues/25) | [Sightings](../context/ARCHITECTURE.md#sky-and-wetland-sightings) |
 | Stillness visits | Merged to main | [#37](https://github.com/ed-p-may/reel-fishing/issues/37), [#36](https://github.com/ed-p-may/reel-fishing/issues/36), [#35](https://github.com/ed-p-may/reel-fishing/issues/35), [#34](https://github.com/ed-p-may/reel-fishing/issues/34), [#33](https://github.com/ed-p-may/reel-fishing/issues/33), [#32](https://github.com/ed-p-may/reel-fishing/issues/32), [#31](https://github.com/ed-p-may/reel-fishing/issues/31) | [Stillness visits](../context/ARCHITECTURE.md#stillness-visits) |
 | Unmarked lakebed finds | Merged to main | [#41](https://github.com/ed-p-may/reel-fishing/issues/41), [#40](https://github.com/ed-p-may/reel-fishing/issues/40), [#39](https://github.com/ed-p-may/reel-fishing/issues/39) | [Underwater discoveries](../context/ARCHITECTURE.md#underwater-discoveries) |

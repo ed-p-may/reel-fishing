@@ -1,0 +1,1323 @@
+"""Build the six encounter characters. Blender coordinates are right, forward, up in metres.
+
+Run from the repo root with Blender 5.3 in background factory mode.
+Writes assets/Encounters.blend and data/encounters/*.glb. See context/GRAPHICS.md.
+"""
+
+from math import cos, sin, pi, tau
+from pathlib import Path
+from random import Random
+
+import bpy
+import numpy as np
+from mathutils import Vector
+
+ROOT = Path.cwd()
+OUTPUT = ROOT / "data/encounters"
+SIDES = (-1, 1)
+BODY, HEAD, TAIL, DETAIL = "Spine", "Head", "Tail", "Detail"
+DARK = "211a17"
+
+
+def rgb(hexcode):
+    return Vector(tuple(int(hexcode[i : i + 2], 16) / 255 for i in (0, 2, 4)))
+
+
+def paint():
+    """UV swatches: directional guard hairs, mottled hide, vanes and paddle scales."""
+    rng = np.random.default_rng(143)
+    n = 512
+    y, x = np.indices((n, n))
+
+    def grain(h, w):
+        a = rng.standard_normal((h, w))
+        i, j = y * h / n, x * w / n
+        u, v = i % 1, j % 1
+        i, j = i.astype(int), j.astype(int)
+        return sum(
+            a[(i + dy) % h, (j + dx) % w] * (u if dy else 1 - u) * (v if dx else 1 - v)
+            for dx in range(2)
+            for dy in range(2)
+        )
+
+    # Short, broken clumps over a dense undercoat. Keep the other swatches stable.
+    original = rng
+    rng = np.random.default_rng(791)
+    hair = grain(135, 390) * 0.16 + grain(440, 470) * 0.14 + grain(37, 45) * 0.07
+    hair = hair[y, (x + grain(42, 40) * 4).astype(int) % n]
+    rng = original
+    rng.standard_normal(25 * 310 + 57 * 470 + 15 * 56 + 13 * 16)
+    hide = sum(grain(w, w) * 0.084 for w in (8, 22, 65, 160, 380))
+    vane = 0.11 * np.sin(y * 0.81 - abs(x - 256) * 0.83) + 0.2 * np.exp(-abs(x - 256) / 6) + 0.07 * grain(70, 17)
+    paddle = 0.08 * grain(82, 43) - 0.26 * (np.cos(x * 0.37 + y * 0.51) + np.cos(x * 0.37 - y * 0.51) > 1)
+    luminance = np.clip(0.806 + np.block([[hair, hide], [vane, paddle]]), 0.24, 1)
+    pixels = np.ones((2 * n, 2 * n, 4), dtype=np.float32)
+    pixels[:, :, :3] = luminance[:, :, None]
+    image = bpy.data.images.new("Coat", n * 2, n * 2, alpha=False)
+    image.pixels.foreach_set(pixels.ravel())
+    image.filepath_raw = str(OUTPUT / "coat.png")
+    image.file_format = "PNG"
+    image.save()
+    image.pack()
+    return image
+
+
+class Character:
+    """Cross-section sculpting and skin weights in the same rest space as the rig."""
+
+    def __init__(self, name):
+        self.name = name
+        self.bones = {BODY: ((0, 0, 0), None)}
+        self.points, self.colors, self.weights, self.faces, self.uv = [], [], [], [], []
+        self.random = Random(27)
+        self.fur_normals = []
+
+    def joint(self, name, pivot, parent=BODY):
+        self.bones[name] = (pivot, parent)
+        return name
+
+    def loft(
+        self,
+        bone,
+        color,
+        sections,
+        *,
+        sides=16,
+        tile=0,
+        axis=0,
+        steps=2,
+        shade=None,
+        rough=0,
+    ):
+        """Rows give centre x,y,z and two radii. Axis 0 runs along Y, 1 along Z, 2 along X.
+        A callable bone blends adjacent influences along the length of a form.
+        """
+        rings = []
+        for i in range(len(sections) - 1):
+            for j in range(steps):
+                t = j / steps
+                rings.append(
+                    tuple(
+                        b + 0.5 * t * ((c - a) + t * ((2 * a - 5 * b + 4 * c - d) + t * (3 * b - a - 3 * c + d)))
+                        for a, b, c, d in zip(
+                            sections[max(0, i - 1)],
+                            sections[i],
+                            sections[i + 1],
+                            sections[min(i + 2, len(sections) - 1)],
+                        )
+                    )
+                )
+        rings.append(sections[-1])
+        start = len(self.points)
+        tint = rgb(color)
+
+        def uv(j, i):
+            return (
+                (tile % 2 + 0.008 + 0.984 * j / sides) * 0.5,
+                (tile // 2 + 0.008 + 0.984 * i / (len(rings) - 1)) * 0.5,
+            )
+
+        for i, (x, y, z, a, b) in enumerate(rings):
+            f = i / (len(rings) - 1)
+            for j in range(sides):
+                angle = tau * j / sides - pi / 2
+                u, v = cos(angle), sin(angle)
+                jitter = 1 + self.random.uniform(-rough, rough)
+                p, q = max(0.0001, a) * u * jitter, max(0.0001, b) * v * jitter
+                delta = ((p, 0, q), (p, q, 0), (0, p, q))[axis]
+                xyz = Vector((x, y, z)) + Vector(delta)
+                self.points.append(xyz)
+                self.weights.append(bone(xyz) if callable(bone) else {bone: 1})
+                c = shade(tint, f, u, v) if shade else tint
+                self.colors.append(c * (1 + self.random.uniform(-rough, rough)))
+                if i:
+                    k = start + (i - 1) * sides
+                    left, right = k + j, k + (j + 1) % sides
+                    self.faces.append((left, left + sides, right + sides, right))
+                    self.uv.append((uv(j, i - 1), uv(j, i), uv(j + 1, i), uv(j + 1, i - 1)))
+        for i in (0, len(rings) - 1):
+            self.faces.append(tuple(start + i * sides + j for j in range(sides)))
+            self.uv.append([uv(0, i)] * sides)
+
+    def bead(self, bone, color, centre, radii, sides=10):
+        x, y, z = centre
+        a, b, c = radii
+        self.loft(
+            bone,
+            color,
+            [
+                (
+                    x,
+                    y - b * cos(i * pi / 8),
+                    z,
+                    a * sin(i * pi / 8),
+                    c * sin(i * pi / 8),
+                )
+                for i in range(9)
+            ],
+            steps=1,
+            sides=sides,
+            tile=1,
+        )
+
+    def strand(self, bone, color, points, radius, *, sides=6, tile=0):
+        """Taper along a curved centreline, used for whiskers, claws and antler tines."""
+        path = list(map(Vector, points))
+        start = len(self.points)
+        for i, p in enumerate(path):
+            tangent = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+            if i == 0:
+                across = tangent.orthogonal().normalized()
+            normal = tangent.cross(across).normalized()
+            across = normal.cross(tangent)
+            for j in range(sides):
+                a = tau * j / sides
+                self.points.append(p + radius[i] * (cos(a) * across + sin(a) * normal))
+                self.weights.append({bone: 1})
+                self.colors.append(rgb(color) * (1 + 0.12 * i / len(path)))
+                if i:
+                    k = start + (i - 1) * sides
+                    left, right = k + j, k + (j + 1) % sides
+                    self.faces.append((left, left + sides, right + sides, right))
+                    self.uv.append(
+                        [
+                            (
+                                (tile % 2 + 0.02 + 0.9 * u / sides) / 2,
+                                (tile // 2 + 0.02 + 0.9 * v / len(path)) / 2,
+                            )
+                            for u, v in ((j, i - 1), (j, i), (j + 1, i), (j + 1, i - 1))
+                        ]
+                    )
+
+    def eyes(self, x, y, z, r, blink=False):
+        for s in SIDES:
+            bone = DETAIL if blink else HEAD
+            if self.name in ("Otter", "Beaver", "Bears", "Moose"):
+                # Low brow and tapered eyelid following the cheek plane.
+                self.strand(
+                    HEAD,
+                    "39281d",
+                    [
+                        (s * (x + r * 0.3), y + r * 1.5, z + r * 0.2),
+                        (s * (x + r * 0.75), y, z + r * 0.89),
+                        (s * (x + r), y - r * 1.8, z + r * 0.36),
+                    ],
+                    [r * 0.12, r * 0.47, r * 0.14],
+                )
+            self.bead(HEAD, "483626", (s * x, y, z), (r * 1.16, r * 1.43, r * 1.22))
+            self.bead(
+                bone,
+                "100d09",
+                (s * (x + 0.36 * r), y + 0.35 * r, z),
+                (r, r * 1.03, r * 0.92),
+            )
+            self.bead(
+                bone,
+                "fff6d8",
+                (s * (x + 1.08 * r), y + 0.92 * r, z + 0.38 * r),
+                (r * 0.21,) * 3,
+            )
+
+    def export(self, material):
+        bpy.ops.object.select_all(action="DESELECT")
+        arm = bpy.data.armatures.new(self.name)
+        rig = bpy.data.objects.new(self.name, arm)
+        bpy.context.collection.objects.link(rig)
+        bpy.context.view_layer.objects.active = rig
+        rig.select_set(True)
+        bpy.ops.object.mode_set(mode="EDIT")
+        for name, (pivot, parent) in self.bones.items():
+            b = arm.edit_bones.new(name)
+            b.head = pivot
+            b.tail = Vector(pivot) + Vector((0, 0, 0.07))
+            if parent:
+                b.parent = arm.edit_bones[parent]
+        bpy.ops.object.mode_set(mode="OBJECT")
+        mesh = bpy.data.meshes.new(self.name + "Skin")
+        mesh.from_pydata(self.points, [], self.faces)
+        mesh.update()
+        obj = bpy.data.objects.new(mesh.name, mesh)
+        bpy.context.collection.objects.link(obj)
+        obj.parent = rig
+        obj.modifiers.new("Deform", "ARMATURE").object = rig
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        groups = {name: obj.vertex_groups.new(name=name) for name in self.bones}
+        for i, weights in enumerate(self.weights):
+            for bone, w in weights.items():
+                if w > 0:
+                    groups[bone].add([i], w, "REPLACE")
+        uv = mesh.uv_layers.new(name="Coat")
+        uv.data.foreach_set(
+            "uv",
+            np.array([p for face in self.uv for p in face], dtype=np.float32).ravel(),
+        )
+        colors = mesh.color_attributes.new("Pigment", "FLOAT_COLOR", "POINT")
+        for point, c in zip(colors.data, self.colors):
+            point.color_srgb = (*c, 1)
+        mesh.materials.append(material)
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.mesh.normals_make_consistent(inside=False)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        bpy.ops.object.shade_smooth()
+        if self.fur_normals:
+            # Smooth the narrow wedges into the coat, preserving the skin's own normals.
+            mesh.normals_split_custom_set_from_vertices(
+                [(0, 0, 0)] * self.fur_start
+                + self.fur_normals
+                + [(0, 0, 0)] * (len(self.points) - self.fur_start - len(self.fur_normals))
+            )
+        bpy.ops.export_scene.gltf(
+            filepath=str(OUTPUT / (self.name + ".glb")),
+            use_selection=True,
+            export_animations=False,
+            export_skins=True,
+            export_vertex_color="ACTIVE",
+            export_all_influences=False,
+            export_image_format="NONE",
+        )
+        return rig
+
+
+def blend(bone, weight):
+    w = min(1, max(0, weight))
+    w = w * w * (3 - 2 * w)
+    return {BODY: 1 - w, bone: w}
+
+
+def paws(c, width, along, height, radius, coat, *, toes=5):
+    for i in range(4):
+        s = SIDES[i % 2]
+        x, y = s * width, along if i < 2 else -along
+        foot = c.joint(f"Foot{i}", (x, y, 0))
+        knee = y + radius * (-0.68 if i < 2 else 0.78)
+        ankle = y - radius * 0.58
+        c.loft(
+            lambda p: blend(foot, 0.26 - p.z / height * 1.12),
+            coat,
+            [
+                (x * 0.73, y, height * 0.36, radius * 0.54, radius * 0.64),
+                (x * 0.91, y, height * 0.08, radius * 1.3, radius * 1.52),
+                (x, knee, -height * 0.44, radius, radius * 1.1),
+                (x, ankle, -height * 0.76, radius * 0.72, radius * 0.74),
+                (x, y, -height + radius * 0.4, radius * 0.67, radius * 0.62),
+            ],
+            axis=1,
+            rough=0.024,
+        )
+        c.loft(
+            foot,
+            DARK,
+            [
+                (
+                    x,
+                    ankle - radius * 0.5,
+                    -height + radius * 0.58,
+                    0.2 * radius,
+                    0.2 * radius,
+                ),
+                (x, ankle, -height + radius * 0.56, 0.83 * radius, 0.57 * radius),
+                (x, y + radius * 0.74, -height + radius * 0.4, radius, 0.4 * radius),
+                (
+                    x,
+                    y + radius * 1.34,
+                    -height + radius * 0.36,
+                    0.48 * radius,
+                    0.22 * radius,
+                ),
+            ],
+            sides=10,
+        )
+        for j in range(toes):
+            f = (j - (toes - 1) * 0.5) * 0.39
+            tip = y + (1.95 - 0.49 * abs(f)) * radius
+            xx = x + f * radius
+            z = -height + 0.28 * radius
+            c.bead(
+                foot,
+                "362923",
+                (xx, tip - 0.55 * radius, z),
+                (0.26 * radius, 0.58 * radius, 0.26 * radius),
+                8,
+            )
+            c.strand(
+                foot,
+                "887761",
+                [
+                    (xx, tip - 0.22 * radius, z + 0.07 * radius),
+                    (xx, tip, z + 0.06 * radius),
+                    (xx, tip + 0.18 * radius, z - 0.13 * radius),
+                ],
+                [radius * 0.117, radius * 0.087, 0.0005],
+            )
+
+
+def pelt(c, rows, coat, throat, chin, *, fuzz=0.04):
+    """One continuous back, nape, skull and muzzle. Groom tufts down and back."""
+
+    def color(tint, f, u, v):
+        mask = min(1, max(0, (-v - 0.29) * 2.3)) * min(1, max(0, (f - chin) * 9))
+        if c.name == "Bears":
+            tint = tint.lerp(rgb("987154"), min(1, max(0, (f - 0.775 - 0.035 * v) * 7)))
+        elif c.name == "Moose":
+            tint = tint.lerp(rgb("806049"), min(1, max(0, (f - 0.73) * 4)))
+        elif c.name == "Otter":
+            mask = max(mask, min(1, max(0, (f - 0.55) * 7)) * min(1, max(0, (-v + 0.1) * 2)))
+        elif c.name == "Beaver":
+            tint = tint.lerp(rgb("90613e"), min(1, max(0, (f - 0.65) * 4)))
+        return tint.lerp(rgb(throat), mask) * (0.89 + 0.11 * v)
+
+    c.loft(
+        lambda p: blend(HEAD, (p.y - c.bones[HEAD][0][1]) / (rows[-1][0] * 0.32) + 0.45),
+        coat,
+        [(0, y, z, a, b) for y, z, a, b in rows],
+        shade=color,
+        sides=36,
+        steps=4,
+        rough=0.016,
+    )
+    # Sample the subdivided skin itself so guard hairs follow the weighted neck.
+    c.fur_start = len(c.points)
+    rand = Random(73)
+    for face in c.faces.copy():
+        if len(face) != 4:
+            continue
+        a, b, d, e = (c.points[i] for i in face)
+        normal = (b - a).cross(e - a).normalized()
+        for _ in range(3):
+            u, v = rand.random(), rand.random()
+            root = a.lerp(b, u).lerp(e.lerp(d, u), v)
+            head = root.y > c.bones[HEAD][0][1]
+            length = rows[-1][0] * fuzz * rand.uniform(0.52, 1.25) * (0.36 if head else 1)
+            fall = 1.6 if c.name == "Moose" else 0.42
+            flow = Vector((rand.uniform(-0.32, 0.32), -1, -fall + rand.uniform(-0.34, 0.34)))
+            tangent = (flow - normal * flow.dot(normal)).normalized()
+            width = normal.cross(tangent) * length * 0.064
+            c.fur_normals.extend([(normal - tangent * rand.uniform(0.03, 0.36)).normalized()] * 4)
+            base = root - normal * length * 0.077
+            tip = root + (tangent + normal * rand.uniform(0.18, 0.53)) * length
+            tint = c.colors[face[0]] * rand.uniform(0.68, 1.54)
+            start = len(c.points)
+            c.points.extend((base - width, base + width, root + normal * length * 0.1, tip))
+            c.colors.extend((tint * 0.8, tint * 0.8, tint, tint * 1.12))
+            c.weights.extend(
+                [
+                    blend(
+                        HEAD,
+                        (root.y - c.bones[HEAD][0][1]) / (rows[-1][0] * 0.32) + 0.45,
+                    )
+                ]
+                * 4
+            )
+            for indices in ((0, 1, 2), (0, 3, 1), (1, 3, 2), (2, 3, 0)):
+                c.faces.append(tuple(start + i for i in indices))
+                c.uv.append(((0.21, 0.24), (0.22, 0.24), (0.215, 0.26)))
+
+
+def muzzle(c, x, y, z, r):
+    c.loft(
+        HEAD,
+        "251d1b",
+        [
+            (0, y - r * 0.34, z, r * 0.67, r * 0.42),
+            (0, y, z, r, r * 0.57),
+            (0, y + r * 0.47, z - r * 0.07, r * 0.68, r * 0.32),
+        ],
+        sides=16,
+    )
+    for s in SIDES:
+        c.bead(
+            HEAD,
+            "0d0b09",
+            (s * r * 0.51, y + 0.42 * r, z),
+            (0.23 * r, 0.11 * r, 0.14 * r),
+        )
+        for i in range(18):
+            u = c.random.uniform(-1, 1)
+            start = Vector((s * x, y - r * (1 + i * 0.067), z - r * 0.57 + u * r * 0.3))
+            c.strand(
+                HEAD,
+                "c2b298",
+                [
+                    start,
+                    start + Vector((s * r * 1.5, r * 0.41, u * r * 0.57)),
+                    start + Vector((s * r * (3.5 + u), -r * 0.32, u * r * 1.2 - r * 0.54)),
+                ],
+                [0.00062, 0.00036, 0.00011],
+                sides=4,
+            )
+
+
+def otter():
+    c = Character("Otter")
+    c.joint(HEAD, (0, 0.196, 0.056))
+    c.joint(TAIL, (0, -0.203, -0.012))
+    pelt(
+        c,
+        [
+            (-0.292, -0.028, 0.022, 0.033),
+            (-0.241, -0.021, 0.082, 0.081),
+            (-0.147, 0, 0.113, 0.111),
+            (-0.022, 0, 0.102, 0.101),
+            (0.097, 0.009, 0.096, 0.106),
+            (0.165, 0.032, 0.079, 0.09),
+            (0.225, 0.074, 0.074, 0.078),
+            (0.271, 0.093, 0.083, 0.069),
+            (0.325, 0.084, 0.066, 0.051),
+            (0.36, 0.073, 0.047, 0.035),
+            (0.376, 0.078, 0.024, 0.021),
+        ],
+        "583d30",
+        "dcc2a1",
+        0.41,
+    )
+    paws(c, 0.072, 0.138, 0.16, 0.036, "67432b")
+    c.loft(
+        lambda p: blend(TAIL, (-p.y - 0.16) / 0.12),
+        "68422a",
+        [
+            (0, -0.131, 0, 0.061, 0.055),
+            (0, -0.225, -0.009, 0.077, 0.064),
+            (0, -0.343, -0.028, 0.054, 0.045),
+            (0.012, -0.511, -0.038, 0.036, 0.032),
+            (0.047, -0.635, -0.025, 0.022, 0.018),
+            (0.062, -0.663, -0.011, 0.005, 0.004),
+        ],
+        steps=5,
+    )
+    for s in SIDES:
+        c.bead(HEAD, "5b3928", (s * 0.073, 0.234, 0.116), (0.019, 0.016, 0.023))
+        c.bead(HEAD, DARK, (s * 0.081, 0.245, 0.117), (0.01, 0.009, 0.013))
+        c.bead(HEAD, "cba480", (s * 0.023, 0.344, 0.078), (0.039, 0.039, 0.024))
+        c.strand(
+            HEAD,
+            DARK,
+            [(0, 0.37, 0.064), (s * 0.026, 0.36, 0.057), (s * 0.052, 0.329, 0.062)],
+            [0.002, 0.002, 0.001],
+        )
+    c.eyes(0.052, 0.327, 0.11, 0.009)
+    muzzle(c, 0.045, 0.375, 0.092, 0.023)
+    return c
+
+
+def beaver():
+    c = Character("Beaver")
+    c.joint(HEAD, (0, 0.202, 0.037))
+    c.joint(TAIL, (0, -0.255, -0.006))
+    pelt(
+        c,
+        [
+            (-0.318, -0.025, 0.03, 0.037),
+            (-0.26, -0.008, 0.123, 0.118),
+            (-0.127, 0, 0.18, 0.155),
+            (0.072, -0.008, 0.158, 0.132),
+            (0.175, 0.008, 0.125, 0.115),
+            (0.253, 0.039, 0.117, 0.11),
+            (0.321, 0.052, 0.124, 0.111),
+            (0.379, 0.033, 0.094, 0.084),
+            (0.436, 0.025, 0.075, 0.061),
+            (0.453, 0.032, 0.049, 0.041),
+        ],
+        "603c26",
+        "b98357",
+        0.59,
+        fuzz=0.062,
+    )
+    paws(c, 0.113, 0.164, 0.22, 0.053, "674128")
+    for s in SIDES:
+        c.bead(HEAD, "432719", (s * 0.092, 0.271, 0.121), (0.027, 0.018, 0.034))
+        c.bead(HEAD, DARK, (s * 0.098, 0.283, 0.122), (0.018, 0.011, 0.023))
+        c.bead(HEAD, "a97147", (s * 0.038, 0.418, 0.031), (0.054, 0.047, 0.044))
+    c.eyes(0.087, 0.369, 0.093, 0.011)
+    muzzle(c, 0.074, 0.453, 0.066, 0.032)
+    c.loft(
+        TAIL,
+        "45312c",
+        [
+            (0, -0.215, 0, 0.055, 0.035),
+            (0, -0.316, 0, 0.061, 0.031),
+            (0, -0.448, 0, 0.104, 0.024),
+            (0, -0.575, 0, 0.105, 0.02),
+            (0, -0.667, 0, 0.076, 0.012),
+            (0, -0.692, 0, 0.021, 0.004),
+        ],
+        tile=3,
+        steps=5,
+        sides=30,
+        rough=0.021,
+    )
+    return c
+
+
+def bears():
+    c = Character("Bears")
+    c.joint(HEAD, (0, 0.418, 0.092))
+    pelt(
+        c,
+        [
+            (-0.656, 0, 0.044, 0.08),
+            (-0.572, 0.009, 0.208, 0.25),
+            (-0.4, 0.02, 0.302, 0.329),
+            (-0.162, -0.017, 0.318, 0.312),
+            (0.104, -0.032, 0.296, 0.331),
+            (0.33, 0.02, 0.262, 0.303),
+            (0.451, 0.071, 0.213, 0.244),
+            (0.558, 0.134, 0.195, 0.188),
+            (0.64, 0.133, 0.177, 0.16),
+            (0.717, 0.103, 0.139, 0.117),
+            (0.812, 0.091, 0.108, 0.09),
+            (0.862, 0.089, 0.067, 0.054),
+        ],
+        "211f20",
+        "60422e",
+        0.72,
+        fuzz=0.066,
+    )
+    paws(c, 0.173, 0.342, 0.405, 0.101, "302721")
+    for s in SIDES:
+        c.loft(
+            HEAD,
+            "2d231e",
+            [
+                (s * 0.117, 0.517, 0.232, 0.064, 0.052),
+                (s * 0.145, 0.524, 0.308, 0.067, 0.04),
+                (s * 0.15, 0.523, 0.363, 0.045, 0.027),
+                (s * 0.145, 0.518, 0.376, 0.016, 0.012),
+            ],
+            axis=1,
+            rough=0.06,
+        )
+        c.bead(HEAD, "191615", (s * 0.148, 0.556, 0.329), (0.044, 0.016, 0.046))
+        c.strand(
+            HEAD,
+            DARK,
+            [
+                (s * 0.045, 0.836, 0.055),
+                (s * 0.106, 0.79, 0.048),
+                (s * 0.134, 0.713, 0.057),
+            ],
+            [0.007, 0.008, 0.003],
+        )
+    c.eyes(0.119, 0.727, 0.176, 0.017)
+    c.bead(HEAD, "181413", (0, 0.852, 0.123), (0.077, 0.045, 0.049), 16)
+    for s in SIDES:
+        c.bead(HEAD, "080707", (s * 0.038, 0.888, 0.131), (0.016, 0.011, 0.012))
+    return c
+
+
+def antlers(c, s):
+    # Swept palmate paddles with two brow points and staggered tines.
+    c.loft(
+        HEAD,
+        "b99260",
+        [
+            (s * x, y, z, w, h)
+            for x, y, z, w, h in [
+                (0.082, 1.382, 0.482, 0.052, 0.066),
+                (0.228, 1.361, 0.518, 0.053, 0.046),
+                (0.346, 1.32, 0.516, 0.115, 0.051),
+                (0.457, 1.261, 0.57, 0.253, 0.055),
+                (0.565, 1.24, 0.66, 0.293, 0.053),
+                (0.643, 1.195, 0.754, 0.225, 0.036),
+                (0.681, 1.135, 0.812, 0.136, 0.021),
+                (0.688, 1.09, 0.833, 0.059, 0.011),
+            ]
+        ],
+        axis=2,
+        sides=24,
+        steps=4,
+        rough=0.052,
+        tile=1,
+    )
+    for j in range(7):
+        f = j / 6
+        x = 0.49 + 0.173 * sin(f * pi * 0.83)
+        y = 1.487 - 0.505 * f
+        z = 0.573 + 0.165 * sin(f * pi * 0.79)
+        reach = 0.151 + 0.09 * f + c.random.uniform(-0.032, 0.042)
+        c.strand(
+            HEAD,
+            "d9bc8a",
+            [
+                (s * x, y, z),
+                (s * (x + 0.069), y + 0.038 - j * 0.012, z + 0.071),
+                (s * (x + 0.132), y + 0.083 - j * 0.028, z + reach * 0.71),
+                (s * (x + 0.128), y + 0.092 - j * 0.037, z + reach),
+            ],
+            [0.044, 0.04, 0.024, 0.004],
+            sides=10,
+            tile=1,
+        )
+    for j in range(2):
+        c.strand(
+            HEAD,
+            "bf9c6c",
+            [
+                (s * 0.301, 1.356, 0.51),
+                (s * 0.34, 1.505, 0.521),
+                (s * (0.365 - 0.08 * j), 1.62, 0.57),
+                (s * (0.418 - 0.168 * j), 1.702, 0.664 - j * 0.048),
+            ],
+            [0.042, 0.04, 0.026, 0.003],
+            sides=10,
+            tile=1,
+        )
+
+
+def moose():
+    c = Character("Moose")
+    c.joint(HEAD, (0, 0.70, 0.32))
+    c.joint(DETAIL, (0, 1.823, -0.029), HEAD)
+    # Taller shoulders than rump, sloping brisket, forward hanging muzzle.
+    pelt(
+        c,
+        [
+            (-1.081, 0.017, 0.083, 0.189),
+            (-0.974, 0.029, 0.26, 0.386),
+            (-0.71, 0.017, 0.35, 0.474),
+            (-0.342, -0.02, 0.38, 0.495),
+            (0.02, -0.011, 0.41, 0.559),
+            (0.322, 0.061, 0.402, 0.627),
+            (0.518, 0.116, 0.373, 0.643),
+            (0.713, 0.163, 0.322, 0.534),
+            (0.896, 0.213, 0.276, 0.396),
+            (1.101, 0.262, 0.233, 0.294),
+            (1.289, 0.284, 0.196, 0.23),
+            (1.432, 0.258, 0.197, 0.229),
+            (1.552, 0.211, 0.159, 0.192),
+            (1.693, 0.134, 0.152, 0.159),
+            (1.819, 0.084, 0.175, 0.162),
+            (1.909, 0.068, 0.13, 0.128),
+            (1.94, 0.049, 0.062, 0.073),
+        ],
+        "493328",
+        "36231c",
+        0.37,
+        fuzz=0.052,
+    )
+    # Mane breaks the crest of the withers. The bell follows the throat.
+    for j in range(60):
+        y = c.random.uniform(0.19, 0.87)
+        z = 0.764 - 1.39 * (y - 0.52) ** 2
+        x = c.random.uniform(-0.115, 0.115)
+        c.strand(
+            BODY,
+            "443027",
+            [(x, y, z - 0.08), (x, y - 0.04, z), (x, y - 0.112, z + 0.04)],
+            [0.04, 0.027, 0.001],
+            sides=5,
+        )
+    c.loft(
+        HEAD,
+        "30211a",
+        [
+            (0, 1.2, 0.119, 0.09, 0.11),
+            (0, 1.234, -0.05, 0.107, 0.129),
+            (0, 1.29, -0.235, 0.067, 0.072),
+            (0, 1.25, -0.332, 0.017, 0.021),
+        ],
+        axis=1,
+        rough=0.06,
+    )
+    c.loft(
+        HEAD,
+        "6c4933",
+        [
+            (0, 1.504, 0.127, 0.12, 0.13),
+            (0, 1.695, 0.001, 0.136, 0.094),
+            (0, 1.837, -0.049, 0.113, 0.064),
+            (0, 1.882, -0.02, 0.062, 0.023),
+        ],
+    )
+    c.eyes(0.17, 1.508, 0.294, 0.026)
+    for s in SIDES:
+        c.loft(
+            HEAD,
+            "78533a",
+            [
+                (s * x, y, z, r, r * 0.56)
+                for x, y, z, r in [
+                    (0.077, 1.262, 0.371, 0.046),
+                    (0.213, 1.223, 0.401, 0.085),
+                    (0.326, 1.187, 0.455, 0.075),
+                    (0.429, 1.155, 0.532, 0.007),
+                ]
+            ],
+            axis=2,
+        )
+        c.bead(HEAD, "82624c", (s * 0.122, 1.868, 0.098), (0.052, 0.068, 0.065))
+        c.bead(HEAD, "201915", (s * 0.14, 1.885, 0.114), (0.04, 0.05, 0.041))
+        c.strand(
+            HEAD,
+            DARK,
+            [
+                (s * 0.091, 1.894, -0.023),
+                (s * 0.161, 1.814, -0.008),
+                (s * 0.139, 1.644, 0.036),
+            ],
+            [0.006, 0.013, 0.003],
+        )
+        antlers(c, s)
+    for i in range(4):
+        x = SIDES[i % 2] * 0.225
+        y = 0.59 if i < 2 else -0.70
+        knee = y - 0.048 if i < 2 else y + 0.194
+        hock = y - 0.019 if i < 2 else y - 0.116
+        foot = c.joint(f"Foot{i}", (x, y, 0))
+
+        def leg(p):
+            return blend(foot, (0.06 - p.z) / 1.06)
+
+        c.loft(
+            leg,
+            "60412c",
+            [
+                (x * 0.69, y, 0.32, 0.135, 0.14),
+                (x, y, 0.009, 0.174, 0.238),
+                (x, knee, -0.345, 0.126, 0.171),
+                (x, hock, -0.717, 0.064, 0.091),
+                (x, hock, -0.768, 0.072, 0.081),
+                (x, y, -1.044, 0.047, 0.057),
+                (x, y + 0.034, -1.15, 0.06, 0.072),
+            ],
+            axis=1,
+            shade=lambda col, f, u, v: col.lerp(rgb("bea784"), max(0, f - 0.42) * 1.32),
+            rough=0.018,
+        )
+        for d in SIDES:
+            c.loft(
+                foot,
+                DARK,
+                [
+                    (x + d * 0.033, y + 0.027, -1.099, 0.032, 0.045),
+                    (x + d * 0.034, y + 0.061, -1.177, 0.038, 0.094),
+                    (x + d * 0.041, y + 0.073, -1.22, 0.037, 0.098),
+                ],
+                axis=1,
+            )
+    for i in range(12):
+        x = c.random.uniform(-0.103, 0.103)
+        length = c.random.uniform(0.19, 0.47)
+        c.strand(
+            DETAIL,
+            c.random.choice(["557025", "758730", "87922a"]),
+            [
+                (
+                    x + 0.023 * sin(j * 2 + i),
+                    1.847 + 0.028 * cos(j + i),
+                    -0.02 - length * j / 8,
+                )
+                for j in range(9)
+            ],
+            [0.009, 0.014, 0.016, 0.009, 0.012, 0.015, 0.008, 0.009, 0.002],
+            sides=5,
+        )
+    return c
+
+
+def eagle():
+    c = Character("Eagle")
+    c.joint(HEAD, (0, 0.173, 0.035))
+    c.joint(DETAIL, (0, 0.138, -0.304))
+    c.loft(
+        BODY,
+        "422c21",
+        [
+            (0, -0.363, 0.02, 0.046, 0.045),
+            (0, -0.238, 0.014, 0.114, 0.112),
+            (0, -0.039, 0.008, 0.146, 0.151),
+            (0, 0.122, 0.011, 0.132, 0.149),
+            (0, 0.198, 0.027, 0.098, 0.099),
+            (0, 0.242, 0.047, 0.068, 0.071),
+        ],
+        steps=4,
+        sides=26,
+        rough=0.021,
+    )
+    c.loft(
+        lambda p: blend(HEAD, (p.y - 0.132) / 0.09),
+        "fff9df",
+        [
+            (0, 0.119, 0.02, 0.089, 0.107),
+            (0, 0.184, 0.05, 0.111, 0.127),
+            (0, 0.269, 0.081, 0.099, 0.104),
+            (0, 0.347, 0.087, 0.077, 0.072),
+            (0, 0.382, 0.072, 0.047, 0.05),
+        ],
+        sides=24,
+        rough=0.018,
+    )
+    for j in range(24):
+        a = j * tau / 24
+        c.strand(
+            HEAD,
+            "f4ebd2",
+            [
+                (0.082 * cos(a), 0.241, 0.063 + 0.085 * sin(a)),
+                (0.096 * cos(a), 0.193, 0.043 + 0.113 * sin(a)),
+                (
+                    0.124 * cos(a),
+                    0.124 + c.random.uniform(-0.04, 0.03),
+                    0.022 + 0.139 * sin(a),
+                ),
+            ],
+            [0.023, 0.019, 0.0007],
+        )
+    c.loft(
+        HEAD,
+        "f7a81c",
+        [
+            (0, 0.319, 0.066, 0.059, 0.037),
+            (0, 0.373, 0.078, 0.061, 0.049),
+            (0, 0.421, 0.075, 0.041, 0.037),
+            (0, 0.447, 0.051, 0.022, 0.024),
+            (0, 0.451, 0.023, 0.004, 0.009),
+        ],
+    )
+    c.strand(
+        HEAD,
+        "ffbd24",
+        [(0, 0.418, 0.086), (0, 0.451, 0.066), (0, 0.456, 0.031), (0, 0.445, 0.007)],
+        [0.026, 0.023, 0.013, 0.001],
+        sides=10,
+    )
+    for j in range(11):
+        f = (j - 5) / 5
+        c.loft(
+            BODY,
+            "fff7da",
+            [
+                (f * 0.061, -0.219, 0.02, 0.014, 0.012),
+                (f * 0.103, -0.342, 0.026, 0.043, 0.009),
+                (
+                    f * 0.176,
+                    -0.527 + 0.051 * f * f,
+                    0.032 - 0.027 * f * f,
+                    0.031,
+                    0.006,
+                ),
+                (f * 0.18, -0.553 + 0.052 * f * f, 0.026 - 0.027 * f * f, 0.009, 0.002),
+            ],
+            sides=8,
+            tile=2,
+        )
+    for i, s in enumerate(SIDES):
+        c.bead(HEAD, "f8cd62", (s * 0.069, 0.338, 0.102), (0.018, 0.019, 0.016))
+        c.bead(HEAD, "201810", (s * 0.08, 0.346, 0.101), (0.01, 0.011, 0.009))
+        c.strand(
+            HEAD,
+            "fff8eb",
+            [
+                (s * 0.091, 0.281, 0.141),
+                (s * 0.082, 0.334, 0.124),
+                (s * 0.055, 0.381, 0.113),
+            ],
+            [0.014, 0.017, 0.007],
+        )
+        c.bead(HEAD, "613311", (s * 0.052, 0.396, 0.091), (0.004, 0.012, 0.006))
+        c.strand(
+            HEAD,
+            "68401b",
+            [
+                (s * 0.026, 0.435, 0.046),
+                (s * 0.049, 0.395, 0.045),
+                (s * 0.055, 0.352, 0.041),
+            ],
+            [0.002, 0.004, 0.001],
+        )
+        wing = c.joint(f"Wing{i}", (s * 0.078, 0.064, 0.05))
+        wrist = c.joint(f"Wrist{i}", (s * 0.567, 0.071, 0.12), wing)
+
+        def bend(p):
+            w = min(1, max(0, (abs(p.x) - 0.46) / 0.21))
+            return {wing: 1 - w, wrist: w}
+
+        c.loft(
+            bend,
+            "493529",
+            [
+                (s * x, y, z, w, h)
+                for x, y, z, w, h in [
+                    (0.068, 0.021, 0.051, 0.151, 0.06),
+                    (0.212, -0.005, 0.082, 0.176, 0.054),
+                    (0.371, 0.011, 0.098, 0.152, 0.048),
+                    (0.544, 0.067, 0.117, 0.135, 0.037),
+                    (0.713, 0.075, 0.115, 0.099, 0.024),
+                    (0.836, 0.054, 0.126, 0.035, 0.009),
+                ]
+            ],
+            axis=2,
+            sides=18,
+            steps=3,
+            rough=0.024,
+        )
+        # Fan each primary separately beyond the wrist. Shorter coverts lap over the quills.
+        for j in range(10):
+            f = j / 9
+            x = 0.81 + 0.331 * sin(f * 2.21)
+            y = -0.301 + 0.524 * f
+            z = 0.115 + 0.064 * f * f
+            c.loft(
+                wrist,
+                ["352823", "30251f", "392b20"][j % 3],
+                [
+                    (s * 0.55, -0.049 + 0.169 * f, 0.106, 0.028, 0.012),
+                    (s * 0.717, y * 0.35, 0.108, 0.066, 0.013),
+                    (s * (x - 0.118), y * 0.83, z - 0.019, 0.029, 0.007),
+                    (s * x, y, z, 0.009, 0.002),
+                ],
+                axis=2,
+                sides=8,
+                tile=2,
+            )
+        for row, count in enumerate([16, 15, 13]):
+            for j in range(count):
+                f = j / (count - 1)
+                x = 0.099 + 0.579 * f
+                y = -0.348 + 0.068 * f + 0.103 * row + 0.063 * f * f
+                z = 0.042 + 0.047 * f + 0.021 * row
+                c.loft(
+                    bend,
+                    ["3e3028", "614739", "74513a"][row],
+                    [
+                        (s * x, 0.046 + 0.05 * f, z + 0.018, 0.022, 0.012),
+                        (s * (x + 0.04 * f), y * 0.67, z, 0.048, 0.012),
+                        (s * (x + 0.087 * f), y, z - 0.029, 0.026, 0.007),
+                        (s * (x + 0.096 * f), y - 0.025, z - 0.04, 0.003, 0.003),
+                    ],
+                    sides=8,
+                    tile=2,
+                )
+        c.loft(
+            BODY,
+            "523828",
+            [
+                (s * 0.073, 0, -0.059, 0.061, 0.07),
+                (s * 0.084, 0.011, -0.15, 0.046, 0.057),
+                (s * 0.079, 0.045, -0.213, 0.022, 0.024),
+            ],
+            axis=1,
+            rough=0.035,
+        )
+        c.strand(
+            BODY,
+            "e9a028",
+            [
+                (s * 0.08, 0.039, -0.183),
+                (s * 0.081, 0.085, -0.254),
+                (s * 0.07, 0.153, -0.275),
+            ],
+            [0.021, 0.018, 0.022],
+            sides=10,
+        )
+        for j in range(4):
+            d = j - 1
+            x = s * (0.071 + d * 0.017)
+            y = 0.211 if j < 3 else 0.082
+            c.strand(
+                BODY,
+                "e79a27",
+                [(s * 0.076, 0.145, -0.265), (x, y, -0.273), (x, y, -0.297)],
+                [0.014, 0.012, 0.007],
+            )
+            c.strand(
+                BODY,
+                DARK,
+                [(x, y, -0.29), (x * 0.86, y, -0.312), (x * 0.64, y, -0.317)],
+                [0.008, 0.005, 0.001],
+            )
+    # A separate visual prey bone keeps the fish outside the population and tackle.
+    c.loft(
+        DETAIL,
+        "c4d4cd",
+        [
+            (0, -0.052, -0.304, 0.008, 0.013),
+            (0, 0.038, -0.295, 0.023, 0.037),
+            (0, 0.171, -0.3, 0.041, 0.058),
+            (0, 0.283, -0.307, 0.028, 0.037),
+            (0, 0.324, -0.311, 0.006, 0.01),
+        ],
+        shade=lambda col, f, u, v: col.lerp(rgb("495f5e"), max(0, v)),
+        tile=1,
+    )
+    c.loft(
+        DETAIL,
+        "839791",
+        [
+            (0, -0.125, -0.3, 0.003, 0.068),
+            (0, -0.092, -0.302, 0.009, 0.049),
+            (0, -0.038, -0.304, 0.012, 0.013),
+        ],
+        tile=2,
+    )
+    for s in SIDES:
+        c.bead(DETAIL, DARK, (s * 0.026, 0.28, -0.301), (0.006, 0.008, 0.008))
+    return c
+
+
+def carapace(c):
+    """Connected dome with three knobby keels, scute seams and a toothed rear rim."""
+    count = 96
+    start = len(c.points)
+    rings = 25
+
+    def surface(a, r):
+        x, y = cos(a) * r, sin(a) * r
+        rim = max(0, (r - 0.81) / 0.19)
+        tooth = max(0, -y) * rim * (0.5 + 0.5 * cos(24 * a))
+        ridge = sum(max(0, 1 - abs(x - d) * 13) for d in (-0.44, 0, 0.44))
+        wave = (0.5 + 0.5 * cos(19 * y)) * (1 - r * 0.56)
+        h = 0.069 + 0.284 * max(0, 1 - r * r) ** 0.69 + 0.068 * ridge * wave - 0.038 * tooth
+        return Vector((x * 0.519 * (1 - 0.13 * y), y * 0.651 - 0.056 - 0.048 * tooth, h))
+
+    for i in range(rings):
+        r = min(1, 0.008 + i / 22)
+        for j in range(count):
+            a = tau * j / count
+            p = surface(a, r)
+            seam = min(abs(r - 0.41), abs(r - 0.74), abs(r - 0.87))
+            if i == 23:
+                p.z -= 0.049
+                p.x *= 0.96
+            elif i == 24:
+                p.z = -0.038
+                p.x *= 0.67
+                p.y *= 0.71
+            else:
+                p.z += c.random.uniform(-0.012, 0.012)
+            tone = 0.58 if seam < 0.017 or (j + i // 9 * 3) % 8 == 0 and r > 0.4 else 1
+            tint = rgb("53462e").lerp(rgb("53552f"), 0.47 + 0.39 * cos(5 * a + 11 * r))
+            c.points.append(p)
+            c.colors.append(tint * tone * c.random.uniform(0.84, 1.1))
+            c.weights.append({BODY: 1})
+            if i:
+                k = start + (i - 1) * count
+                m = (j + 1) % count
+                c.faces.append((k + j, k + j + count, k + m + count, k + m))
+                c.uv.append(
+                    [
+                        (0.51 + 0.47 * u / count, 0.01 + 0.47 * v / rings)
+                        for u, v in ((j, i - 1), (j, i), (j + 1, i), (j + 1, i - 1))
+                    ]
+                )
+    for i in (0, rings - 1):
+        c.faces.append(tuple(start + i * count + j for j in range(count)))
+        c.uv.append([(0.6, 0.2)] * count)
+    for _ in range(470):
+        a = c.random.random() * tau
+        r = c.random.uniform(0.1, 1)
+        p = surface(a, r)
+        length = c.random.uniform(0.025, 0.118)
+        c.strand(
+            BODY,
+            c.random.choice(["454c24", "626f30", "595e28", "393918"]),
+            [
+                p - Vector((0, 0, 0.013)),
+                p + Vector((0.004, -length * 0.21, 0.02)),
+                p + Vector((0.015, -length, 0.031 - 0.051 * r)),
+            ],
+            [0.007, 0.005, 0.0001],
+            sides=3,
+        )
+
+
+def snapper():
+    c = Character("Snapper")
+    c.joint(HEAD, (0, 0.367, 0.007))
+    c.joint(DETAIL, (0, 0.805, 0.10), HEAD)
+    c.joint(TAIL, (0, -0.507, 0))
+    carapace(c)
+    c.loft(
+        BODY,
+        "635334",
+        [
+            (0, -0.577, 0.011, 0.14, 0.092),
+            (0, -0.33, 0.003, 0.378, 0.153),
+            (0, 0.12, -0.019, 0.421, 0.15),
+            (0, 0.396, 0, 0.32, 0.14),
+            (0, 0.535, 0.018, 0.157, 0.117),
+        ],
+        tile=1,
+        rough=0.046,
+    )
+    # Loose neck folds narrow into a heavy hooked jaw.
+    folds = [
+        (
+            0,
+            0.323 + 0.021 * i,
+            0.021 + 0.002 * i,
+            0.183 - i * 0.002 + 0.013 * (i % 2),
+            0.142 + 0.012 * (i % 2),
+        )
+        for i in range(15)
+    ]
+    c.loft(
+        lambda p: blend(HEAD, (p.y - 0.314) / 0.237),
+        "725f40",
+        folds
+        + [
+            (0, 0.66, 0.05, 0.176, 0.141),
+            (0, 0.727, 0.066, 0.174, 0.124),
+            (0, 0.806, 0.072, 0.143, 0.099),
+            (0, 0.894, 0.061, 0.096, 0.076),
+            (0, 0.926, 0.049, 0.051, 0.047),
+            (0, 0.934, 0.023, 0.019, 0.019),
+        ],
+        tile=1,
+        rough=0.071,
+        sides=26,
+        steps=2,
+    )
+    c.loft(
+        HEAD,
+        "928061",
+        [
+            (0, 0.629, -0.006, 0.121, 0.071),
+            (0, 0.726, -0.011, 0.156, 0.076),
+            (0, 0.84, -0.007, 0.116, 0.051),
+            (0, 0.923, 0.011, 0.035, 0.016),
+        ],
+        tile=1,
+        rough=0.043,
+    )
+    for s in SIDES:
+        c.strand(
+            HEAD,
+            "342e1e",
+            [
+                (s * 0.021, 0.927, 0.021),
+                (s * 0.108, 0.857, 0.022),
+                (s * 0.154, 0.797, 0.023),
+                (s * 0.169, 0.734, 0.039),
+            ],
+            [0.004, 0.007, 0.006, 0.001],
+        )
+        c.bead(HEAD, "312618", (s * 0.041, 0.909, 0.097), (0.008, 0.014, 0.007))
+        c.bead(HEAD, "918052", (s * 0.138, 0.797, 0.131), (0.036, 0.056, 0.043))
+        c.bead(DETAIL, "dfaf55", (s * 0.158, 0.818, 0.132), (0.023, 0.029, 0.024))
+        c.strand(
+            HEAD,
+            "736642",
+            [
+                (s * 0.169, 0.743, 0.137),
+                (s * 0.158, 0.81, 0.155),
+                (s * 0.123, 0.858, 0.147),
+            ],
+            [0.029, 0.024, 0.004],
+        )
+    c.eyes(0.163, 0.82, 0.132, 0.016, blink=True)
+    c.loft(
+        lambda p: blend(TAIL, (-p.y - 0.44) / 0.24),
+        "706341",
+        [
+            (0, -0.402, 0.01, 0.139, 0.127),
+            (0, -0.598, -0.049, 0.119, 0.109),
+            (0.049, -0.831, -0.131, 0.082, 0.063),
+            (0.126, -1.064, -0.162, 0.047, 0.041),
+            (0.072, -1.362, -0.175, 0.007, 0.008),
+        ],
+        steps=6,
+        rough=0.086,
+        tile=1,
+    )
+    for i in range(12):
+        f = i / 12
+        x = 0.12 * sin(f * pi * 0.69)
+        y = -0.663 - 0.665 * f
+        z = 0.019 - 0.26 * f + 0.07 * f * f
+        r = 0.049 - 0.033 * f
+        c.strand(
+            TAIL,
+            "8e7d4e",
+            [(x, y, z - r), (x, y, z), (x, y - r, z + r * 1.6)],
+            [r, r * 0.79, 0.001],
+            tile=1,
+        )
+    for i in range(4):
+        s = SIDES[i % 2]
+        y = 0.29 if i < 2 else -0.34
+        # Walk samples the bed at the translated foot pivot. Centre it under the pad.
+        leg = c.joint(f"Foot{i}", (s * 0.565, y + 0.21, 0))
+        c.loft(
+            lambda p: blend(leg, (abs(p.x) - 0.21) / 0.27),
+            "675438",
+            [
+                (s * 0.204, y, 0, 0.138, 0.113),
+                (s * 0.334, y, 0.003, 0.159, 0.143),
+                (s * 0.474, y + 0.043, -0.018, 0.131, 0.118),
+                (s * 0.539, y + 0.104, -0.086, 0.116, 0.097),
+                (s * 0.57, y + 0.153, -0.14, 0.103, 0.062),
+                (s * 0.598, y + 0.21, -0.153, 0.069, 0.039),
+            ],
+            sides=20,
+            axis=2,
+            rough=0.092,
+            tile=1,
+            steps=4,
+        )
+        for j in range(5):
+            x = s * (0.491 + j * 0.039)
+            front = y + 0.215 + 0.016 * sin(j)
+            c.bead(leg, "756342", (x, front, -0.148), (0.039, 0.063, 0.048), 8)
+            c.strand(
+                leg,
+                "8f7956",
+                [
+                    (x, front + 0.027, -0.139),
+                    (x + s * 0.009, front + 0.063, -0.138),
+                    (x + s * 0.015, front + 0.105, -0.172),
+                    (x + s * 0.011, front + 0.111, -0.202),
+                ],
+                [0.021, 0.018, 0.009, 0.001],
+                tile=1,
+            )
+        for _ in range(30):
+            a = c.random.uniform(-1, 1)
+            x = c.random.uniform(0.439, 0.564)
+            c.bead(
+                leg,
+                "a09161",
+                (
+                    s * x,
+                    y + 0.088 + 0.094 * a,
+                    0.061 - (x - 0.451) * 0.82 - 0.04 * a * a,
+                ),
+                (0.017, 0.021, 0.014),
+                6,
+            )
+    return c
+
+
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.preferences.filepaths.save_version = 0
+    OUTPUT.mkdir(exist_ok=True)
+    image = paint()
+    for i, build in enumerate([otter, beaver, bears, moose, eagle, snapper]):
+        character = build()
+        mat = bpy.data.materials.new(character.name + "Coat")
+        tree = mat.node_tree
+        bsdf = tree.nodes.get("Principled BSDF")
+        bsdf.inputs["Roughness"].default_value = 0.69 if character.name in ("Otter", "Beaver") else 0.78
+        texture = tree.nodes.new("ShaderNodeTexImage")
+        texture.image = image
+        texture.location = (-720, 0)
+        pigment = tree.nodes.new("ShaderNodeVertexColor")
+        pigment.layer_name = "Pigment"
+        pigment.location = (-720, 310)
+        mix = tree.nodes.new("ShaderNodeMixRGB")
+        mix.blend_type = "MULTIPLY"
+        mix.inputs[0].default_value = 1
+        mix.location = (-395, 220)
+        tree.links.new(texture.outputs["Color"], mix.inputs[1])
+        tree.links.new(pigment.outputs["Color"], mix.inputs[2])
+        tree.links.new(mix.outputs[0], bsdf.inputs["Base Color"])
+        rig = character.export(mat)
+        rig.location.x = i * 3
+    image.filepath = "//../data/encounters/coat.png"
+    bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / "assets/Encounters.blend"), compress=True)
+
+
+if __name__ == "__main__":
+    main()
