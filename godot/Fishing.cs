@@ -196,9 +196,40 @@ public sealed partial class Fishing
         log.Show();
     }
 
+    private const string KitFile = "user://scuba-found";
+    private bool foundKit = Godot.FileAccess.FileExists(KitFile);
+    private readonly ShedDoor door = new();
+    private bool AtKit => !foundKit && !boat.Aboard && Shore.AtDiveShed(player.X, player.Z);
+    private bool CanChangeKit => cast.State == CastState.Idle && !boat.Transferring &&
+        (boat.Aboard ? boat.Speed < .025 && boat.Turn == 0 : player.Swim.Water == 0);
+
+    private void ChangeKit()
+    {
+        if (!CanChangeKit || (!foundKit && !(AtKit && door.Open))) return;
+        if (!foundKit)
+        {
+            foundKit = true;
+            view.Shed.Show(door.Progress, foundKit);
+            using var marker = Godot.FileAccess.Open(KitFile, Godot.FileAccess.ModeFlags.Write);
+            if (marker == null)
+            {
+                message = "Scuba kit available this session only";
+                notice = 4;
+            }
+        }
+        player.Swim.Scuba = !player.Swim.Scuba;
+        StopInput();
+    }
+
     private void Transfer()
     {
         if (landing != null || boat.Transferring) return;
+        if (AtKit && CanChangeKit)
+        {
+            if (door.Open) ChangeKit();
+            else door.Push();
+            return;
+        }
         if (player.Finds.Open(player))
         {
             message = "Treasure found!";
@@ -279,7 +310,7 @@ public sealed partial class Fishing
     {
         notice = 0;
         if (player.Swim.Swimming) { if (pointer) ToggleView(); return; }
-        if (!boat.Transferring && player.Resting == 0) cast.Press();
+        if (!player.Swim.Scuba && !boat.Transferring && player.Resting == 0) cast.Press();
     }
 
     private void Release() => cast.Release(player.X, player.Z, player.Yaw, boat.Aboard ? boat.Spec.Length : 0, boat.Aboard && boat.Seated);
@@ -335,7 +366,7 @@ public sealed partial class Fishing
                 case Key.C: Seat(); break;
                 case Key.L: OpenLog(); break;
                 case Key.T: TackleBox(); break;
-                case Key.R: NextRetrieve(); break;
+                case Key.R: if (!player.Swim.Scuba) NextRetrieve(); break;
                 case Key.V: angler.ToggleHat(); break;
                 case Key.N: ToggleAudio(); break;
                 case Key.M: Chart(); break;
@@ -381,6 +412,8 @@ public sealed partial class Fishing
         float dt = (float)Math.Min(delta, .1);
         if (Paused) return;
         time += dt;
+        if (door.Tick(dt, Math.Abs(player.X - Shore.ShedX) < 3 && Math.Abs(player.Z - Shore.ShedZ) < 3))
+            view.Shed.Show(door.Progress, foundKit);
         notice -= dt;
         player.Yaw += Axis(Key.Right, Key.Left) * dt * 1.52;
         pitch = Clamp(pitch + Axis(Key.Down, Key.Up) * dt * .62f, -1.38f, .85f);
@@ -395,7 +428,7 @@ public sealed partial class Fishing
                 boat.Tick(dt, forward, turn, boost, conditions?.Month ?? 0);
                 if (boarding && boat.Aboard)
                 {
-                    message = boat.Spec.Name + (boat.Seated ? " · Seated cast" : " · Standing cast");
+                    message = boat.Spec.Name + (player.Swim.Scuba ? "" : boat.Seated ? " · Seated cast" : " · Standing cast");
                     notice = 1.8f;
                 }
             }
@@ -548,19 +581,21 @@ public sealed partial class Fishing
         keys.Visible = tackle.Visible = prompt.Visible = !caught;
         keys.Visible = !caught && panel.Size.X >= 1010;
         if (DiveHud()) return;
-        string hint = cast.State == CastState.Idle ? boat.Hint : "";
+        string hint = AtKit && CanChangeKit ? door.Hint : cast.State == CastState.Idle ? boat.Hint : "";
         board.Visible = hint.Length > 0;
         board.Text = hint + "    E";
-        prompt.Visible = !caught && !boat.Transferring;
+        prompt.Visible = !caught && !boat.Transferring && (!player.Swim.Scuba || notice > 0);
         keys.Visible = !caught && !boat.Transferring && panel.Size.X >= 1010;
         keys.Text = boat.Aboard
             ? $"W / S  Move    A / D  Steer    J  Jump\n{boat.Spec.Drive}    " +
                 (boat.Spec.Adjustable ? (boat.Seated ? "C  Stand" : "C  Sit") : boat.Spec.Kind == "Utility" ? "" : "Shift  Faster")
             : "WASD  Walk     Shift  Jog     Option  Sprint\nDrag  Aim     V  Hat     B  Contours     Tab  Fly";
+        if (player.Swim.Scuba && !boat.Aboard)
+            keys.Text = "WASD  Walk     Shift  Jog     Option  Sprint\nDrag  Look     T  Scuba kit     B  Contours";
         release.Visible = caption.Visible = landing?.Ready == true;
         warning.Text = book.Error == null ? "" : "Session only. " + book.Error;
         choose.Visible = cast.State == CastState.Idle && !boat.Transferring;
-        choose.Text = "T    " + Casting.Lures[cast.Lure] + "    ›";
+        choose.Text = player.Swim.Scuba ? "T    Scuba kit    ›" : "T    " + Casting.Lures[cast.Lure] + "    ›";
         prompt.Text = cast.State switch {
             CastState.Charge => $"Release to cast    {cast.Charge:P0}",
             CastState.Flight => $"Casting    {cast.Range / Casting.FeetToMetres:0} ft",

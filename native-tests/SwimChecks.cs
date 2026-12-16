@@ -30,12 +30,18 @@ internal static class SwimChecks
     public static void Run(Lake lake)
     {
         StrokeAndBreath();
-        DeepWater(lake);
+        ScubaDive(lake);
+        DeepWater(lake, false);
+        DeepWater(lake, true);
         WadeAndRescue(lake);
         RoofsAndChest(lake);
         Telephone(lake);
         JumpAndClimb(lake);
-        foreach (int hz in new[] { 30, 60, 144 }) WaterTransfer(lake, hz);
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            WaterTransfer(lake, hz, false);
+            WaterTransfer(lake, hz, true);
+        }
         Console.WriteLine("Wading, stroke, air, escape, surveys, treasure, telephone, rescue and all seven hull transfers passed.");
     }
 
@@ -46,9 +52,39 @@ internal static class SwimChecks
         public override int Next(int maxValue) => side < 0 ? 0 : 1;
     }
 
-    private static void DeepWater(Lake lake)
+    private static void ScubaDive(Lake lake)
+    {
+        var player = new Walker(lake, new Casting(lake));
+        var swim = player.Swim;
+        swim.Scuba = true;
+        Place(player, -150, -100);
+        for (int dive = 0; dive < 2; dive++)
+        {
+            Hold(player, .25, 1, .85);
+            double released = swim.Depth;
+            Hold(player, 4, 0, .85);
+            Check(Abs(swim.Tilt) < .001, "Scuba levels out on release");
+            double hover = swim.Depth;
+            Hold(player, 100, 0, -.85);
+            Check(released > 0 && hover > released && hover < .56 && Abs(swim.Depth - hover) < .001 &&
+                swim.Breath == Swimmer.BreathSeconds && swim.Stamina == Swimmer.SwimSeconds,
+                "Scuba coasts to a shallow hover without forced ascent or fatigue");
+            Hold(player, 1, 1, -.85);
+            Check(swim.Depth == 0 && !swim.Recovering, "Scuba surfaces under player control");
+        }
+        player.Rescue();
+        swim = player.Swim;
+        Check(swim.Scuba && !swim.Swimming && swim.Depth == 0, "Travel keeps kit and resets dive");
+        swim.Scuba = false;
+        Place(player, -150, -100, 8);
+        Hold(player, 20);
+        Check(swim.Rising && swim.Stamina < 71, "Stowing restores both limits");
+    }
+
+    private static void DeepWater(Lake lake, bool scuba)
     {
         var player = new Walker(lake, new Casting(lake)) { Yaw = 0 };
+        player.Swim.Scuba = scuba;
         var ahead = -Vector3.UnitZ;
         var eye = new Vector3(-150, -11, -100);
         var rolls = new Sightings(1);
@@ -221,6 +257,15 @@ internal static class SwimChecks
                 Check(finds.Blocked(x + 2.5, z, level) && finds.Blocked(x, z, level - 2), $"{name} keeps its walls and roof solid");
                 foreach (int side in new[] { -1, 1 })
                 {
+                    diver.Swim.Scuba = true;
+                    Place(diver, x, z + side * .1, level);
+                    Hold(diver, 100);
+                    Check(Abs(diver.Swim.Depth - level) < .001 && !diver.Swim.Rising, $"{name} scuba hover");
+                    diver.Yaw = side > 0 ? 0 : PI;
+                    Hold(diver, 5, 1, 0);
+                    Check((diver.Z - z) * side < -3.43, $"{name} manual scuba exit");
+                    Place(diver, lake.RampStart.X, lake.RampStart.Z);
+                    diver.Swim.Scuba = false;
                     Place(diver, x, z + side * 5, level);
                     diver.Yaw = side > 0 ? 0 : PI;
                     for (int i = 0; i < 12 * 60 && (diver.Z - z) * side >= -5; i++)
@@ -321,11 +366,12 @@ internal static class SwimChecks
         Check(player.Swim.Depth == 0 && player.Swim.Recovering, "Surface directly over the roof");
     }
 
-    private static void WaterTransfer(Lake lake, int hz)
+    private static void WaterTransfer(Lake lake, int hz, bool scuba)
     {
         var cast = new Casting(lake);
         var player = new Walker(lake, cast);
         var boat = new Rowboat(lake, cast, player, seed: 42);
+        player.Swim.Scuba = scuba;
         var hull = boat.Current;
         hull.X = hull.Z = 0;
         hull.Yaw = .83;
@@ -360,6 +406,7 @@ internal static class SwimChecks
         }
         Check(braced && cleared && boat.Aboard && Distance() < 1e-6, $"Brace outside, rise, then board at {hz} Hz");
 
+        Check(player.Swim.Scuba == scuba && !player.Swim.Swimming, "Reboarding preserves equipment");
         boat.LeaveForTravel();
         Place(player, 4.2 * Cos(hull.Yaw), 4.2 * Sin(hull.Yaw));
         Check(boat.Transfer() == "" && boat.Climbing, "Reach from the outer boarding range");

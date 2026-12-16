@@ -68,7 +68,9 @@ Pool individual fish from three months per season. Both the smoothed 40 m grid a
 
 ## Swimming and diving
 
-[Swimmer.cs](../godot/Swimmer.cs) tracks immersion separately from dive depth. Start swimming past 1.33 m and resume wading at 1.21 m to avoid flickering between poses. Only forward motion in water deeper than 2.15 m can start a dive. Breath recovers at the surface while swim stamina continues to drain. Running out of air under a roof sends Lincoln toward the nearer opening. Exhaustion resets the walker at the ramp and leaves the catch book alone.
+[Swimmer.cs](../godot/Swimmer.cs) tracks immersion separately from dive depth. Start swimming past 1.33 m and resume wading at 1.21 m to avoid flickering between poses. Only forward motion in water deeper than 2.15 m can start a dive. Without scuba gear, breath recovers at the surface while swim stamina continues to drain. Running out of air under a roof sends Lincoln toward the nearer opening. Exhaustion resets the walker at the ramp and leaves the catch book alone.
+
+The Town Beach door rests slightly ajar. Opening it reveals the kit. A separate interaction after the swing removes the tank and unlocks scuba with a local `user://scuba-found` marker. Only discovery persists across launches. Chart travel keeps the worn outfit. Check eligibility before opening the tackle box because opening a page stops boat motion and cancels casting input. While equipped, Lincoln stows his rod and both swim reserves stay full. Release movement to coast and level out. The existing depth, collision, discovery and shark checks still apply.
 
 [SwimPose.cs](../godot/SwimPose.cs) follows the 1.8 s stroke clock. The animated hands and ankles drive local surface displacement in world space. [Diving.cs](../godot/Diving.cs) handles the camera and gauges. [LakeAudio.cs](../godot/LakeAudio.cs) filters sound as the listener submerges.
 

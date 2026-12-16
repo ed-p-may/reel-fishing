@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
 uniform float height;
 uniform bool gold;
+uniform bool regulator;
 uniform bool motes;
 uniform float murk;
 varying float fade;
@@ -15,14 +16,17 @@ void vertex() {
         center=CAMERA_POSITION_WORLD+mod(center+drift-CAMERA_POSITION_WORLD+7.0,14.0)-7.0;
     }else{
         float radius=(.05+.3*seed)*min(height,1.0);
+        if(regulator) radius*=.26;
         center+=vec3(radius*sin(id+TIME*1.2),progress*height,radius*cos(id+TIME*.72));
     }
     vec4 eye=VIEW_MATRIX*vec4(center,1.0);
     float d=length(eye.xyz);
     float size=motes?.004+.012*seed:.024+.056*fract(id*.733);
+    if(regulator) size*=.45;
     eye.xy+=VERTEX.xy*size;
     POSITION=PROJECTION_MATRIX*eye;
     fade=(1.0-smoothstep(-.14,.0,center.y))*smoothstep(.12,.5,d);
+    if(regulator) fade*=1.0-smoothstep(.7,1.0,progress);
     if(motes) fade*=(.13+.27*murk)*(1.0-smoothstep(2.0,7.0,d));
     else fade*=smoothstep(.0,.06,progress)*exp(-(.058+murk*.107)*d);
 }

@@ -37,8 +37,15 @@ public sealed partial class Angler
         float Pulse(float a, float b, float c, float d) =>
             SmoothStep(a, b, phase) - SmoothStep(c, d, phase);
         float sweep = Pulse(0, .22f, .23f, .42f), gather = Pulse(.09f, .34f, .4f, .63f);
+        if (swim.Scuba)
+        {
+            // Rest the arms in front of the chest and let the fins do the work.
+            sweep *= .16f;
+            gather = .64f + .06f * Sin(phase * Tau);
+        }
         float inhale = Pulse(.1f, .36f, .38f, .64f) * (1 - .82f * below);
         float tuck = Pulse(.31f, .54f, .54f, .72f), whip = Pulse(.43f, .6f, .6f, .78f);
+        if (swim.Scuba) inhale = tuck = whip = 0;
         float scull = Sin(phase * Tau), churn = Cos(phase * Tau);
         float tread = (1 - effort) * (1 - below);
         float incline = -Pi / 2 + .114f + .29f * inhale - (float)swim.Tilt * below;
@@ -88,6 +95,15 @@ public sealed partial class Angler
             var shinRot = thighRot * Rotate(-Lerp(.09f + 1.94f * tuck, 1.53f + .28f * s * scull, tread), 0);
             var ankleRot = shinRot * Rotate(Lerp(-1.46f + .09f * scull + .61f * tuck + 1.1f * whip, -.37f + .36f * churn, tread),
                 s * Lerp(.92f * whip, .45f + .34f * churn, tread), s * Lerp(-.36f * (1 - whip), -.21f * scull, tread));
+
+            if (swim.Scuba)
+            {
+                // Opposite hip beats, with the blade trailing the knee on the return.
+                float beat = s * (.055f + effort * .26f);
+                thighRot = Rotate(.12f + .58f * tread + beat * scull, 0, s * .045f);
+                shinRot = thighRot * Rotate(-.28f - .43f * tread + beat * churn * .74f, 0);
+                ankleRot = shinRot * Rotate(-1.19f + .28f * tread - beat * scull * .52f, 0);
+            }
 
             var hipSkel = poseGlobal[bones["pelvis"]] * restLocal[thighIdx].Origin;
             var hipBody = ToBody(hipSkel);

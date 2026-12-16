@@ -33,8 +33,13 @@ public sealed class Shore
     }
     private readonly Obstacle[] sites, houses;
 
+    public const int ShedX = 98, ShedZ = 971;
+    public static bool AtDiveShed(double x, double z) =>
+        z <= ShedZ && Abs(x - ShedX) < .86 && double.Hypot(x - ShedX, z - ShedZ) <= 1.4;
+
     public bool Blocked(double x, double z)
     {
+        if (Abs(x - ShedX) < 1.8 && z > ShedZ - .25 && z < ShedZ + 2.65) return true;
         if (Lake.InPatch(x, z))
             foreach (var box in sites) if (box.Contains(x, z)) return true;
         foreach (var box in houses) if (box.Contains(x, z)) return true;
@@ -161,5 +166,24 @@ public sealed class Shore
             start += width * (2 * (bottom - t) + 1);
         }
         return true;
+    }
+}
+
+// Only a new interaction after the door finishes swinging can take the kit.
+internal sealed class ShedDoor
+{
+    public float Progress { get; private set; }
+    private bool opening;
+    public bool Open => Progress == 1;
+    public string Hint => Open ? "Take scuba kit" : opening ? "" : "Open door";
+
+    public void Push() => opening = true;
+
+    public bool Tick(float dt, bool nearby)
+    {
+        if (!nearby) opening = false;
+        float previous = Progress;
+        Progress = Clamp(Progress + (opening ? dt / .75f : -dt / 1.1f), 0, 1);
+        return Progress != previous;
     }
 }

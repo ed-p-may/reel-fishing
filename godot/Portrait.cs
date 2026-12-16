@@ -49,7 +49,22 @@ public sealed partial class Fishing
 {
     private void TackleBox()
     {
+        bool canChange = CanChangeKit; // Opening a page stops the boat and cancels input.
         var page = Page(Key.T, "Tackle box");
+        if (foundKit)
+        {
+            var kit = Link(page, player.Swim.Scuba ? "Stow scuba kit" : "Wear scuba kit", () => {
+                ChangeKit();
+                ClosePage();
+            });
+            kit.Disabled = !canChange;
+            if (kit.Disabled) Copy(page, "Bring the line in and stop on shore, a dock or a boat to change.", 16, Mint);
+            if (player.Swim.Scuba)
+            {
+                Copy(page, "Swim out or jump in. Hold W and look down to dive, look up to surface. Release W to hover.", 17, Mint);
+                return;
+            }
+        }
         Copy(page, cast.State == CastState.Idle ? "Choose a lure. Hover or use Tab to turn it in the light." :
             "Choosing a different lure will bring your line in.", 17, Mint);
         string[] tips = [

@@ -55,8 +55,9 @@ Keep photos, measurements and overlays in ignored private studies. Never put the
 1. Strip MPFB2 `HelperGeometry` / `JointCubes` (vertices not in the `body` group) *before* cloth simulation and weight transfer.
 2. Build hoodies and pants around the posed body, using topologically welded ribbed cuffs/hems (`bmesh.ops.extrude_edge_only`) rather than floating separate rings, and seal hoodie collars cleanly with `head` bone weights removed so turning the head never drags the collar.
 3. Transfer skeleton weights via `DATA_TRANSFER` (`POLYINTERP_NEAREST`), normalize all vertex groups, and assign deterministic fallback bones to any unweighted vertices.
-4. Delete covered torso and leg polygons from `Lincoln_Body` (keeping head, neck, and hands) so skin can never poke through clothing during deep knee bends, rowing, or swimming.
-5. Fit the boot collar to the shin at the trouser hem. Match its calf weight to the cuff (about 90%) and fade to the foot below the ankle. The sole follows the foot and toe. Check the side view at heel strike, push-off and peak knee bend. The skin under the trousers ends above the boot, so a gap between these meshes exposes the background.
+4. Before trimming the body, run [lincoln_scuba.py](../tools/lincoln_scuba.py) through the main generator. Cut the wetsuit from the full weighted MPFB2 surface and keep overlap at the wrists. The pack follows `spine_03`. The two mask positions follow `head`, with a weighted hose between the valve and mouthpiece underwater. Bind each fin to its own foot. Export all four dive meshes hidden by default in the editable file.
+5. Delete covered torso and leg polygons from `Lincoln_Body` (keeping head, neck, and hands) so skin can never poke through clothing during deep knee bends, rowing, or swimming.
+6. Fit the boot collar to the shin at the trouser hem. Match its calf weight to the cuff (about 90%) and fade to the foot below the ankle. The sole follows the foot and toe. Check the side view at heel strike, push-off and peak knee bend. The skin under the trousers ends above the boot, so a gap between these meshes exposes the background.
 
 ### 5. Stylized normals and compact BotW textures
 
