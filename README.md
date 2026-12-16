@@ -22,6 +22,7 @@ When you land a fish, the camera follows Lincoln as he lifts it. He holds largem
 | Space or cast prompt | Charge and cast, reel, set hook |
 | T, R, F | Open tackle box, cycle retrieves, lift rod |
 | E | Release a fish, board a boat, climb back in, step ashore or open a chest underwater |
+| Click a drifting duck or press E | With the line in, lift it within reach. Drag sideways to see underneath. Click again or press E or Esc to set it afloat. Click the duck when E offers boarding or a step ashore. |
 | C | Switch between sitting and standing on the dual-console boat (with line in) |
 | J | Jump overboard from a boat (with line in) |
 | B or contour icon | Toggle 5 ft lakebed contours, fishing notes, and cast profile |

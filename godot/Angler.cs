@@ -180,7 +180,7 @@ public sealed partial class Angler
             throw new InvalidOperationException($"Unexpected Lincoln proportions: pelvis={pelvY:F3} head={headY:F3}");
     }
 
-    private static void ValidateSkin(MeshInstance3D mesh)
+    internal static void ValidateSkin(MeshInstance3D mesh)
     {
         if (mesh.Skin == null) throw new InvalidOperationException($"Missing skin on {mesh.Name}");
         int surfaces = mesh.Mesh.GetSurfaceCount();
@@ -463,7 +463,7 @@ public sealed partial class Angler
     public void DrawLine(Casting sim, Walker w, float t, Node3D? jaw, Landing? landing) =>
         tackle.Draw(sim, w, t, jaw?.Position, landing?.OnLine ?? true, landing?.Pinch);
 
-    public void Frame(Walker w, Casting sim, float dt, float t, bool lift, Landing? landing, Rowing rowing)
+    public void Frame(Walker w, Casting sim, float dt, float t, bool lift, Landing? landing, Rowing rowing, bool duck = false)
     {
         WetClothing((float)w.Swim.Wet);
         Waterline(w.Swim.Water > .15);
@@ -473,12 +473,12 @@ public sealed partial class Angler
         if (boat.Steps is { } steps) StepAboard(w, rowing, steps);
         else if (boat.Jumping || boat.Climbing) Overboard(rowing);
         else if (w.Swim.Swimming) Stroke(w, t);
-        else FishingPose(w, sim, dt, t, lift, landing, rowing);
+        else FishingPose(w, sim, dt, t, lift, landing, rowing, duck);
         BlendTransition(w);
         if (w.Swim.Swimming && !boat.Transferring) UpdateStrokePoints();
     }
 
-    private void FishingPose(Walker w, Casting sim, float dt, float t, bool lift, Landing? landing, Rowing rowing)
+    private void FishingPose(Walker w, Casting sim, float dt, float t, bool lift, Landing? landing, Rowing rowing, bool duck)
     {
         float reach = landing?.Reach ?? 0, raised = landing?.Lift ?? 0, hold = landing?.Hold ?? 0;
         float lower = landing?.Lower ?? 0;
@@ -488,7 +488,8 @@ public sealed partial class Angler
             sim.State == CastState.Flight ? (float)sim.Charge * (1 - SmoothStep(0, .22f, (float)sim.Progress)) : 0;
         float follow = sim.State == CastState.Flight ? Sin(Pi * SmoothStep(0, .44f, (float)sim.Progress)) : 0;
         var boat = rowing.Boat;
-        float seat = rowing.Seat, drive = rowing.Drive;
+        if (duck) reach = raised = hold = 1;
+        float seat = rowing.Seat, drive = duck ? 0 : rowing.Drive;
         float yaw = landing?.Heading ?? (float)(sim.State is CastState.Idle or CastState.Charge ? w.Yaw : sim.Yaw);
         float turn = (float)w.Facing - yaw + rowing.Turn;
         heading.Basis = Rotate(0, turn) * Rotate(0, 0, boat.Aboard ? rowing.Roll : 0);

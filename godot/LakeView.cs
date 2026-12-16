@@ -217,6 +217,12 @@ public sealed class LakeView
         water.SetShaderParameter("strokes", strokes);
     }
 
+    internal void AnimalWakes(Vector2 course,Vector3[] wakes)
+    {
+        water.SetShaderParameter("animal_course",course);
+        water.SetShaderParameter("animal_wakes",wakes);
+    }
+
     // The fine stroke patch exists only around a swimmer. Keep this ring
     // independent of both that patch and the cast's hit position.
     internal void Ripple(Vector2 point) =>

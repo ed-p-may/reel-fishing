@@ -25,6 +25,7 @@ For the rowboat, the repeatable route starts at the fishing dock, boards with E,
 | --- | --- | --- |
 | Boats | [Fleet and export](BOATS.md#editing-the-fleet) → [hand contact](ARCHITECTURE.md#boats-and-hand-contact) | Other hulls in the shared export, origins, waterlines, boarding and grips |
 | Sky and wetlands | [Sightings](ARCHITECTURE.md#sky-and-wetland-sightings) | Compare opposite views, ridge and canopy occlusion, the mirror and weather fades. Check the full shower and measure the dense reed bank on Metal. |
+| Lake encounters | [Animal rigs](#animal-rigs) → [animation](ARCHITECTURE.md#lake-encounters) | Weighted joints, contact with the deck and bed, waterline, fish pickup and the shared coat texture |
 | Stillness visits | [Articulated models](../tools/wildlife.py) → [animation](ARCHITECTURE.md#stillness-visits) | Check approach, perched contact during idle motion and departure under input. Compare both kayak sides and the turtle above and below water. |
 | Underwater finds | [Blender export](TECH-STACK.md#build-and-data-layout) → [placement and shading](ARCHITECTURE.md#underwater-discoveries) | Scale, contact with the bed, clearances, hinges and regional visibility |
 | Lakebed | [Sediment](../godot/Relief.gdshader), [stone and plant patches](../godot/Benthos.cs) → [dive pass](../godot/Dive.gdshader) | Survey grade, contact across 8 m patch boundaries, day and rain, plant motion and shadows |
@@ -34,6 +35,21 @@ For the rowboat, the repeatable route starts at the fishing dock, boards with E,
 | Shoreline | [Scenery ownership](ARCHITECTURE.md#shore-detail) → [texture inventory](../data/land/README.md) | Ground elevations, paths, seasonal response and texture provenance |
 
 Check the runtime material before adding geometry. An export may combine finishes or replace them with vertex colors. Look for mismatches in silhouette, contact shadows, highlights, roughness, wear and scale of texture detail. Judge fine detail at the original game resolution. Compare frame time from the same view and device, and note changes in delivered bytes when adding maps or meshes.
+
+## Animal rigs
+
+[Encounters.blend](../assets/Encounters.blend) holds six editable armatures and their skinned meshes. Each rig is offset in Blender for inspection. Each [runtime GLB](../data/encounters/) has its root at the origin. The rubber duck and the earlier stillness visitors have separate sources.
+
+To regenerate the six rigs from the repository root, protect manual changes first. This overwrites the Blender project, all six GLBs and their shared texture.
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python tools/encounter_rigs.py
+tools/mac.sh export
+```
+
+The [generator](../tools/encounter_rigs.py) builds original cross sections, skin weights and UVs in metres. Blender +Y faces forward, which becomes Godot −Z. The rest bones point along Blender +Z, so local rotations in Godot start at identity. The six rigs use the same weight and UV checks as Lincoln. Each mesh combines vertex pigment with one 1024 × 1024 sRGB texture generated locally with Blender’s NumPy. It contains short undercoat marks, mottled skin, feather vanes and paddle scales. Mammal guard hairs grow from the subdivided skin and share its neck weighting. Keep their custom normals when editing the mesh. Recalculating those normals gives each narrow tuft a dark edge. The image is packed in the editable project. Godot binds the shared PNG once imported. Keep the atlas out of individual GLBs.
+
+[EncounterModel.cs](../godot/EncounterModel.cs) binds the bones used by [EncounterShow.cs](../godot/EncounterShow.cs). Check the snapper’s closed eyelids, the eagle’s wrist bend and fish, the beaver’s tail pivot, both cubs’ waterlines, the moose’s dipped neck and the otter’s inverted pose after editing. The export gate loads each rig in a headless app. Ordinary play only loads the selected animal.
 
 ## Google handoff
 

@@ -119,6 +119,7 @@ public sealed partial class Fishing
         ClosePage();
         Interrupt();
         wildlife.Interrupt();
+        encounters.End();
         boat.LeaveForTravel();
         player.Rescue();
         var start = target == Key.Key1 ? lake.DockStart : target == Key.Key2 ? lake.RampStart : lake.BeachStart;

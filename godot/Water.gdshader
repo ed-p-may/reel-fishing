@@ -57,6 +57,8 @@ uniform float runoff;
 uniform vec3 mouthA;
 uniform vec3 mouthB;
 uniform vec2 hit;
+uniform vec3 animal_wakes[3];
+uniform vec2 animal_course;
 uniform vec3 wildlife_ring = vec3(0.,0.,-10.);
 uniform vec2 heading;
 uniform vec3 lineEntry;
@@ -148,7 +150,24 @@ void fragment(){
   float crest=length(aft-course*beam*0.62)-beam*0.87;
   foam+=hull.z*0.38*exp(-abs(crest)*17.0)*(1.0-smoothstep(-0.12,0.04,along));
  }
+ if(dot(animal_course,animal_course)>.5){
+  for(int i=0;i<3;i++){
+   vec3 animal=animal_wakes[i];
+   if(animal.z<=0.) continue;
+   vec2 delta=(animal.xy-p)/animal.z;
+   float along=dot(delta,animal_course);
+   if(along<0. || along>2.4) continue;
+   vec2 side=vec2(-animal_course.y,animal_course.x);
+   float span=dot(side,delta);
+   float edge=abs(span)-.18-.32*along;
+   if(abs(edge)>.35) continue;
+   float crest=exp(-abs(edge)*11.)*smoothstep(0.,.25,along)*(1.-smoothstep(.25,2.4,along));
+   slope+=side*sign(span)*crest*.24*cos(edge*22.);
+   foam+=crest*(.22+.38*value_noise(p*11.-time*2.));
+  }
+ }
  float since=time-wildlife_ring.z;
+
  if(since>=0.0 && since<1.5){
   vec2 d=p-wildlife_ring.xy;
   float radius=length(d);

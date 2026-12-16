@@ -1,0 +1,278 @@
+using Godot;
+using static Godot.Mathf;
+
+internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, LakeAudio audio, Camera3D camera)
+{
+    private readonly Encounters visits = new(new System.Random(), ProjectSettings.GlobalizePath("user://last-encounter.txt"));
+    private EncounterModel[] family = [];
+    private EncounterModel Animal => family[0];
+    private readonly Vector3[] wakes = new Vector3[3];
+    private Node3D? spray;
+    private float age, splashAge, retreat;
+    public bool Finished => visits.Finished;
+    public bool Active => family.Length > 0;
+    public Vector3? Duck => visits.Kind == Encounter.Duck ? Animal.Body.Position : null;
+
+    public void End()
+    {
+        foreach (var model in family) model.Body.QueueFree();
+        family = [];
+        spray?.QueueFree();
+        spray = null;
+        if (visits.Kind is Encounter.Beaver or Encounter.Bears) view.AnimalWakes(Vector2.Zero, wakes);
+        visits.End();
+    }
+
+    private Vector3 Point(float along, float height = 0, float side = 0)
+    {
+        var (x, z) = visits.Route.Offset(along, side);
+        return new((float)x, height, (float)z);
+    }
+
+    public void Frame(float dt, Walker player, Rowboat boat, int month, double sun, WeatherState weather)
+    {
+        if (Finished) return;
+        if (!Active)
+        {
+            var forward = -camera.Basis.Z;
+            visits.Tick(dt, lake, view.Maps, player, boat, Atan2(forward.X, -forward.Z), month, sun, weather,
+                System.DateTimeOffset.UtcNow.ToUnixTimeSeconds(), camera.Position.Y < 0);
+            if (visits.Kind == Encounter.None) return;
+            family = new EncounterModel[visits.Kind == Encounter.Bears ? 3 : 1];
+            for (int i = 0; i < family.Length; i++)
+            {
+                var model = family[i] = new EncounterModel(visits.Kind);
+                scene.AddChild(model.Body);
+                model.Body.Rotation = new(0, -(float)visits.Route.Yaw, 0);
+            }
+        }
+        age += dt;
+        var body = Animal.Body;
+        float t = age;
+        if (visits.Kind != Encounter.Bears) Animal.Fade(t, visits.Kind switch
+        {
+            Encounter.Snapper => 29,
+            Encounter.Moose => 26,
+            Encounter.Duck => 37.5f,
+            Encounter.Eagle => 10,
+            _ => 100
+        });
+        switch (visits.Kind)
+        {
+            case Encounter.Duck:
+                FloatDuck();
+                if (t >= 37.5f) End();
+                break;
+            case Encounter.Eagle:
+                Eagle(t);
+                break;
+            case Encounter.Bears:
+                for (int i = 0; i < 3; i++)
+                {
+                    float d = t * 1.28f - (i == 0 ? 0 : i == 1 ? 2.65f : 4.52f);
+                    var bear = family[i];
+                    wakes[i] = Vector3.Zero;
+                    bear.Body.Visible = d >= 0 && d < 49;
+                    if (!bear.Body.Visible) continue;
+                    bear.Fade(d, 49);
+                    float scale = i == 0 ? 1 : i == 1 ? .61f : .53f;
+                    bear.Body.Scale = Vector3.One * scale;
+                    Walk(bear, d, .405f * scale, d / (.99f * scale) + i, scale, true);
+                    bear.Head(new(.39f + .026f * Sin(t * 4 + i), .13f * Sin(t * .93f + i), 0));
+                    if (bear.Body.Position.Y < 0) wakes[i] = Wake(bear, scale);
+                    if (Near(player, bear.Body.Position, 6)) { End(); return; }
+                }
+                if (t > 42) End();
+                break;
+            case Encounter.Moose:
+                Moose(t);
+                if (t > 26 || Near(player, body.Position, 9)) End();
+                break;
+            case Encounter.Snapper:
+                float step = Max(0, t - 6);
+                Walk(Animal, step * .215f, .205f, step * 3, 1, false);
+                Animal.Head(new(-.21f + .58f * SmoothStep(3, 5, t), .12f * Sin(t), 0));
+                Animal.Detail(t is < 2.2f or > 2.47f);
+                Animal.Tail(new(0, .27f * Sin(step * 3), 0));
+                if (step > 0) Silt(step);
+                if (step > 23) End();
+                break;
+            case Encounter.Beaver:
+                if (!boat.Aboard || boat.Speed > .12 || Abs(boat.Turn) > .12 || boat.Transferring) { End(); return; }
+                float dive = SmoothStep(5.94f, 6.49f, t);
+                float slap = SmoothStep(5.28f, 5.86f, t) - SmoothStep(5.86f, 6, t);
+                body.Position = Point(t * 1.18f, -.059f - .72f * dive);
+                body.Rotation = new(-.56f * dive, -(float)visits.Route.Yaw, .023f * Sin(t * 6));
+                Animal.Tail(new(-1.13f * slap + .25f * dive, .13f * Sin(t * 2) * (1 - slap), 0));
+                Animal.Head(new(.32f - .43f * dive, .09f * Sin(1.7f * t), 0));
+                // Tucked forefeet, alternating webbed hind feet.
+                for (int i = 0; i < 4; i++) Animal.Paw(i, i < 2 ? -.83f : -.69f + .56f * Sin(t * 7 + i * Pi));
+                wakes[0] = t < 6 ? Wake(Animal, .72f) : Vector3.Zero;
+                if (t >= 6 && spray == null) Splash(Point(6.4f), true);
+                body.Visible = t < 6.6f;
+                if (t > 7) End();
+                break;
+            case Encounter.Otter:
+                if (retreat > 0 || !Encounters.FreeEnd(visits.Route, player, boat)) retreat += dt;
+                Otter(t);
+                break;
+        }
+        if (visits.Kind is Encounter.Beaver or Encounter.Bears)
+            view.AnimalWakes(new(Sin((float)visits.Route.Yaw), -Cos((float)visits.Route.Yaw)), wakes);
+        if (spray != null && visits.Kind != Encounter.Snapper)
+        {
+            splashAge += dt;
+            for (int i = 0; i < spray.GetChildCount(); i++)
+            {
+                float r = splashAge * (.45f + .08f * i);
+                spray.GetChild<Node3D>(i).Position = new(r * Sin(i * 2.4f), splashAge * (1.4f + i % 5 * .43f - 4.9f * splashAge), r * Cos(i * 2.4f));
+            }
+            spray.Visible = splashAge < .65f;
+        }
+    }
+
+    private static Vector3 Wake(EncounterModel model, float scale) =>
+        new(model.HeadPosition.X, model.HeadPosition.Z, scale);
+
+    private static bool Near(Walker p, Vector3 v, float limit) => double.Hypot(p.X - v.X, p.Z - v.Z) < limit;
+
+    private void Walk(EncounterModel model, float d, float height, float phase, float scale, bool swims)
+    {
+        float Bed(Vector3 p) => (float)lake.PatchHeight(p.X, p.Z);
+        var pos = Point(d);
+        float floor = Bed(pos);
+        pos.Y = floor + height;
+        if (swims) pos.Y = Max(pos.Y, (-.19f + .009f * Sin(Tau * phase)) * scale);
+        model.Body.Position = pos;
+        for (int i = 0; i < 4; i++)
+        {
+            float offset = 0, lift = 0;
+            if (visits.Kind == Encounter.Snapper)
+            {
+                float sign = i is 0 or 3 ? 1 : -1;
+                if (age > 6) offset = height * .37f * Cos(phase) * sign;
+                lift = Max(0, Sin(phase) * sign) * height * .37f * .58f;
+            }
+            else
+            {
+                var step = Encounters.Stride(i, phase, swims ? .99f * scale : 1.42f);
+                float afloat = swims ? SmoothStep(0, .23f * scale, pos.Y - floor - height) : 0;
+                float moving = swims ? 1 : SmoothStep(11, 11.6f, age);
+                offset = step.Aft * moving * (1 - afloat);
+                lift = step.Lift * height * .23f * moving * (1 - afloat);
+                if (swims)
+                {
+                    float stroke = phase * Tau + (i % 2) * Pi + (i < 2 ? 0 : 1.64f);
+                    model.Paw(i, afloat * (.63f * Sin(stroke) - (i < 2 ? .1f : .68f)));
+                    lift += afloat * .09f * scale * (1 + Cos(stroke));
+                }
+            }
+            var origin = model.FootRest(i);
+            origin.Z += offset / scale;
+            float rise = Bed(model.Body.ToGlobal(origin)) - floor;
+            origin.Y += (Clamp(rise, -height * .5f, height * .5f) + lift) / scale;
+            model.Step(i, origin);
+        }
+    }
+
+    private void Moose(float t)
+    {
+        float dip = SmoothStep(1, 4, t) - SmoothStep(7, 10, t);
+        float turn = SmoothStep(11, 14, t);
+        Animal.Body.Rotation = new(0, -Pi / 2 + Pi * turn, 0);
+        Walk(Animal, 12 - Max(0, t - 14), 1.22f, Max(0, t - 11) / 1.42f, 1, false);
+        Animal.Head(new(.26f - 1.14f * dip + .022f * Sin(4 * t),
+            .19f * dip * Sin(t * 1.7f) + .12f * Sin(t * .7f), 0));
+        Animal.Detail(t >= 7, -.26f + 1.14f * dip + .12f * Sin(5 * t) * (1 - SmoothStep(10, 13, t)));
+    }
+
+    private void Eagle(float t)
+    {
+        float u = t - 4;
+        Animal.Body.Position = Point(15 + 5 * u, .31f + .54f * u * u);
+        Animal.Body.Rotation = new(Atan(.216f * u) * .56f, -(float)visits.Route.Yaw, 0);
+        float power = SmoothStep(-.25f, .7f, u);
+        float beat = (.09f + .79f * power) * Sin(t * 9);
+        float wrist = .25f * power * Sin(t * 9 - 1.3f) - .09f;
+        Animal.Head(new(-.31f * Atan(.216f * u), 0, 0));
+        for (int i = 0; i < 2; i++) Animal.Wing(i, (i == 0 ? -1 : 1) * (.22f + beat), (i == 0 ? -1 : 1) * wrist);
+        Animal.Detail(u >= 0);
+        if (u >= 0 && spray == null) Splash(Point(15.13f), false);
+        if (t > 10) End();
+    }
+
+    private void Otter(float t)
+    {
+        float up = SmoothStep(.6f, 2.6f, t), roll = .5f * (SmoothStep(3, 3.86f, t) + SmoothStep(4.79f, 5.5f, t));
+        float down = Max(SmoothStep(6.3f, 7.9f, t), SmoothStep(0, .75f, retreat));
+        float turn = Max(SmoothStep(5.5f, 6.3f, t), SmoothStep(0, .3f, retreat));
+        float climb = SmoothStep(.15f, .54f, up);
+        float slide = SmoothStep(.53f, .91f, down);
+        float curl = Sin(Pi * roll);
+        float swim = 1 - climb * (1 - slide);
+        float y = Lerp(-.06f, .675f, climb * (1 - slide)) - .041f * curl;
+        Animal.Body.Position = Point(Lerp(Lerp(1.2f, -.88f, up), 1.2f, down), y, .36f * roll);
+        Animal.Body.Rotation = new(.16f * curl + .48f * Sin(Pi * up) - .51f * Sin(Pi * slide),
+            -(float)visits.Route.Yaw + Pi * (1 - turn), Tau * roll);
+        for (int i = 0; i < 4; i++)
+        {
+            float paddle = i < 2 ? .34f * Sin(12 * t + i * Pi) : -.7f + .61f * Sin(t * 9);
+            float tuck = (i < 2 ? -.42f : .81f) + .19f * Sin(9 * t + i);
+            float reach = (i is 0 or 3 ? 1 : -1) * .54f * Sin(t * 13);
+            Animal.Paw(i, curl * tuck + swim * paddle + reach * Sin(Pi * up));
+        }
+        Animal.Tail(new(.19f - .64f * Sin(Pi * slide) + .38f * swim * Sin(9 * t - 1.2f), .17f * Sin(4 * t), 0));
+        Animal.Head(new(.12f - 1.43f * curl, .24f * Sin(t * 3), 0));
+        if (down > .78f && spray == null) Splash(Animal.Body.Position with { Y = 0 }, false);
+        if (down >= 1) End();
+    }
+
+    private void Splash(Vector3 at, bool slap)
+    {
+        view.Ripple(new(at.X, at.Z));
+        if (slap) audio.Slap((at - camera.Position).Normalized().Dot(camera.Basis.X));
+        spray = Particles(14, .016f, new Color("badce2"));
+        spray.Position = at;
+    }
+
+    private Node3D Particles(int count, float radius, Color color)
+    {
+        var group = new Node3D();
+        scene.AddChild(group);
+        var mesh = new SphereMesh
+        {
+            Radius = radius,
+            Height = radius * 2,
+            Rings = 4,
+            RadialSegments = 7,
+            Material = new StandardMaterial3D { AlbedoColor = color, Transparency = BaseMaterial3D.TransparencyEnum.Alpha }
+        };
+        for (int i = 0; i < count; i++) group.AddChild(new MeshInstance3D { Mesh = mesh, Layers = 2 });
+        return group;
+    }
+
+    private void Silt(float t)
+    {
+        spray ??= Particles(12, .14f, new Color(.52f, .43f, .28f, .18f));
+        for (int i = 0; i < 12; i++)
+        {
+            float f = (t * .54f + i / 12f) % 1;
+            var cloud = spray.GetChild<Node3D>(i);
+            cloud.Position = Point(t * .215f - .81f - .5f * f, Animal.Body.Position.Y - .16f + .26f * f, .19f * Sin(i * 2));
+            cloud.Scale = Vector3.One * Max(.01f, Sin(Pi * f));
+        }
+    }
+
+    public void FloatDuck()
+    {
+        var body = Animal.Body;
+        body.Position = Point(age * .16f, .006f + .009f * Sin(age * 2.8f));
+        body.Rotation = new(.085f * Sin(age * 3), -(float)visits.Route.Yaw + .39f * Sin(age), .09f * Cos(age * 2));
+    }
+
+    public void Hold(Vector3 grip, Vector2 turn)
+    {
+        Animal.Body.Position = grip + Vector3.Up * .052f;
+        Animal.Body.Basis = camera.Basis * new Basis(Vector3.Right, -turn.X) * new Basis(Vector3.Up, Pi + .6f + turn.Y);
+    }
+}

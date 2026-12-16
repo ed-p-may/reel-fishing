@@ -72,6 +72,14 @@ Pool individual fish from three months per season. Both the smoothed 40 m grid a
 
 [SwimPose.cs](../godot/SwimPose.cs) follows the 1.8 s stroke clock. The animated hands and ankles drive local surface displacement in world space. [Diving.cs](../godot/Diving.cs) handles the camera and gauges. [LakeAudio.cs](../godot/LakeAudio.cs) filters sound as the listener submerges.
 
+### Lake encounters
+
+[Encounters.cs](../godot/Encounters.cs) makes one draw per launch for six animals and the rubber duck. One launch in seven can qualify. After 12–32 seconds with the line in, it checks the view, daylight, weather, depth, vegetation and traffic every four seconds. The first suitable route spends the draw. The most recent kind has a 48-hour cooldown in `user://last-encounter.txt`. A prior sky sighting, stillness visit or visible shark blocks this group. Once an encounter starts it excludes those other groups for the outing.
+
+[EncounterShow.cs](../godot/EncounterShow.cs) poses the selected [model](../godot/EncounterModel.cs) in lake coordinates. The six animals use [Blender armatures](GRAPHICS.md#animal-rigs) with one skinned mesh apiece. The duck retains its rigid body. The bears and moose use surveyed banks. Their four-beat step uses distance to set foot travel during stance. Bears blend into paddling as the bottom drops away. The beaver tucks its forefeet and kicks with its hind feet. The otter pauses on its back between half rolls. Other paths start relative to a dock, the hull or the view and stay fixed after selection. The water shader has separate animal wakes and a wildlife ring. Only the beaver uses the panned tail splash. These models have no collision bodies or fishing callbacks. Casting, travel and free flight clear the encounter. Pausing freezes its clock.
+
+[DuckInspection.cs](../godot/DuckInspection.cs) temporarily moves the same duck to Lincoln’s hand and saves the chase camera pose. A click selects the duck directly. E gives boarding and stepping ashore priority. Releasing restores the pose and resumes the frozen drift without writing to the catch log.
+
 ### Stillness visits
 
 [Stillness.cs](../godot/Stillness.cs) gives one in three launches a chance at one visit across the seven animals. It waits 10–16 seconds for continuous quiet, including pauses with a lure in the water. Weather, daylight, posture, gear and local clearance determine eligibility. Travel and switching to the free camera clear the scene without rerolling the outing. Pausing stops the clock.

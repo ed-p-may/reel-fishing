@@ -7,6 +7,7 @@ using static Godot.Mathf;
 internal sealed class Wildlife
 {
     private readonly Stillness visit = new(new System.Random());
+    public bool Visited { get; private set; }
     public bool Finished => visit.Finished;
     private readonly Dictionary<Guest, Node3D> models = [];
     private readonly Dictionary<string, Node3D> joints = [];
@@ -82,6 +83,7 @@ internal sealed class Wildlife
         }
         if (active == Guest.None)
         {
+            Visited = true;
             active = visit.Kind;
             animal = models[active];
             animal.Visible = true;
