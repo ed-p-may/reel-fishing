@@ -89,9 +89,11 @@ public sealed partial class Angler
             int footIdx = bones["foot_" + sfx];
             int ballIdx = bones["ball_" + sfx];
 
-            float spread = Lerp(.15f * tuck + .3f * whip - .036f, .56f + .12f * s * scull, tread);
-            var thighRot = Rotate(Lerp(.036f + .59f * tuck, 1.45f + .13f * s * scull, tread),
-                s * Lerp(.29f * tuck - .85f * whip, .43f * churn, tread), -s * spread);
+            // Open each knee away from the centreline. Keep the shin in
+            // that plane even when the knee folds past a right angle.
+            float spread = Lerp(.035f + .28f * tuck + .31f * whip, .56f + .12f * s * scull, tread);
+            var thighRot = Rotate(0, -s * .32f * tread) * Rotate(0, 0, s * spread) *
+                Rotate(Lerp(.036f + .59f * tuck, 1.45f + .13f * s * scull, tread), 0);
             var shinRot = thighRot * Rotate(-Lerp(.09f + 1.94f * tuck, 1.53f + .28f * s * scull, tread), 0);
             var ankleRot = shinRot * Rotate(Lerp(-1.46f + .09f * scull + .61f * tuck + 1.1f * whip, -.37f + .36f * churn, tread),
                 s * Lerp(.92f * whip, .45f + .34f * churn, tread), s * Lerp(-.36f * (1 - whip), -.21f * scull, tread));
