@@ -125,7 +125,7 @@ internal sealed class Stillness
         Guest.Turtle => 4.4f,
         Guest.Raccoon => 2.4f,
         Guest.Minnow => .84f,
-        Guest.Otter => .92f,
+        Guest.Otter => KayakOtterMotion.Duration,
         _ => 1.45f
     };
 
@@ -156,10 +156,16 @@ internal sealed class Stillness
 
     private static bool OtterWater(Lake lake, Rowboat boat, int side)
     {
-        var point = FleetNavigation.Offset(boat.X, boat.Z, boat.Yaw, 1.93, 1.65 * side);
-        if (lake.Height(point.X, point.Z) > -1.25 || lake.OnDock(point.X, point.Z)) return false;
-        foreach (var other in boat.Fleet)
-            if (other != boat.Current && double.Hypot(other.X - point.X, other.Z - point.Z) < other.Spec.Length * .55) return false;
+        // Reserve the full swimmer, including the trailing tail and the forward dive.
+        for (int i = -1; i <= 2; i++)
+        {
+            double along = KayakOtterMotion.Bow, across = KayakOtterMotion.Side;
+            double factor = 1 + i * .64 / double.Hypot(along, across);
+            var p = FleetNavigation.Offset(boat.X, boat.Z, boat.Yaw, along * factor, side * across * factor);
+            if (lake.Height(p.X, p.Z) > -1.25 || lake.OnDock(p.X, p.Z)) return false;
+            foreach (var other in boat.Fleet)
+                if (other != boat.Current && double.Hypot(other.X - p.X, other.Z - p.Z) < other.Spec.Length * .55) return false;
+        }
         return true;
     }
 

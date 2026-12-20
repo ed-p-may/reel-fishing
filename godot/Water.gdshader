@@ -62,6 +62,7 @@ uniform vec2 animal_course;
 uniform vec4 swell;
 uniform vec4 passing_body;
 uniform float passing_strength;
+uniform vec3 otter_contact;
 uniform vec3 wildlife_ring = vec3(0.,0.,-10.);
 uniform vec2 heading;
 uniform vec3 lineEntry;
@@ -176,6 +177,16 @@ void fragment(){
   float pulse=exp(-abs(front)*1.46)*swell.w;
   slope+=delta/(.1+d)*.32*sin(front*9.)*pulse;
   foam+=.27*pulse;
+ }
+ if(otter_contact.z>0.){
+  vec2 delta=p-otter_contact.xy;
+  float radius=length(delta);
+  if(radius<.32){
+   float edge=radius-.160-.008*sin(time*4.)-.012*(b-.5);
+   float lift=exp(-abs(edge)*78.)+.36*exp(-abs(edge-.048)*72.);
+   slope+=delta/(radius+.01)*lift*.28*otter_contact.z;
+   foam+=lift*.55*otter_contact.z;
+  }
  }
  float since=time-wildlife_ring.z;
 

@@ -25,6 +25,7 @@
     <Compile Include="../godot/RaccoonMotion.cs" />
     <Compile Include="../godot/ChickadeeMotion.cs" />
     <Compile Include="../godot/PierTurtleMotion.cs" />
+    <Compile Include="../godot/KayakOtterMotion.cs" />
     <Compile Include="../godot/OtterMotion.cs" />
     <Compile Include="../godot/MooseMotion.cs" />
     <Compile Include="../godot/EagleMotion.cs" />

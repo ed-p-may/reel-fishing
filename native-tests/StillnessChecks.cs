@@ -4,6 +4,57 @@ using System.Linq;
 
 internal static class StillnessChecks
 {
+    private static void KayakOtterVisit()
+    {
+        // Trace the centreline through the neck, head and nose of the Blender rig.
+        static float Nose(KayakOtterMotion p)
+        {
+            static float Rise(float forward, float up, float a) => forward * MathF.Sin(a) + up * MathF.Cos(a);
+            return p.Height + KayakOtterMotion.Scale * (Rise(.107f, .024f, p.Pitch)
+                + Rise(.113f, .051f, p.Pitch + p.Neck) + Rise(.17f, .023f, p.Pitch + p.Neck + p.Nod));
+        }
+
+        var watch = KayakOtterMotion.At(2.6f, 0);
+        if (Nose(KayakOtterMotion.At(0, 0)) >= -.1f || Nose(watch) is < .05f or > .14f ||
+            watch.Eye < .99f || KayakOtterMotion.At(1.63f, 0).Eye > .1f ||
+            KayakOtterMotion.At(3.5f, 0).Look > -.25f || watch.Wake >= KayakOtterMotion.At(.95f, 0).Wake)
+            throw new InvalidDataException("Check the kayak otter's lift, blink, head turn and settling wake");
+
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            int kicks = 0;
+            var previous = KayakOtterMotion.At(0, 0);
+            for (int frame = 1; frame <= 5 * hz; frame++)
+            {
+                float t = frame / (float)hz;
+                var p = KayakOtterMotion.At(t, 0);
+                if (p.Advance < previous.Advance || Math.Abs(Nose(p) - Nose(previous)) * hz > .8f ||
+                    (t > 1 && Nose(p) < .012f))
+                    throw new InvalidDataException($"Kayak otter lost the waterline at {t}s");
+                float kick = p.Paw(2).Swing - p.Paw(3).Swing;
+                if (kick > 0 && previous.Paw(2).Swing <= previous.Paw(3).Swing) kicks++;
+                previous = p;
+            }
+            if (kicks is < 6 or > 8) throw new InvalidDataException("Check alternating otter kicks");
+            foreach (float age in new[] { 0, .24f, .79f, 1.63f, 2.6f, 3.4f, 5 })
+            {
+                previous = KayakOtterMotion.At(age, 0);
+                for (int frame = 1; frame < KayakOtterMotion.Duration * hz; frame++)
+                {
+                    float exit = frame / (float)hz;
+                    var p = KayakOtterMotion.At(age, exit);
+                    if (Math.Abs(Nose(p) - Nose(previous)) * hz > 3 || p.Advance < previous.Advance ||
+                        (exit > .31f && Nose(p) > -.08f) || (exit > .7f && p.Wake > 0))
+                        throw new InvalidDataException($"Check interrupted otter dive at {age}s + {exit}s");
+                    previous = p;
+                }
+                var gone = KayakOtterMotion.At(age, KayakOtterMotion.Duration);
+                if (gone.Coverage != 0 || gone.Height > -.46f || gone.Wake != 0)
+                    throw new InvalidDataException("End the kayak visit fully submerged with no wake");
+            }
+        }
+    }
+
     private static void PierTurtleVisit()
     {
         var bask = PierTurtleMotion.At(5.56f, 0);
@@ -217,6 +268,7 @@ internal static class StillnessChecks
         RaccoonVisit();
         ChickadeeVisit();
         PierTurtleVisit();
+        KayakOtterVisit();
         var maps = new WaterMaps(lake);
         var cast = new Casting(lake);
         var player = new Walker(lake, cast, shore);
@@ -318,7 +370,18 @@ internal static class StillnessChecks
             Check(visit.Kind == Guest.Otter && visit.Side == 1 - 2 * roll, "Clear kayak bow on either side");
             Wait(.1, input: true);
             Check(visit.Exit > 0, "Otter ducks on first stroke");
+            Wait(.85);
+            Check(visit.Finished, "Diving otter clears the kayak on both sides");
         }
+
+        // A second kayak can miss the face but overlap the trailing body.
+        var neighbor = boat.Fleet.First(b => b.Spec.Kind == "Kayak" && b != boat.Current);
+        var saved = (neighbor.X, neighbor.Z);
+        (neighbor.X, neighbor.Z) = FleetNavigation.Offset(boat.X, boat.Z, boat.Yaw, 3.55, 3.04);
+        visit = new(new Rolls());
+        Wait(14, rod: false);
+        Check(visit.Kind == Guest.Otter && visit.Side == -1, "Reserve the full otter lane on the clear side");
+        (neighbor.X, neighbor.Z) = saved;
 
         Board("Row", -436, -740, 1.855);
         visit = new(new Rolls());

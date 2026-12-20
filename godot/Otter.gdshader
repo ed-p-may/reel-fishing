@@ -4,6 +4,7 @@ render_mode ambient_light_disabled;
 uniform sampler2D coat : source_color, filter_linear_mipmap;
 uniform sampler2D fur : filter_linear_mipmap, repeat_disable;
 uniform float cloud_cover;
+uniform bool kayak = false;
 uniform float coverage = 1.0;
 varying float height;
 varying float skin;
@@ -26,6 +27,13 @@ void fragment() {
     locks = texture(fur, mix(flow, inset, leg)).rgb * (skin + leg);
     // The inset replaces an unmarked area on the underside of the tail.
     if (skin > 0.5 && flow.x > 0.7 && flow.y > 0.64) locks = vec3(0.0);
+    if (kayak && skin > .5) {
+        // A single sunlit sweep across the wet brow, following the nose-to-neck UVs.
+        float arc = (flow.x - .256) / .154;
+        float edge = abs(flow.y - .117 + .116 * arc * arc);
+        float stripe = (1.0 - smoothstep(.006,.027,edge)) * (1.0 - smoothstep(.31,1.,abs(arc)));
+        locks.gb = mix(locks.gb * smoothstep(.30,.38,flow.x), vec2(1.1,1.), stripe);
+    }
     float grain = texture(coat, UV + vec2(-0.5 * leg, 0.5 * (skin + leg))).r;
     vec3 pigment = pow(COLOR.rgb, vec3(0.61));
     vec3 brown = pigment * vec3(0.79, 1.07, 1.30) * (0.98 + 0.04 * grain);
@@ -50,8 +58,11 @@ void light() {
         DIFFUSE_LIGHT += ALBEDO * vec3(0.14, 0.17, 0.23) * (1.0 + cloud_cover);
     }
     float rim = 1.0 - smoothstep(0.08, 0.26, dot(NORMAL, VIEW));
-    float sheen = locks.b * smoothstep(0.16, 0.76, n);
+    float sheen = (kayak ? 1.65 : 1.0) * locks.b * smoothstep(0.16, 0.76, n);
     float wet = pow(max(0.0, dot(NORMAL, normalize(LIGHT + VIEW))), 18.0);
+    if (kayak && skin < .5) {
+        SPECULAR_LIGHT += LIGHT_COLOR * (.013 * wet + .006 * rim) * ATTENUATION * (1.0 - cloud_cover);
+    }
     SPECULAR_LIGHT += LIGHT_COLOR * (1.0 - skin) * (0.008 * wet + 0.004 * rim) * ATTENUATION * (1.0 - cloud_cover);
     SPECULAR_LIGHT += LIGHT_COLOR * (vec3(1.0, 0.48, 0.21) * 0.22 * sheen + rim * (0.32 * skin + 0.014 * leg))
         * band * ATTENUATION * (1.0 - cloud_cover) * smoothstep(0.0, 0.08, height);
