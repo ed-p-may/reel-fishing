@@ -20,6 +20,7 @@
     <Compile Include="../godot/Stillness.cs" />
     <Compile Include="../godot/Encounters.cs" />
     <Compile Include="../godot/BeaverMotion.cs" />
+    <Compile Include="../godot/OtterMotion.cs" />
     <Compile Include="../godot/MooseMotion.cs" />
     <Compile Include="../godot/EagleMotion.cs" />
     <Compile Include="../godot/Discoveries.cs" />
