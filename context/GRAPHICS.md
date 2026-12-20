@@ -17,9 +17,35 @@ For **boats, equipment and scenery**, use the everyday realism of the [green row
 
 The [rowboat](BOATS.md#wooden-rowboat) is the first worked example. Its reference also changed the dock, reflections and shadows. Those were outside the boat pass. Its invented fitting on the hull covered a protruding board in the original. Check the mesh before adopting a detail from a redraw.
 
+## Hidden Metal tests
+
+Keep all automated graphics work off Ed’s desktop. Use `tools/mac.sh test` and the headless startup check in `tools/mac.sh export` for logic and loading. Godot’s `--headless` disables rendering. For images, motion and timings use [hidden-metal.sh](../tools/hidden-metal.sh) with the local ad hoc export or a private copy. Only open the game visibly for Ed’s live review or manual play.
+
+From the repo root, capture a short sequence in one launch. Use a fresh output folder. Godot writes numbered PNGs and a WAV beside them.
+
+```sh
+mkdir -p _private/graphics-review
+shots=$(mktemp -d "$PWD/_private/graphics-review/metal.XXXXXXXX")
+tools/hidden-metal.sh "dist/Reel Fishing.app" --fixed-fps 60 --quit-after 8 \
+  --write-movie "$shots/frame.png"
+```
+
+For a private replay, save the absolute launcher path before changing directories. Replace any direct game executable or `open` call in a reused script. The helper supplies silent audio, an isolated home and a 300-frame default limit. Pass the study’s own output variables and allow enough frames for the full route.
+
+```sh
+launcher="$PWD/tools/hidden-metal.sh"
+# After preparing the private app and output folder
+RF_OUT="$shots" "$launcher" "$work/Reel Fishing.app" \
+  --resolution 1600x1000 --fixed-fps 60 --quit-after 1600
+```
+
+Batch cameras, lighting and animation phases in one process per build where possible. For a scripted study, draw with `RenderingServer.ForceDraw(false)` after posing and read the viewport on the next frame. Check the Metal Forward+ log, actual dimensions, landmarks and frame progression. Keep any focus handling needed for the replay in the private copy. Save frames for review in chat. If the guard fails or frames are blank, diagnose the hidden run without opening a window.
+
+The [Mac helper](../tools/hidden-metal.m) compiles with Apple Clang into a temporary directory. It suppresses Godot 4.8’s launch activation and window ordering before the first scene, only in the test process. The launcher checks the engine version and guard headlessly first. It leaves the exported bundle and normal play unchanged. Recheck these assumptions when updating the Mac template.
+
 ## Performance checks
 
-Compare exported apps built with `tools/mac.sh export`. Use the same device, Metal renderer, Godot version, framebuffer size, route, clock and weather on both builds. Retain the old build and record checksums. Test a typical encounter and a busy view with shared assets. Measure real frame intervals independently of the simulation step. Include all render passes. Keep initial load and first appearance separate from warmed samples. Verify depth cues, controls and motion while playing.
+Compare exported apps built with `tools/mac.sh export`. Run both through the same hidden launcher without movie encoding or frame readback during timing. Hidden presentation and background scheduling can change frame pacing. Record the launch mode and reserve foreground pacing checks for manual play. Use the same device, Metal renderer, Godot version, framebuffer size, route, clock and weather on both builds. Retain the old build and record checksums. Test a typical encounter and a busy view with shared assets. Measure real frame intervals independently of the simulation step. Include all render passes. Keep initial load and first appearance separate from warmed samples. Verify depth cues, controls and motion while playing.
 
 For the rowboat, the repeatable route starts at the fishing dock, boards with E, then holds W. Test the normal departure and seven extra visual hulls ahead. Run each twice in reverse order, measure 240 warmed frames per run at 1920 × 1080 and compare p95 frame intervals, slow frames above 25 ms and GPU time. A 60 Hz cap can hide a GPU regression. Inspect texture count, decoded bytes, draw calls, triangles and app size too. Treat these as comparisons on the measured machine. Recheck the finished model after synthetic load tests.
 
