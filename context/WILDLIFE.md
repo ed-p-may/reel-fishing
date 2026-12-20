@@ -121,7 +121,7 @@ The **chickadee was approved on 20 December 2026** after five passes against **A
 
 ### Pier turtle on the public dock
 
-**C · Copperleaf** was selected on 20 December 2026. The implementation is in review. Open `_private/graphics-review/pier-turtle-20261220/goal-06.html` for the fixed goal and the Metal frame at 5.56 seconds. The movie `copperleaf-motion.mp4` shows both visits and repeats the crest and return at half speed.
+The **pier turtle was approved on 20 December 2026** after six passes against **C · Copperleaf**. Open `_private/graphics-review/pier-turtle-20261220/goal-06.html` for the fixed goal and the Metal frame at 5.56 seconds. The movie `copperleaf-motion.mp4` shows both visits and repeats the crest and return at half speed.
 
 - Use a painted turtle for the proportions and markings. [PierTurtle.gdshader](../godot/PierTurtle.gdshader) draws the seams, growth rings and copper crescents on the dome. Keep the [yellow cheek and jaw](../data/pier-turtle.svg) aligned through extension, a head turn and withdrawal. Check the rim and sun glint from the other side.
 - In the [Eagle Lake Refuge footage](https://commons.wikimedia.org/wiki/File:Turtle_at_Eagle_Lake_Refuge_Shelby_County_TN.theora.ogv) at 0:01.5–0:04, watch the planted foot carry the shell while the other limb recovers. In the [waterline clip](https://commons.wikimedia.org/wiki/File:Mosquitoes_vs_painted_turtle_%28Chrysemys_picta%29.webm) at 0:06–0:09.75, the head turns and retracts over a braced forefoot. Follow [painted turtle swimming kinematics](https://pmc.ncbi.nlm.nih.gov/articles/PMC3052254/) for the diagonal strokes. The backward slide and its timing are inferred for this pier.
@@ -129,7 +129,7 @@ The **chickadee was approved on 20 December 2026** after five passes against **A
 
 ## Remaining wildlife
 
-The six ordinary lake animals, Canada goose, raccoon and chickadee have approved studies. The pier turtle is in review. Four [stillness visitors](../godot/Stillness.cs) in [Wildlife.blend](../assets/Wildlife.blend) remain after it. They are the kayak otter, school of minnows, monarch and dragonfly. The pier turtle and kayak otter have separate models from the underwater snapper and dock otter. The rubber duck is a prop.
+The six ordinary lake animals, Canada goose, raccoon, chickadee and pier turtle have approved studies. Four [stillness visitors](../godot/Stillness.cs) in [Wildlife.blend](../assets/Wildlife.blend) remain. The kayak otter is next, followed by the school of minnows, monarch and dragonfly. The pier turtle and kayak otter have separate models from the underwater snapper and dock otter. The rubber duck is a prop.
 
 For the next visitor, follow [the stillness visit checks](ARCHITECTURE.md#stillness-visits) and capture the perch or point of contact as it moves. The [generator](../tools/wildlife.py) rebuilds the whole set, so compare the other six visitors before replacing the shared export.
 
