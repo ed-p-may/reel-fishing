@@ -7,6 +7,7 @@ This private project is a local, third-person fishing game for Lincoln. The only
 - Read the [context index](context/README.md) and the page relevant to the change. The [player guide](README.md) owns the controls, source references and asset rebuild recipes.
 - For planned work, start with [planning status](planning/STATUS.md). Archived plans describe past builds and decisions. Use the current [technical stack](context/TECH-STACK.md) for commands and prerequisites.
 - For one-model graphics reviews and upgrades, use [`$reel-asset-upgrade`](.agents/skills/reel-asset-upgrade/SKILL.md) and the [graphics notes](context/GRAPHICS.md).
+- For animal models and animation, start with the [wildlife style and motion guide](context/WILDLIFE.md). Identify the animal's pipeline before editing.
 - Check `git status --short` and inspect the affected code and tests. Preserve unrelated local work. A proposed next topic in the notes is not an assignment.
 - Keep edits focused. Follow the C# and Godot conventions in `godot/`. Keep simulation code testable without the editor.
 

@@ -1,0 +1,74 @@
+# Wildlife style and motion
+
+Give wildlife the same warm, two-tone cel shading as [Lincoln](CHARACTER-PIPELINE.md). Use real animals for proportions, balance and timing. A player should recognize the species by its silhouette and movement from the boat. Up close, the face and the way the body meets the water should hold up.
+
+The **Beaver was approved on 20 December 2026** as the visual and motion reference for the remaining wildlife. Match its level of detail and response to light. Choose the animal’s own proportions, markings and movement from species references. Check [model sources](#model-sources) before choosing what to reuse.
+
+## Beaver reference
+
+**Goal B** is the smooth chestnut beaver in the second carousel image. On the study machine open `_private/graphics-review/beaver-20261220/goal-06.html` for the original goal beside the approved game frame. The two files are `target.png` and `after-06.png`. The silent `motion.mp4` shows the full crossing. These private references stay outside the app and Git. A fresh checkout can render the approved model from the tracked inputs.
+
+- **Shape.** A low, blunt muzzle flows into a rounded brow. A small folded ear sits close to the head. The neck blends into a heavy, gently arched rump. Keep the broad, thin paddle distinct from the back.
+- **Color.** A warm chestnut upper coat, lighter tawny muzzle, deep brown lower flank and charcoal-brown tail. One broad shadow describes the underside. A few tapered points break the edge at the cheek and flank.
+- **Detail.** A dark eye with a single glint, curved whiskers and a few narrow sunlit streaks along the crown and back. Group the paddle scales into shallow, irregular shapes. Avoid rows of dots, individual hair noise and glossy highlights across the whole coat.
+- **Water.** The raised tail shows the paddle finish just before a slap. Use the glide footage below for the normal waterline. Keep the existing lake, shoreline and lighting. The redraw also changed reflections and submerged visibility.
+
+Carry the treatment across species. Keep the moose’s long muzzle, the eagle’s white head and the goose’s cheek patch legible in their own colors. Group feathers into overlapping masses and separate the primaries where they affect the wing silhouette.
+
+## Model sources
+
+| Animal | Geometry and materials | Motion and checks |
+| --- | --- | --- |
+| Beaver, moose, eagle, bears, otter or snapper in a lake encounter | [Encounter rigs and rebuild](GRAPHICS.md#animal-rigs) · [EncounterModel.cs](../godot/EncounterModel.cs) | [EncounterShow.cs](../godot/EncounterShow.cs) poses the bones. Check [routes](ARCHITECTURE.md#lake-encounters), flotation, ground contact and pickup where applicable. |
+| Stillness visitors, including the kayak otter | [Wildlife.blend and rebuild](TECH-STACK.md#build-and-data-layout) · [wildlife.py](../tools/wildlife.py) | [Wildlife.cs](../godot/Wildlife.cs) rotates named parts around their pivots. Check [perch contact and departure](ARCHITECTURE.md#stillness-visits). |
+| Canada geese | [Visitors.cs](../godot/Visitors.cs) constructs the flock and shared wing meshes in Godot. | [Traffic.cs](../godot/Traffic.cs) sets the flight path. Check shoulder rotation, wrist recovery and primary tips from below and ahead. |
+
+Lincoln’s [shader](../godot/Angler.gdshader) shows how to light the forms. It samples albedo and tint. The encounter skins rely on **vertex pigment multiplied by the shared coat atlas**. Preserve that color input, UVs, weights and custom normals when testing a cel shader. A direct swap to Lincoln’s shader would drop the pigment. Limit the first trial to the selected species and check another atlas user after any shared change.
+
+## One animal at a time
+
+1. **Capture and choose.** Follow [the asset review workflow](../.agents/skills/reel-asset-upgrade/SKILL.md) for a private baseline on Metal. Include the normal player view and a close view from a second angle. Record the camera, weather, time and animation phase. Reuse a chosen image. For a new study keep the pose and camera fixed across options, then record the selected image by appearance and filename. Stop at review if that is the requested deliverable.
+2. **Study movement.** Find footage of the species performing the action. Save the source, timestamps and playback speed with the study. Watch at normal speed, then step through approach, a full cycle, transitions and exit. Track head height, body pitch, limb contacts and the order of lift and recovery. Mark hidden motion as inferred. A slow-motion clip needs a known speed before it can supply timings.
+3. **Shape and shade.** Once implementation is requested, start with proportions, joint placement and silhouette. Check a flat-color pass at play distance. Use smooth normals and restrained local pigment. Let the live sun set the shadow edge, soften it under cloud and use cool sky fill in shade. Use short, light-dependent highlights for wet surfaces. Keep painted highlights and fixed cast shadows out of the base color.
+4. **Test detail selectively.** Try a small bump or roughness change only where the surface still reads poorly in motion. The current beaver GLB has no tangents and [import](TECH-STACK.md#mac-build) disables tangent generation. Verify a tangent basis before relying on tangent-space normal maps. Reject detail that breaks up the shadow band or shimmers at fishing distance.
+5. **Match motion and verify.** Compare the complete sequence with the footage. Check contact, wake, splash, reflection and sound together. Preserve encounter odds, player controls and fishing cues. Run focused checks, `tools/mac.sh test` and `tools/mac.sh export`. Recheck matched views, a second light condition and [performance](GRAPHICS.md#performance-checks) in the exported app. Use the [area checks](../native-tests/README.md) for the animal involved.
+
+### Review each pass
+
+Keep one fixed goal. For a new direction, show the current model and four or five options in the same pose. Label each with a name and letter on the image or beside it. Record the selected file by appearance because carousel order can differ from filenames. Once the goal is settled, use the same original for every comparison.
+
+Save `before.png`, `target.png` and numbered `after-01.png` captures in a private study. Run the [comparison tool](../.agents/skills/reel-asset-upgrade/SKILL.md#compare-revise-and-hand-off) with `--goal` after each pass. Keep the previous game frame available for regression checks. Review in this order.
+
+1. At play distance check silhouette, weight and contact with water, ground or perch. A small error in head height can hide the eyes.
+2. At the same close camera, rank the largest visible differences. On the beaver they were the eyes and ears, direction of the fur, then highlights. Change one group at a time and recheck the opposite side. For birds inspect the bill, facial patches and overlap of the flight feathers.
+3. Watch normal playback and a slow replay around contact. Compare the final packaged assets against the goal and the baseline. Show the goal beside the live game capture and identify any remaining differences. Record approval separately for each animal.
+
+### After approval
+
+Keep the original target, approved frame and their two-image goal viewer. Keep one short final clip for timing, the capture recipe and brief notes with the selected prompt, footage timestamps, build revision, conditions and checks. Verify the retained files open independently. Then retire this study’s rejected concepts, superseded viewers, image sequences, spare movies and temporary builds. Check the committed source and rebuild before retiring backups. Keep unique source material and unrelated studies intact.
+
+### Beaver motion study
+
+In [Pierre5018’s Québec footage](https://commons.wikimedia.org/wiki/File:Castor_canadensis,_Saint-Donat-de-Montcalm,_2017-06-04_item_1.webm), watch 0:55–1:02 for the low, steady head and widening wake. Around 1:02.8 the tail base rises with the tip trailing. The paddle straightens, strikes around 1:03.05 and the hindquarters roll through the splash. The feet are hidden. Use this sequence to check the glide height, tail flex and dive together. The rig blends from Tail to its child Paddle. The tip trails the root during lift, straightens at the top and meets the lake as the head goes under. Listen for one panned slap at impact and silence when muted.
+
+## Worked example
+
+The [approved beaver](#beaver-reference) took five refinement passes and a final capture from the packaged game. The first highlights formed a stripe. Splitting them into tapered shapes and checking the opposite side exposed a second bright streak near the spine. Separating the eye catchlight from the ear rim and whiskers stopped those details from glowing. Use the same comparison process for each species.
+
+1. **Isolate the rebuild.** [encounter_rigs.py](../tools/encounter_rigs.py) writes relative to the current directory. For this generator, create empty `assets/` and `data/` directories in the study, change into that directory and run the [Blender command](GRAPHICS.md#animal-rigs) with the absolute script path. Compare the atlas and all sibling exports against the backed-up originals. Reopen both Blender projects and check mesh attributes, weights and rest bones before bringing the editable project and selected GLB back. Preserve unrelated manual edits.
+2. **Keep material changes local.** The beaver uses one smooth weighted skin with a tawny muzzle and dark paddle. [Beaver.gdshader](../godot/Beaver.gdshader) keeps the atlas grain subtle, breaks the moving shadow at the cheek and flank and draws broad scales on the paddle UV island. Small glints follow the light. Test the actual material override in the exported pack. Add new shaders to [mac.sh](../tools/mac.sh). Check the reflection during submersion. Here the mirror needed to clip submerged geometry to prevent a second body appearing behind the animal.
+3. **Separate motion from effects.** [BeaverMotion.cs](../godot/BeaverMotion.cs) returns a pose at any encounter age. [EncounterModel.cs](../godot/EncounterModel.cs) applies the local joint rotations. [EncounterShow.cs](../godot/EncounterShow.cs) places the body and triggers the splash once when the clock crosses impact. Keep route admission, interruption and cooldown separate. [EncounterChecks.cs](../native-tests/EncounterChecks.cs) samples the stroke, paddle tip and waterline at three frame rates. Update the test distances when the rig changes.
+4. **Check the first and last strokes.** Look for feet drawing over the water as the animal enters. Fading the whole skin made submerged legs appear in front of the lake. The beaver now surfaces nose first over 0.83 s with an opaque skin. The wake builds as the muzzle clears the water and fades as the body dives.
+5. **Compare by action.** Record the same route and camera twice. Include side-by-side normal playback and a slow replay around contact. When timing changes, compare both at the same elapsed time and at corresponding poses. The beaver study uses the glide at 2.70 s, maximum lift at 5.86 s and impact at 6.00 s. Keep the camera height fixed relative to the water so a flotation change stays visible. Check a neighbor, the normal player camera, low sun and sound on and off. Keep the game window focused for audio checks.
+
+### Refining the face and coat
+
+Start each review with the fixed goal beside the current game frame. Compare the eye diameter, muzzle, ear and waterline before changing shading. Crop the same area from both frames to check how the lid sits on the iris and where the whiskers enter the lip. Compare each new pass with the goal again. A previous version helps identify regressions. Keep the light, animation age, lens and camera offset fixed. A gameplay camera update can reset the field of view before capture.
+
+For the beaver, [beaver-fur.svg](../data/encounters/beaver-fur.svg) describes one flank from nose to tail. The top edge follows the spine. Red shapes guide the shadow boundary, green warms groups of fur and blue controls where the wet coat can catch sunlight. These are linear masks. The [shader](../godot/Beaver.gdshader) mirrors them across the back and samples the shared undercoat separately. The sun, view angle and clouds control the highlights. Inspect both flanks in motion because paired streaks can look like a stripe from above.
+
+The drawing follows the section order in [beaver()](../tools/encounter_rigs.py). Every 100 horizontal drawing units span one interval between adjacent rings in the source profile, starting at the nose. If you add or reorder sections, realign the drawing with the eye, shoulder and rump. Use a species' own landmarks when adapting the technique. The Blender rebuild leaves this drawing alone. Judge the complete material on Metal.
+
+## Reference prompt
+
+> Redraw only the [species] in this Reel Fishing frame. Keep the camera, scale, action, lake, weather and light direction. Use natural proportions, a clean silhouette, broad areas of local color, warm sunlight and one cooler cel-shaded shadow with a narrow transition. Group [fur or feathers] into simple shapes following the body. Keep [species landmarks] clear from the player’s viewpoint. Show [contact with water, ground or perch] and a few small highlights appropriate to the surface. No individual hair noise, exaggerated expression, new objects, text or reframing.

@@ -1,6 +1,6 @@
 # Decisions and rationale
 
-These are the working decisions as of December 15, 2026. Update the relevant entry when a decision changes. Keep numerical tuning and control bindings in the [player guide](../README.md).
+These are the working decisions as of December 20, 2026. Update the relevant entry when a decision changes. Keep numerical tuning and control bindings in the [player guide](../README.md).
 
 | Decision | Reason and consequence |
 | --- | --- |
@@ -17,4 +17,5 @@ These are the working decisions as of December 15, 2026. Update the relevant ent
 | Keep the catch in the lake scene | Seeing the fish in Lincoln's hand is the reward. The camera follows pickup. Repeated reeling inputs cannot dismiss it. The log provides later inspection. |
 | Separate jogging, sprinting and swimming | A longer stride addresses the rapid short-step appearance. Jogging is sustainable. Sprint exhaustion triggers a brief rest. Swimming has its own reserve and failure state. Breath is separate so surfacing lets Lincoln recover air without resetting swim stamina. |
 | Keep source photos private | Use references to inform original assets. Exclude originals, camera metadata and review material from the repository and app bundle. The character likeness is part of this private game. |
+| Match wildlife to Lincoln’s cel shading | Use simple lighting and color shapes for readability at fishing distance. Use wildlife footage for anatomy, weight and timing. The [wildlife guide](WILDLIFE.md) records the beaver reference and how to evaluate each species. |
 | Share Blender hulls and animate moving parts in Godot | One [boat library](BOATS.md) serves every berth. A fixed rowboat gives a consistent first lesson. Randomize other placements within depth limits to encourage exploration. |

@@ -15,8 +15,50 @@ internal static class EncounterChecks
         public override double NextDouble() => .5;
     }
 
+    private static void BeaverCrossing()
+    {
+        // Rest distances from Spine to Tail, Paddle and the end of the blade.
+        static float Tip(BeaverMotion p) => p.Height - .255f * MathF.Sin(p.Pitch)
+            - .18f * MathF.Sin(p.Pitch + p.TailPitch)
+            - .257f * MathF.Sin(p.Pitch + p.TailPitch + p.PaddlePitch);
+
+        var entry = BeaverMotion.At(0);
+        if (entry.Height > -.32f || entry.Pitch <= 0 || entry.Wake != 0)
+            throw new InvalidDataException("Beaver should surface nose first before leaving a wake");
+        var lift = BeaverMotion.At(5.75f);
+        var top = BeaverMotion.At(5.86f);
+        var hit = BeaverMotion.At(BeaverMotion.Impact);
+        if (lift.PaddlePitch < .5f || top.PaddlePitch > .1f || Tip(top) < .29f ||
+            MathF.Abs(Tip(hit)) > .04f || MathF.Abs(hit.Along - BeaverMotion.SplashAlong - .52f) > .01f)
+            throw new InvalidDataException("Paddle must trail, extend and strike at the waterline");
+
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            float previous = 0;
+            int kicks = 0;
+            for (int i = 1; i <= 7 * hz; i++)
+            {
+                float t = (float)i / hz;
+                var p = BeaverMotion.At(t);
+                if (t >= .83f && t < 5.4f)
+                {
+                    float kick = p.LeftKick - p.RightKick;
+                    if (previous < 0 && kick >= 0) kicks++;
+                    previous = kick;
+                    if (p.Height is < -.14f or > -.12f || Tip(p) > -.09f ||
+                        MathF.Abs(p.LeftKick + p.RightKick + 1.88f) > .001f)
+                        throw new InvalidDataException("Glide must stay low with alternating kicks");
+                }
+                if (t > 6.5f && (Tip(p) > -.18f || p.Wake != 0))
+                    throw new InvalidDataException("Dive must clear the surface and release the wake");
+            }
+            if (kicks < 5) throw new InvalidDataException("Missing hind-foot strokes");
+        }
+    }
+
     public static void Run(Lake lake)
     {
+        BeaverCrossing();
         static void Check(bool valid, string why)
         {
             if (!valid) throw new InvalidDataException(why);

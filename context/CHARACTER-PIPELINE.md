@@ -1,6 +1,6 @@
-# Stylized Character Pipeline (MPFB2 + Blender + BotW Cel Shading)
+# Lincoln’s character pipeline
 
-This playbook records the repeatable, \$0 DIY workflow used to rebuild Lincoln for *Reel Fishing* (December 2026). Use it when creating or upgrading humanoid characters for this game or future Godot projects.
+Use this guide for Lincoln’s MPFB2 mesh, clothing, rig and cel shading. For animals, follow the [wildlife guide](WILDLIFE.md). The shared visual cues are broad planes of color, warm light, cooler shadows and sparse highlights.
 
 ## Why this approach replaced procedural polygon builds
 
@@ -13,7 +13,7 @@ Switching to **MPFB2 (MakeHuman Community CC0 base mesh + 53-bone `game_engine` 
 - Stylized two-tone cel shading with custom smoothed face normals that stays warm and readable at both over-the-shoulder fishing distance and catch-portrait close-up, avoiding the uncanny valley of photorealistic PBR skin.
 - A fully scriptable, reproducible Blender pipeline (`tools/lincoln.py` + `tools/lincoln_textures.py`) that ships a single ~11 MB GLB with no paid tools and no runtime Blender or asset-pack dependencies.
 
-## Toolchain (\$0)
+## Toolchain
 
 | Step | Tool | Notes |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ Keep photos, measurements and overlays in ignored private studies. Never put the
 
 - Single `spatial` shader with `render_mode ambient_light_disabled, cull_disabled;` and `if (!FRONT_FACING) NORMAL = -NORMAL;` so solid meshes and double-sided hair/brow cards share one shader.
 - Use exact mesh names for eyes and brows. A substring match on `Mat_Eye` also matches `Mat_Eyebrows` and bypasses alpha clipping, drawing solid cards. Check the actual override on Metal. Hair and brows use separate cutoffs. The skin, brows and hair get a small cool fill after dark.
-- Live environmental uniforms (`day_level`, `cloud_cover`, `wet_amount`) keep Lincoln balanced with Stockbridge Bowl's live Eastern-time sun, overcast sky fill, moonlit nights, and wet-clothing darkening after swimming.
+- [Angler.cs](../godot/Angler.cs) sets `day_level` and `cloud_cover`. The [shader](../godot/Angler.gdshader) blends lit and shaded colors across a narrow band, softens the transition under cloud and gates the rim by the light direction. [SwimPose.cs](../godot/SwimPose.cs) drives `wet_amount` on fabric to darken it and strengthen highlights.
 
 ### 7. Hierarchical 53-bone runtime & animation handoff
 
@@ -83,5 +83,5 @@ Keep photos, measurements and overlays in ignored private studies. Never put the
 - **`math.copysign(delta, x)` drops negative signs on `delta`**: When pulling symmetric vertices inward or outward, multiply by `sgn = 1.0 if x >= 0.0 else -1.0` instead of `math.copysign(delta, x)`.
 - **Check the UVs**. The MPFB2 skin face midline is at y = 1058.5 in the 2048 map. Head to chin runs along X. The brow cards have their own projection.
 - **Filter BVH surface projections to `body` faces**: Before helper stripping, MPFB2 meshes include invisible `HelperGeometry` shells; build `BVHTree.FromPolygons` using only vertices with `body` group weight `> 0.5`.
-- **Wipe Godot's `.godot/imported` cache when iterating on GLBs**: Re-exporting a GLB in place does not refresh already-imported `.scn` / extracted PNGs in headless captures unless stale `.import` and `.godot/imported` artifacts are cleared or re-run through `tools/mac.sh import` / `tools/mac.sh export`.
+- **Refresh the staged GLB.** After replacing a source model, run `tools/mac.sh import` for the editor or `tools/mac.sh export` for a new app. Check the staged input and the app you launched before investigating stale imports.
 - **Verify zero `ERROR:` lines during import and headless launch**: `tools/mac.sh` fails on any `ERROR:` string in import, export, or headless launch logs. Keeping valid UVs on every mesh and `meshes/ensure_tangents=false` prevents tangent errors cleanly.

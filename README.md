@@ -67,7 +67,7 @@ Press **I** or click **Lake Ecology** inside the Field Guide (**G**) to read abo
 
 Start with **Life below the surface** to see how a summer trout layer meets the steep west bank and shallow east shelf, then open **Temperature & oxygen** to inspect the deep basin right now. Species pages include **Through the year**, pairing four seasonal concentration maps with depth bars covering the middle 50% of simulated fish in the main basin at midday under light breeze and dry skies (spring starts in March, summer in June, fall in September, winter in December). Check the Field Guide for today's live weather.
 
-Try standing still for a little while on a sunny dock, in the shallows or aboard a quiet boat. Once in a while a visitor comes close. You can keep fishing. On calm mornings, watch the open water beyond the dock. When the boat drifts, look down beside the hull.
+Try standing still for a little while on a sunny dock, in the shallows or aboard a quiet boat. Once in a while a visitor comes close. You can keep fishing. On calm mornings, watch the open water beyond the dock. When the boat drifts, look down beside the hull. While you’re sitting still, watch for a low wake crossing the bow and listen for a slap.
 
 Look up when the rain clears or linger by the southern reeds at dusk. On a clear night, try watching one patch of sky for a few minutes.
 
