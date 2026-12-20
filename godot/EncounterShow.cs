@@ -10,7 +10,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
     private Node3D? spray;
     private readonly CoatShader eagle = new(Encounter.Eagle);
     private readonly CoatShader otter = new(Encounter.Otter);
-    private float age, splashAge, retreat;
+    private float age, splashAge, retreat, otterBed;
     public bool Finished => visits.Finished;
     public bool Active => family.Length > 0;
     public Vector3? Duck => visits.Kind == Encounter.Duck ? Animal.Body.Position : null;
@@ -72,6 +72,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         if (!Active)
         {
             if (visits.Kind == Encounter.None) return;
+            if (visits.Kind == Encounter.Otter) otterBed = OtterMotion.Bed(lake, visits.Route);
             var shader = visits.Kind switch
             {
                 Encounter.Eagle => eagle.Loaded,
@@ -86,7 +87,15 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
                 model.Body.Rotation = new(0, -(float)visits.Route.Yaw, 0);
             }
         }
-        age += visits.Kind == Encounter.Otter ? dt * OtterMotion.Rate(age, retreat) : dt;
+        float previous = age, coverage = 1;
+        if (visits.Kind == Encounter.Otter)
+        {
+            var end = visits.Route;
+            double distance = double.Hypot(end.X - player.X, end.Z - player.Z);
+            coverage = SmoothStep(OtterMotion.Close, 2.7f, (float)distance);
+            age = OtterMotion.Advance(age, dt, Encounters.FreeEnd(end, player, boat), distance, ref retreat);
+        }
+        else age += dt;
         var body = Animal.Body;
         float t = age;
         // The beaver, otter and moose keep submerged legs in the opaque pass.
@@ -174,8 +183,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
                 if (t > 7) End();
                 break;
             case Encounter.Otter:
-                if (retreat > 0 || !Encounters.FreeEnd(visits.Route, player, boat)) retreat += dt;
-                Otter(t, (float)weather.Cloud);
+                Otter(previous, t, coverage, (float)weather.Cloud);
                 break;
         }
         if (visits.Kind is Encounter.Beaver or Encounter.Bears or Encounter.Humps)
@@ -343,10 +351,11 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         }
     }
 
-    private void Otter(float t, float cloud)
+    private void Otter(float previous, float t, float coverage, float cloud)
     {
-        if (t >= OtterMotion.Duration) { End(); return; }
-        var pose = OtterMotion.At(t);
+        if (t < 0 || t >= OtterMotion.Duration) { End(); return; }
+        var pose = OtterMotion.At(t, otterBed);
+        pose = pose with { Visibility = pose.Visibility * coverage, Wake = pose.Wake * coverage };
         float yaw = (float)visits.Route.Yaw;
         Animal.Body.Position = Point(pose.Along, pose.Height, pose.Side);
         Animal.Body.Rotation = new(pose.Pitch, -yaw + Pi * (1 - pose.Turn), pose.Roll);
@@ -354,8 +363,8 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         var bow = Animal.Body.ToGlobal(new Vector3(0, .08f, -.24f));
         wakes[0] = new(bow.X, bow.Z, .54f, pose.Wake);
         var course = new Vector2(Sin(yaw), -Cos(yaw));
-        view.AnimalWakes(pose.Wake <= 0 ? Vector2.Zero : t < OtterMotion.Impact ? -course : course, wakes);
-        if (t >= OtterMotion.Impact && spray == null)
+        view.AnimalWakes(pose.Wake <= 0 ? Vector2.Zero : t < OtterMotion.Impact && retreat >= 0 ? -course : course, wakes);
+        if (OtterMotion.Splash(previous, t))
             Splash(Point(pose.Along + .33f, 0, pose.Side), false);
     }
 

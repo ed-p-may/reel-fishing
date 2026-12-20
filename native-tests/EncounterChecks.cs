@@ -64,7 +64,7 @@ internal static class EncounterChecks
         }
     }
 
-    private static void OtterVisit()
+    private static void OtterVisit(Lake lake)
     {
         var stand = OtterMotion.At(2.75f);
         if (MathF.Abs(stand.Along + .88f) > .001f || MathF.Abs(stand.Height - OtterMotion.Deck - .16f) > .002f ||
@@ -105,7 +105,7 @@ internal static class EncounterChecks
                 if (t is >= 2.55f and < 2.88f)
                     for (int i = 0; i < 4; i++)
                         if (p.Paw(i) != default) throw new InvalidDataException("Otter skates during the sniff");
-                if (t >= OtterMotion.Impact && previous.Time < OtterMotion.Impact)
+                if (OtterMotion.Splash(previous.Time, t))
                 {
                     entries++;
                     if (p.Along < .2f || p.Pitch > -.8f || p.Height is < .14f or > .33f || p.Turn != 1)
@@ -114,11 +114,63 @@ internal static class EncounterChecks
                 previous = p;
             }
             if (entries != 1) throw new InvalidDataException("Expected one otter entry splash");
-            float age = 4.1f;
-            for (int i = 1; i <= hz * 3; i++)
-                age += OtterMotion.Rate(age, (float)i / hz) / hz;
-            if (age < OtterMotion.Duration || OtterMotion.Rate(7, 1) != 1)
-                throw new InvalidDataException("An interrupted roll must finish promptly and keep the dive timing");
+            float age = 4.1f, retreat = 0;
+            int splashes = 0;
+            while (age < OtterMotion.Duration && retreat < 3)
+            {
+                float next = OtterMotion.Advance(age, 1f / hz, false, 4, ref retreat);
+                if (OtterMotion.Splash(age, next)) splashes++;
+                age = next;
+            }
+            if (age < OtterMotion.Duration || splashes != 1)
+                throw new InvalidDataException("An interrupted roll must finish promptly with one splash");
+
+            // Start walking towards the end during the approach, climb or roll.
+            foreach (float start in new[] { .5f, 1f, 3f })
+            {
+                var cast = new Casting(lake);
+                var player = new Walker(lake, cast);
+                var dock = lake.Docks[0];
+                var (x, z) = dock.Offset(11, -.54);
+                Dock end = new(x, z, dock.Yaw);
+                var from = end.Offset(-4.1);
+                player.Ride(from.X, from.Z, .52);
+                player.Yaw = dock.Yaw;
+                age = start;
+                retreat = 0;
+                for (int frame = 0; frame < hz * 2; frame++)
+                {
+                    player.Tick(1d / hz, 1, 0, false, false);
+                    double distance = double.Hypot(x - player.X, z - player.Z);
+                    float next = OtterMotion.Advance(age, 1f / hz, distance >= 3, distance, ref retreat);
+                    if (OtterMotion.Splash(age, next)) throw new InvalidDataException("A cancelled visit splashed");
+                    if (next < 0 || next >= OtterMotion.Duration) break;
+                    var pose = OtterMotion.At(next);
+                    var pos = end.Offset(pose.Along, pose.Side);
+                    if (double.Hypot(pos.X - player.X, pos.Z - player.Z) < .9 ||
+                        (start < 2 && distance < 3 && next > age))
+                        throw new InvalidDataException("The otter must yield the occupied dock");
+                    age = next;
+                }
+            }
+        }
+
+        foreach (var dock in lake.Docks)
+        {
+            var (x, z) = dock.Offset(11, -.54);
+            if (lake.Height(x, z) >= -.45) continue;
+            Dock end = new(x, z, dock.Yaw);
+            float bed = OtterMotion.Bed(lake, end);
+            for (int frame = 0; frame < OtterMotion.Duration * 60; frame++)
+            {
+                var p = OtterMotion.At(frame / 60f, bed);
+                if (p.Height > .4f) continue;
+                var nose = end.Offset(p.Along + (p.Turn == 0 ? -1 : 1) * .39 * Math.Cos(p.Pitch), p.Side);
+                var feet = end.Offset(p.Along, p.Side);
+                if (p.Height + .39 * Math.Sin(p.Pitch) <= Terrain.Floor(lake, [], nose.X, nose.Z) ||
+                    p.Height - .18 <= Terrain.Floor(lake, [], feet.X, feet.Z))
+                    throw new InvalidDataException($"Otter intersects the bed at dock {dock} on frame {frame}");
+            }
         }
     }
 
@@ -240,7 +292,7 @@ internal static class EncounterChecks
     public static void Run(Lake lake)
     {
         BeaverCrossing();
-        OtterVisit();
+        OtterVisit(lake);
         MooseFeeding(lake);
         EagleFlight();
         static void Check(bool valid, string why)

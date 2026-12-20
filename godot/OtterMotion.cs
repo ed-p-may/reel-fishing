@@ -6,7 +6,7 @@ internal readonly record struct OtterMotion(float Time, float Along, float Side,
     float Pitch, float Turn, float Roll, float Neck, float Look, float Nod, float Twist,
     float Tail, float Sweep, float Tip, float Curl, float Wake, float Visibility)
 {
-    internal const float Deck = .515f, Impact = 6.98f, Duration = 8.15f;
+    internal const float Deck = (float)Stillness.Deck, Close = 1.9f, Impact = 6.98f, Duration = 8.15f;
 
     private static float Ease(float start, float end, float t)
     {
@@ -17,14 +17,42 @@ internal readonly record struct OtterMotion(float Time, float Along, float Side,
     private static float Pulse(float start, float end, float t) =>
         t <= start || t >= end ? 0 : Sin(PI * Ease(start, end, t));
 
-    // If the end becomes occupied, shorten the pauses without snapping an
-    // inverted animal upright or skipping the dive.
-    internal static float Rate(float t, float retreat) =>
-        1 + Ease(0, .24f, retreat) * (1 - Ease(6.18f, 6.6f, t)) * (t is > 3.85f and < 4.7f ? 6 : 1.5f);
+    // Sample the rendered floor once per visitor. Include the approach,
+    // the offset return lane and the nose beyond the last root position.
+    internal static float Bed(Lake lake, Dock end)
+    {
+        double highest = double.NegativeInfinity;
+        for (int i = 0; i <= 10; i++)
+            for (int j = -1; j <= 3; j++)
+            {
+                var (x, z) = end.Offset(.2 * i, .18 * j);
+                highest = System.Math.Max(highest, Terrain.Floor(lake, [], x, z));
+            }
+        return (float)highest;
+    }
+
+    // A negative retreat backs off the lip. Once on the planks, finish
+    // the roll faster, but end the visit if the player closes the gap.
+    internal static float Advance(float t, float dt, bool clear, double distance, ref float retreat)
+    {
+        if (distance <= Close) return Duration;
+        if (retreat == 0 && clear) return t + dt;
+        if (retreat < 0 || t < 1.8f)
+        {
+            retreat = -1;
+            return t - 2 * dt;
+        }
+        retreat += dt;
+        float extra = Ease(0, .24f, retreat) * (1 - Ease(6.18f, 6.6f, t)) * (t is > 3.85f and < 4.7f ? 6 : 1.5f);
+        return t + dt * (1 + extra);
+    }
+
+    internal static bool Splash(float previous, float time) =>
+        previous < Impact && time >= Impact && time < Duration;
 
     private static float RollAt(float t) => PI * (Ease(3.02f, 3.82f, t) + Ease(4.74f, 5.45f, t));
 
-    internal static OtterMotion At(float t)
+    internal static OtterMotion At(float t, float bed = float.NegativeInfinity)
     {
         float surface = Ease(.04f, .55f, t);
         float swim = 1 - Ease(1.02f, 1.38f, t);
@@ -45,6 +73,10 @@ internal readonly record struct OtterMotion(float Time, float Along, float Side,
         float height = -.295f + .205f * surface + .008f * swim * Sin(t * 8)
             + .574f * reach + .192f * pull - .041f * crouch
             - .031f * (Ease(6.14f, 6.43f, t) - leap) + .047f * leap - 1.07f * dive - .096f * trail;
+        // Leave room for the feet on the glide and for the muzzle on the
+        // steep part of the dive. Deep docks keep the original trajectory.
+        float clearance = Max(.205f, -.40f * Sin(pitch) + .025f);
+        height = Max(height, bed + clearance);
         // Stay offshore until the chin clears the deck, then pull the hips up.
         float along = 1.46f - 1.01f * Ease(-.34f, 1.38f, t) - .27f * Ease(1.18f, 1.44f, t)
             - .2f * pull - .86f * clamber
