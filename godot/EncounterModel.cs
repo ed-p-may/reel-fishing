@@ -100,6 +100,17 @@ internal sealed class EncounterModel
         }
         else if (kind is not (Encounter.Shadow or Encounter.Humps))
             for (int i = 0; i < 4; i++) feet[i] = Bone($"Foot{i}");
+        if (kind == Encounter.Bears)
+        {
+            neck = Bone("Neck");
+            leftEar = Bone("Ear0");
+            rightEar = Bone("Ear1");
+            if (skeleton.GetBoneParent(head) != neck || skeleton.GetBoneParent(leftEar) != head ||
+                skeleton.GetBoneParent(rightEar) != head)
+                throw new System.IO.InvalidDataException("Rebuild Bears.glb with Neck → Head → ears");
+            stifles = [Bone("Knee0"), Bone("Knee1"), Bone("Knee2"), Bone("Knee3")];
+            hocks = [Bone("Hock0"), Bone("Hock1"), Bone("Hock2"), Bone("Hock3")];
+        }
         if (kind == Encounter.Otter)
         {
             neck = Bone("Neck");
@@ -122,7 +133,7 @@ internal sealed class EncounterModel
             material.AlbedoColor = Colors.White;
             material.AlbedoTexture = GD.Load<Texture2D>("res://data/coat.png");
             if (material.AlbedoTexture == null) throw new System.IO.InvalidDataException($"Missing coat texture for {kind}");
-            if (kind is Encounter.Beaver or Encounter.Moose or Encounter.Eagle or Encounter.Otter)
+            if (kind is Encounter.Beaver or Encounter.Moose or Encounter.Eagle or Encounter.Otter or Encounter.Bears)
             {
                 var shader = preparedShader ?? GD.Load<Shader>($"res://{kind}.gdshader")
                     ?? throw new System.IO.InvalidDataException($"Missing {kind} shader");
@@ -170,7 +181,7 @@ internal sealed class EncounterModel
                 using var arrays = skin.Mesh.SurfaceGetArrays(0);
                 if (arrays[(int)Mesh.ArrayType.Color].AsColorArray().Length != arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length)
                     throw new System.IO.InvalidDataException($"Missing coat pigment on {kind}");
-                if (kind is Encounter.Beaver or Encounter.Moose or Encounter.Eagle or Encounter.Otter)
+                if (kind is Encounter.Beaver or Encounter.Moose or Encounter.Eagle or Encounter.Otter or Encounter.Bears)
                 {
                     var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
                     if (!System.Array.Exists(uv, p => p.Y < .5f && p.X < .5f))
@@ -192,6 +203,36 @@ internal sealed class EncounterModel
     public Vector3 HeadPosition => Body.ToGlobal(skeleton.GetBoneRest(head).Origin);
     public void Head(Vector3 angles) => Rotate(head, angles);
     public void Tail(Vector3 angles) => Rotate(tail, angles);
+
+    public Vector3 Bear(Lake lake, BearMotion pose, float cloud)
+    {
+        coat!.SetShaderParameter("cloud_cover", cloud);
+        coat.SetShaderParameter("coverage", pose.Visibility);
+        float cub = (1 - pose.Scale) * 2;
+        skeleton.SetBonePoseScale(head, new(1 + .14f * cub, 1 + .15f * cub, 1 - .13f * cub));
+        Rotate(neck, new(pose.Neck, .46f * pose.Look, -.6f * pose.Roll));
+        Head(new(pose.Nod, .54f * pose.Look, -.4f * pose.Roll));
+        Rotate(leftEar, new(0, .34f + pose.Ear, .16f));
+        Rotate(rightEar, new(0, -.34f - .5f * pose.Ear, -.16f));
+        var level = Basis.FromEuler(new Vector3(pose.Pitch, 0, pose.Roll)).Transposed();
+        for (int i = 0; i < feet.Length; i++)
+        {
+            var paw = pose.Step(lake, i);
+            var rest = FootRest(i);
+            var target = level * new Vector3(rest.X, paw.Up, rest.Z + paw.Aft);
+            Step(i, target);
+            var sole = new Basis(Vector3.Right, paw.Angle) * new Basis(Vector3.Back, paw.Bank);
+            skeleton.SetBonePoseRotation(feet[i], (level * sole).GetRotationQuaternion());
+            var delta = target - rest;
+            float bend = Min(.105f, Max(0, delta.Y) * .42f + .03f * paw.Bend);
+            int knee = stifles[i], heel = hocks[i];
+            skeleton.SetBonePosePosition(knee, skeleton.GetBoneRest(knee).Origin +
+                new Vector3(.46f * delta.X, .42f * delta.Y, .46f * delta.Z + (i < 2 ? bend : -bend)));
+            skeleton.SetBonePosePosition(heel, skeleton.GetBoneRest(heel).Origin +
+                new Vector3(.85f * delta.X, .86f * delta.Y, .86f * delta.Z + .23f * bend));
+        }
+        return skeleton.ToGlobal(skeleton.GetBoneGlobalPose(head).Origin);
+    }
 
     public void Otter(OtterMotion pose, float cloud)
     {
