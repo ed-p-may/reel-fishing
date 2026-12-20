@@ -9,6 +9,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_parts import ball, group, loft, mesh, path, rod  # noqa: E402
+from chickadee import chickadee  # noqa: E402
 from raccoon import raccoon  # noqa: E402
 
 INK, CREAM, DARK = "16151b", "fff0cb", "433730"
@@ -152,43 +153,6 @@ def minnow():
     )
 
 
-def chickadee():
-    joint("Chickadee")
-    ball("e8d1ac", 0, 0, 0.048, 0.034, 0.05, 0.037, "Breast", 20)
-    ball("646979", 0, -0.011, 0.064, 0.033, 0.04, 0.024, "Mantle")
-    for s in (-1, 1):
-        path("50483c", [(s * 0.013, 0, 0.038), (s * 0.014, -0.008, 0.02), (s * 0.014, 0.002, 0.002)], 0.0028)
-        for i in (-1, 0, 1):
-            rod(DARK, (s * 0.014, 0.002, 0.002), (s * 0.014 + i * 0.006, 0.018, 0.001), 0.0015)
-        rod("383941", (s * 0.006, -0.031, 0.052), (s * 0.013, -0.099, 0.043), 0.0065)
-    joint("BirdHead", (0, 0.031, 0.077))
-    ball(INK, 0, 0.031, 0.083, 0.028, 0.031, 0.029, "Cap", 20)
-    ball(INK, 0, 0.051, 0.064, 0.02, 0.012, 0.019, "Bib")
-    for s in (-1, 1):
-        ball(CREAM, s * 0.018, 0.032, 0.078, 0.012, 0.024, 0.012, "Cheek", 14)
-        eye(s * 0.02, 0.051, 0.091, 0.004)
-    loft(
-        "Bill",
-        INK,
-        [
-            [(r * cos(i * tau / 8), y, 0.085 + r * sin(i * tau / 8)) for i in range(8)]
-            for r, y in [(0.007, 0.058), (0.0006, 0.079)]
-        ],
-    )
-    for s in (-1, 1):
-        joint("BirdLeft" if s < 0 else "BirdRight", (s * 0.023, 0.011, 0.068))
-        for i in range(7):
-            x = s * (0.025 + 0.002 * i)
-            rod(
-                "505868" if i % 2 else "89909a",
-                (x, 0.008, 0.066),
-                (x, -0.068 + i * 0.006, 0.049 - i * 0.002),
-                0.0045,
-            )
-        ball("626977", s * 0.029, -0.006, 0.061, 0.01, 0.027, 0.015, "Shoulder")
-        rod(CREAM, (s * 0.039, 0.005, 0.053), (s * 0.039, -0.014, 0.061), 0.002)
-
-
 def turtle():
     joint("Turtle")
     olive, stripe, red = "38432b", "ffcf42", "e34521"
@@ -266,14 +230,15 @@ def export():
         else:
             obj.parent = model
         models[obj] = pivot
-    # Keep the skinned visitor beneath its own root in the shared library.
-    body = bpy.data.objects["Raccoon"]
-    rig = raccoon().build(bpy.data.materials.new("Silver Birch"))
-    rig.parent = body
+    # Each skinned visitor needs its own root and a separate armature.
+    skinned = {"Raccoon": (raccoon, "Silver Birch"), "Chickadee": (chickadee, "Birch")}
+    for name, (make, material) in skinned.items():
+        rig = make().build(bpy.data.materials.new(material))
+        rig.parent = bpy.data.objects[name]
     bpy.ops.wm.save_as_mainfile(filepath=str(root / "assets/Wildlife.blend"), compress=True)
     finish = bpy.data.materials.new("Plumage")
     for obj, pivot in models.items():
-        if obj == body:
+        if obj.name in skinned:
             obj.location = pivot
             continue
         bpy.ops.object.select_all(action="DESELECT")
@@ -311,7 +276,7 @@ if __name__ == "__main__":
     joint("Raccoon")
     otter()
     minnow()
-    chickadee()
+    joint("Chickadee")
     insect(False)
     turtle()
     export()

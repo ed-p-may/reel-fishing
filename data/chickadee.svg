@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1152" height="768" viewBox="0 0 180 120">
+  <!-- Side projection, millimetres from tail to bill and crown to belly. -->
+  <rect width="180" height="120" fill="#fbebcf"/>
+  <path fill="#ebbf91" d="M0 0 H157 Q142 54 128 65 L132 62 Q125 70 103 77 L109 73
+    Q92 80 78 83 L83 80 Q71 82 54 88 L59 85 L35 91 H0Z"/>
+  <path fill="#988b87" d="M0 0 H131 L108 50 Q97 64 65 68 L73 65 L43 72 L48 69 L0 78Z"/>
+  <path fill="#454447" d="M63 0 H180 V66 L153 62 L154 65 L151 62 L151 64 L148 61 L149 64 L141 59 L143 61
+    Q128 57 120 48 L120 49 L103 35 L94 34 L95 22Z"/>
+  <path fill="#fce7cd" d="M154 39 L151 41 L152 41 Q141 52 129 52 L131 53
+    Q119 53 112 49 L114 51 L101 47 L104 47 L91 44 L94 44 L88 43
+    Q105 33 120 34 Q127 34 134 38 L133 37 Q141 40 147 39 L146 40 L151 38 L150 39Z"/>
+</svg>

@@ -4,6 +4,56 @@ using System.Linq;
 
 internal static class StillnessChecks
 {
+    private static void ChickadeeVisit()
+    {
+        var flare = ChickadeeMotion.At(1.56f, 0);
+        var land = ChickadeeMotion.At(1.65f, 0);
+        if (flare.Fan < .95f || flare.Tuck != 0 || flare.Pitch <= 0 || land.Compression < .005f ||
+            ChickadeeMotion.At(2, 0).Look < .5f || ChickadeeMotion.At(3, 0).Nod > -.35f ||
+            ChickadeeMotion.At(3.39f, 0).Blink > .04f || ChickadeeMotion.At(4.06f, 0).Look >= 0)
+            throw new InvalidDataException("Check chickadee flare, landing, glance, dip and blink");
+
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            var prior = ChickadeeMotion.At(0, 0);
+            int beats = 0;
+            for (int frame = 1; frame <= 7 * hz; frame++)
+            {
+                float t = frame / (float)hz;
+                var p = ChickadeeMotion.At(t, 0);
+                if (p.Approach > prior.Approach || p.Height > prior.Height || p.Tuck > prior.Tuck ||
+                    (t < ChickadeeMotion.Touch) != (p.Height > 0) || p.Open > prior.Open)
+                    throw new InvalidDataException($"Chickadee missed the rail approach at {t}s");
+                if (t >= ChickadeeMotion.Touch && (p.Approach != 0 || p.Tuck != 0 ||
+                    (p.Open > 0 && p.Stroke < .9f) || (t >= 1.8f && (p.Open != 0 || p.Fan != 0))))
+                    throw new InvalidDataException($"Check chickadee wing clearance and grip at {t}s");
+                if (p.Stroke > 0 && prior.Stroke <= 0 && t <= 1) beats++;
+                prior = p;
+            }
+            if (beats < 12) throw new InvalidDataException("Chickadee wingbeats lost during approach");
+
+            foreach (float age in new[] { 0f, .05f, 1.3f, 1.59f, 1.61f, 4.06f, 7f })
+            {
+                prior = ChickadeeMotion.At(age, 0);
+                for (int frame = 1; frame < 1.45f * hz; frame++)
+                {
+                    float exit = frame / (float)hz;
+                    var p = ChickadeeMotion.At(age, exit);
+                    bool planted = age >= ChickadeeMotion.Touch && exit <= .095f;
+                    if ((p.Flight == 0) != planted || (planted && (p.Tuck != 0 || p.Stroke < .9f)) ||
+                        p.Flight < prior.Flight || p.Open < prior.Open || (exit >= .12f && p.Open != 1) ||
+                        (exit >= .45f && (p.Fan > .4f || p.Tuck != 1 || p.Compression != 0)) ||
+                        (exit >= .1f && exit <= 1.24f && p.Coverage != 1))
+                        throw new InvalidDataException($"Chickadee release failed at {age}s + {exit}s, {hz} Hz");
+                    prior = p;
+                }
+                var gone = ChickadeeMotion.At(age, 1.45f);
+                if (gone.Coverage != 0 || Math.Abs(gone.Flight - 1) > .001f)
+                    throw new InvalidDataException("Chickadee must complete its flight toward shore");
+            }
+        }
+    }
+
     private static (float X, float Z, bool Down) Plant(RaccoonMotion p, int side, bool fore)
     {
         var paw = p.Step(side, fore);
@@ -89,6 +139,7 @@ internal static class StillnessChecks
         }
 
         RaccoonVisit();
+        ChickadeeVisit();
         var maps = new WaterMaps(lake);
         var cast = new Casting(lake);
         var player = new Walker(lake, cast, shore);

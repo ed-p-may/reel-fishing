@@ -17,6 +17,7 @@ internal sealed class Wildlife
     private readonly Lake lake;
     private readonly LakeView view;
     private readonly RaccoonRig raccoon;
+    private readonly ChickadeeRig chickadee;
     private Guest active;
     private Node3D animal = null!;
     private Transform3D start, takeoff;
@@ -48,6 +49,7 @@ internal sealed class Wildlife
             model.Visible = false;
         }
         raccoon = new RaccoonRig(models[Guest.Raccoon]);
+        chickadee = new ChickadeeRig(models[Guest.Chickadee]);
         minnows[0] = models[Guest.Minnow];
         for (int i = 1; i < minnows.Length; i++)
         {
@@ -105,8 +107,10 @@ internal sealed class Wildlife
         {
             case Guest.Monarch:
             case Guest.Dragonfly:
+                Perch(angler, age, exit);
+                break;
             case Guest.Chickadee:
-                Perch(angler, row, age, exit);
+                chickadee.Pose(visit, row.Hull, (float)weather.Cloud);
                 break;
             case Guest.Raccoon:
                 raccoon.Pose(lake, start, row.Hull, age, visit.Exit, (float)weather.Cloud);
@@ -119,47 +123,37 @@ internal sealed class Wildlife
 
     private Node3D Part(string name) => joints[name];
 
-    private void Perch(Angler angler, Rowing row, float t, float exit)
+    private void Perch(Angler angler, float t, float exit)
     {
-        bool bird = active == Guest.Chickadee, butterfly = active == Guest.Monarch;
-        float side = bird ? visit.Side : 1;
+        bool butterfly = active == Guest.Monarch;
         float approach = 1 - SmoothStep(0, 1.6f, t);
         float flight = Max(SmoothStep(0, .12f, approach), SmoothStep(0, .06f, exit));
         float clock = t + visit.Exit;
         if (!departing)
         {
-            // Rowboat gunwale at station 20/32, forward of the oar sweep.
-            var anchor = bird ? row.Hull.GlobalTransform.TranslatedLocal(new(.488f * side, .488f, -1.3375f))
-                : butterfly ? angler.BrimPerch : angler.GuidePerch;
-            Vector3 from = bird ? new(2.3f * side, 1.4f, -2.1f) : new(.51f, .36f, -.48f);
+            var anchor = butterfly ? angler.BrimPerch : angler.GuidePerch;
             float hover = .5f + .5f * Sin(14 * t);
-            var offset = approach * from + flight * new Vector3(.038f * Sin(12 * t), .037f * hover, 0);
-            if (bird) offset.Y += .046f * Sin(Pi * Clamp((t - 1.63f) / .32f, 0, 1));
-            else if (!butterfly) offset.Y += .065f * (1 - SmoothStep(1.25f, 1.75f, t));
+            var offset = approach * new Vector3(.51f, .36f, -.48f) + flight * new Vector3(.038f * Sin(12 * t), .037f * hover, 0);
+            if (!butterfly) offset.Y += .065f * (1 - SmoothStep(1.25f, 1.75f, t));
             animal.GlobalTransform = anchor.TranslatedLocal(offset).RotatedLocal(Vector3.Up,
-                bird ? side * 2.42f : butterfly ? -.54f : -1.12f);
+                butterfly ? -.54f : -1.12f);
         }
         else
         {
-            var outwards = bird ? new Basis(Vector3.Up, -(float)visit.ShoreYaw) * Vector3.Forward
-                : (start.Basis.X - start.Basis.Z * .54f).Normalized();
-            float distance = (bird ? 9 : 3) * exit * exit;
-            var escape = outwards * distance + Vector3.Up * ((bird ? 2.6f : 1.55f) * exit + .25f * SmoothStep(0, .16f, exit));
+            var outwards = (start.Basis.X - start.Basis.Z * .54f).Normalized();
+            float distance = 3 * exit * exit;
+            var escape = outwards * distance + Vector3.Up * (1.55f * exit + .25f * SmoothStep(0, .16f, exit));
             animal.GlobalTransform = takeoff.InterpolateWith(new(Basis.LookingAt(outwards), takeoff.Origin),
                 SmoothStep(0, .25f, exit)).Translated(escape);
         }
-        string prefix = bird ? "Bird" : active.ToString();
-        float flap = bird ? Sin(48 * clock) : butterfly ? Sin(34 * clock) : Sin(76 * clock);
+        string prefix = active.ToString();
+        float flap = butterfly ? Sin(34 * clock) : Sin(76 * clock);
         float spread = butterfly ? 1.37f - 1.23f * Sin(Pi * Clamp((t - 2) / 3.8f, 0, 1)) : .1f;
         float angle = Lerp(spread, .35f + .84f * flap, flight);
-        Part(prefix + "Left").Rotation = new(0, bird ? -1.32f * flight : 0, -angle);
-        Part(prefix + "Right").Rotation = new(0, bird ? 1.32f * flight : 0, angle);
-        if (bird) Part("BirdHead").Rotation = new(.13f * Sin(t * 5), side * .52f * Sin(t * 3), .31f * Sin(t * 4));
-        else
-        {
-            Part(prefix + "LegL").Rotation = new(0, 0, -.74f * flight);
-            Part(prefix + "LegR").Rotation = new(0, 0, .74f * flight);
-        }
+        Part(prefix + "Left").Rotation = new(0, 0, -angle);
+        Part(prefix + "Right").Rotation = new(0, 0, angle);
+        Part(prefix + "LegL").Rotation = new(0, 0, -.74f * flight);
+        Part(prefix + "LegR").Rotation = new(0, 0, .74f * flight);
         animal.Scale = Vector3.One * (1 - SmoothStep(.74f, 1, exit));
     }
 

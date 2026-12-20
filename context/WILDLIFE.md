@@ -21,6 +21,7 @@ Carry the treatment across species. Keep the moose’s long muzzle, the eagle’
 | --- | --- | --- |
 | Beaver, moose, eagle, bears, otter or snapper in a lake encounter | [Encounter rigs and rebuild](GRAPHICS.md#animal-rigs) · [EncounterModel.cs](../godot/EncounterModel.cs) | [EncounterShow.cs](../godot/EncounterShow.cs) poses the bones. Check [routes](ARCHITECTURE.md#lake-encounters), flotation, ground contact and pickup where applicable. |
 | Raccoon at the rowboat | [Wildlife.blend](../assets/Wildlife.blend) · [raccoon.py](../tools/raccoon.py) via [wildlife.py](../tools/wildlife.py) | Check [hand contact and the interrupted turn](#raccoon-at-the-transom) on the shared export. |
+| Chickadee on the gunwale | [Wildlife.blend](../assets/Wildlife.blend) · [chickadee.py](../tools/chickadee.py) via [wildlife.py](../tools/wildlife.py) | Check [wing clearance and grip](#chickadee-on-the-gunwale) on both rails. |
 | Other stillness visitors, including the kayak otter | [Wildlife.blend and rebuild](TECH-STACK.md#build-and-data-layout) · [wildlife.py](../tools/wildlife.py) | [Wildlife.cs](../godot/Wildlife.cs) rotates named parts around their pivots. Check [perch contact and departure](ARCHITECTURE.md#stillness-visits). |
 | Canada geese | [GooseMesh.cs](../godot/GooseMesh.cs) builds one shared surface. [Goose.gdshader](../godot/Goose.gdshader) shades and flexes it. | [Traffic.cs](../godot/Traffic.cs) drives the V formation and individual wingbeats. [Visitors.cs](../godot/Visitors.cs) applies each pose. Check [flight from below and ahead](#canada-goose-flight-study). |
 
@@ -109,9 +110,17 @@ The **raccoon was approved on 20 December 2026** after six passes against **A ·
 - Build the [shared library](TECH-STACK.md#build-and-data-layout) with the wildlife generator. The raccoon uses the encounter generator’s cross sections and skin weights. [Raccoon.gdshader](../godot/Raccoon.gdshader) reads the four mirrored strips of [raccoon.svg](../data/raccoon.svg) in order from head to torso, hind leg and foreleg. The unused UV corner selects vertex pigment for the remaining details.
 - Check an undisturbed ten-second visit, then return during approach, reach and hold. Watch the two wrists against the moving stern, the hind feet against stationary ground and the tail along the slope. The 2.4-second retreat starts at the interrupted pose. During the turn, compare each planted paw with a fixed patch of bank. Rotation can move a paw even when its local offset stays constant. Test both the normal camera and the reverse view. Compare the other six animals after a shared rebuild.
 
+### Chickadee on the gunwale
+
+Ed chose **A · Birch** on 20 December 2026. The implementation is in review. Open `_private/graphics-review/chickadee-20261220/goal-05.html` for the original target and the matched Metal frame at 4.06 seconds. The movie `birch-motion.mp4` compares the full visit and repeats the landing and takeoff at one fifth speed.
+
+- Watch the chickadee near the end of the [feeder clip](https://commons.wikimedia.org/wiki/File:Chipping_sparrow_and_black-capped_chickadee.webm) at 0:56.6–0:58.8. Check the raised wings before release. The [dogwood clip](https://commons.wikimedia.org/wiki/File:20260924_black_capped_chickadee_eating_dogwood_fruit_casa_wm.webm) at 0:03–0:11 shows short changes of gaze and tail adjustments over planted feet. Use these for sequence and balance. The wingbeat speed is an animation choice.
+- [Chickadee.gdshader](../godot/Chickadee.gdshader) samples [the side drawing](../data/chickadee.svg) across the continuous breast and head. The UV origin selects vertex pigment on the eye, bill, wings, tail and feet. Check that the bib follows a low head turn and the pale edges stay visible on the folded primaries.
+- Run the seven-second visit and the 1.45-second departure. Check the feet reaching ahead of touchdown at 1.60 seconds, the breast dipping over the grip and the toes holding through the push. Step through each fold and opening from the front. A tip can cross the sloping rail between two clear poses. Sweep the wing outward before rolling it flat. Interrupt both before touchdown and during the hold, then check the departure against a fixed point on shore.
+
 ## Remaining wildlife
 
-The six ordinary lake animals, Canada goose and raccoon have approved studies. Six [stillness visitors](../godot/Stillness.cs) remain in [Wildlife.blend](../assets/Wildlife.blend) for review. They are the chickadee on the rowboat, pier turtle, kayak otter, school of minnows, monarch and dragonfly. The pier turtle and kayak otter have separate models from the underwater snapper and dock otter. The rubber duck is a prop.
+The six ordinary lake animals, Canada goose and raccoon have approved studies. After the chickadee, five [stillness visitors](../godot/Stillness.cs) in [Wildlife.blend](../assets/Wildlife.blend) remain for review. They are the pier turtle, kayak otter, school of minnows, monarch and dragonfly. The pier turtle and kayak otter have separate models from the underwater snapper and dock otter. The rubber duck is a prop.
 
 For the next visitor, follow [the stillness visit checks](ARCHITECTURE.md#stillness-visits) and capture the perch or point of contact as it moves. The [generator](../tools/wildlife.py) rebuilds the whole set, so compare the other six visitors before replacing the shared export.
 
