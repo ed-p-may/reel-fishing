@@ -94,11 +94,17 @@ The **black bear family was approved on 20 December 2026** after four passes aga
 
 ### Snapping turtle study
 
-**A · Mossback** is the selected goal for the underwater encounter. Open `_private/graphics-review/snapping-turtle-20261220/goal-05.html` to compare the original `target.png` with `after-05.png`. The silent `mossback-motion.mp4` shows the visit at normal speed and a step replay at half speed. Compare at 18.33 s from the right and at 15.45 s from the left. Check the low olive shell, scalloped rim, hooked bill, amber eye, lighter jaw and trailing tail under the green water. The smaller turtle that climbs the board by the pier has a separate rig.
+The **snapping turtle was approved on 20 December 2026** after five passes against **A · Mossback**. Open `_private/graphics-review/snapping-turtle-20261220/goal-05.html` to compare the original `target.png` with `after-05.png`. The silent `mossback-motion.mp4` shows the visit at normal speed and a step replay at half speed. Compare at 18.33 s from the right and at 15.45 s from the left. Check the low olive shell, scalloped rim, hooked bill, amber eye, lighter jaw and trailing tail under the green water. The smaller turtle that climbs the board by the pier has a separate rig.
 
 - Watch 0:04–0:08 at normal speed in [HD Nature Footage’s underwater sequence](https://hdnaturefootage.net/video/snapping-turtle-swimming-bottom-bubbles-v15698/). Step through the outward reach, splayed claws and alternating recovery. The head stays relatively level. The swimming clip hides bottom contact.
 - In the [Port Louisa refuge footage](https://commons.wikimedia.org/wiki/File:Common_snapping_turtle_in_Iowa.webm), compare the weight shift over the branch at 0:02–0:05 with the lower steps at 0:06–0:10. Follow the near elbow and the trailing tail at quarter-second intervals. The underwater stride length and foot timing are inferred.
 - [SnapperMotion.cs](../godot/SnapperMotion.cs) holds the pads through the six-second look around. During the walk, compare one claw with a fixed stone through the full stance. Check that each rear push leaves silt at the print. Use the terrain triangles under the visitor for contact. The half-metre grid only covers two access areas. Recheck the initial blink at 2.33 s and the return of the plants as the encounter ends.
+
+## Remaining wildlife
+
+The six ordinary lake animals and the Canada goose have approved studies. The rubber duck is a prop. The [seven stillness visitors](../godot/Stillness.cs) have separate models in [Wildlife.blend](../assets/Wildlife.blend). They include the raccoon, chickadee, pier turtle, kayak otter, school of minnows, monarch and dragonfly. The dock otter and underwater snapper upgrades leave the kayak otter and pier turtle unchanged.
+
+For the next visitor, follow [the stillness visit checks](ARCHITECTURE.md#stillness-visits) and capture the perch or point of contact as it moves. The [generator](../tools/wildlife.py) rebuilds the whole set, so compare the other six visitors before replacing the shared export.
 
 ## Worked example
 
