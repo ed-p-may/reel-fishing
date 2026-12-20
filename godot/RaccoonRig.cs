@@ -93,12 +93,12 @@ internal sealed class RaccoonRig
             float sign = i == 0 ? -1 : 1;
             Rotate(side.Ear, new(-.12f * p.Flick, sign * p.Flick * .33f, sign * p.Flick * .18f));
             var step = p.Step(i, false);
-            float x = sign * .087f;
+            float x = step.X;
             float z = step.Back;
             var sole = Sole(x, z);
             var foot = new Vector3(x, Ground(x, z) + .022f / sole.Y.Y + step.Lift * .079f, z);
             rig.SetBonePosePosition(side.Foot, foot);
-            rig.SetBonePoseRotation(side.Foot, (sole * Basis.FromEuler(new(-step.Lift * .35f, -sign * .13f, 0))).GetRotationQuaternion());
+            rig.SetBonePoseRotation(side.Foot, (sole * Basis.FromEuler(new(-step.Lift * .35f, step.Yaw - sign * .13f, 0))).GetRotationQuaternion());
             rig.SetBonePosePosition(side.Knee, Rest(side.Knee) + (pelvis - Rest(hip)) * .57f
                 + (foot - Rest(side.Foot)) * .43f + new Vector3(0, 0, -.033f * (low + step.Lift)));
 
@@ -106,8 +106,8 @@ internal sealed class RaccoonRig
             float reach = p.Reach(i);
             float grip = p.Grip(i, t);
             float padZ = -.34f + stride.Back;
-            var palm = Sole(.118f * sign, padZ);
-            var pad = new Vector3(.118f * sign, Ground(.118f * sign, padZ) + .022f / palm.Y.Y + stride.Lift * .082f, padZ);
+            var palm = Sole(stride.X, padZ);
+            var pad = new Vector3(stride.X, Ground(stride.X, padZ) + .022f / palm.Y.Y + stride.Lift * .082f, padZ);
             var rail = local * new Vector3(sign * .126f, RaccoonMotion.Top + .023f, RaccoonMotion.Rail);
             // Clear the rim before extending the wrists. Release in the opposite order.
             var paw = pad.Lerp(rail, reach);
@@ -124,7 +124,7 @@ internal sealed class RaccoonRig
             Segment(side.Arm, side.Elbow, shoulder, elbow);
             Segment(side.Elbow, side.Paw, elbow, paw);
             rig.SetBonePosePosition(side.Paw, paw);
-            rig.SetBonePoseRotation(side.Paw, (palm * new Basis(Vector3.Right, -.24f * stride.Lift)).GetRotationQuaternion()
+            rig.SetBonePoseRotation(side.Paw, (palm * Basis.FromEuler(new(-.24f * stride.Lift, stride.Yaw, 0))).GetRotationQuaternion()
                 .Slerp(local.Basis.GetRotationQuaternion(), reach));
             Rotate(side.Digits, new(.51f * (1 - grip), 0, 0));
         }

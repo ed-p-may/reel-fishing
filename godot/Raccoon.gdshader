@@ -13,7 +13,12 @@ void fragment() {
         float limb = step(0.5, UV.y);
         vec2 uv = vec2((0.496 + 0.5 * limb - UV.y) / 0.492,
             0.5 * limb + 0.25 * right + abs(UV.x - 0.25 - right * 0.5) / 0.984);
-        tint = texture(markings, uv).rgb;
+        // Keep the mip filter inside this strip at the mirrored seams.
+        vec2 dx = dFdx(uv), dy = dFdy(uv);
+        float edge = 0.5 * limb + 0.25 * right;
+        float inset = clamp(max(length(dx), length(dy)), 0.5 / float(textureSize(markings, 0).y), 0.125);
+        uv.y = clamp(uv.y, edge + inset, edge + 0.25 - inset);
+        tint = textureGrad(markings, uv, dx, dy).rgb;
     }
     ALBEDO = pow(tint, vec3(0.585)) * vec3(0.89, 0.97, 1.07);
 }

@@ -4,6 +4,15 @@ using System.Linq;
 
 internal static class StillnessChecks
 {
+    private static (float X, float Z, bool Down) Plant(RaccoonMotion p, int side, bool fore)
+    {
+        var paw = p.Step(side, fore);
+        float z = paw.Back - (fore ? .34f : 0);
+        var (sin, cos) = MathF.SinCos(p.Turn);
+        return (paw.X * cos + z * sin, p.Back + z * cos - paw.X * sin,
+            paw.Lift == 0 && (!fore || p.Reach(side) == 0));
+    }
+
     private static void RaccoonVisit()
     {
         foreach (int hz in new[] { 30, 60, 144 })
@@ -36,7 +45,7 @@ internal static class StillnessChecks
                 previous = pose;
             }
             if (strides < 12) throw new InvalidDataException("Check raccoon run and final short steps");
-            foreach (float age in new[] { .4f, 1.8f, 2.19f, 2.49f, 6f, 10f })
+            foreach (float age in new[] { 0f, .05f, .4f, 1.8f, 2.19f, 2.49f, 6f, 10f })
             {
                 var prior = RaccoonMotion.At(age, 0);
                 for (int frame = 1; frame < 2.4f * hz; frame++)
@@ -47,6 +56,15 @@ internal static class StillnessChecks
                         (pose.Back - prior.Back) * hz > 3.4f || pose.Rise > prior.Rise ||
                         pose.Turn > .1f && pose.Reach(0) > .12f)
                         throw new InvalidDataException($"Check raccoon release before turning at {age}s + {exit}s");
+                    if (exit >= .13f && exit < 2.17f && pose.Visibility != 1)
+                        throw new InvalidDataException("Raccoon entrance fade froze on interruption");
+                    for (int leg = 0; leg < 4; leg++)
+                    {
+                        var a = Plant(prior, leg % 2, leg >= 2);
+                        var b = Plant(pose, leg % 2, leg >= 2);
+                        if (a.Down && b.Down && (Math.Abs(a.X - b.X) > .0001f || Math.Abs(a.Z - b.Z) > .0001f))
+                            throw new InvalidDataException($"Raccoon paw {leg} slid at {age}s + {exit}s, {hz} Hz");
+                    }
                     prior = pose;
                 }
                 var gone = RaccoonMotion.At(age, 2.4f);
