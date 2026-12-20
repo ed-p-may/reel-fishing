@@ -112,7 +112,7 @@ The **raccoon was approved on 20 December 2026** after six passes against **A ·
 
 ### Chickadee on the gunwale
 
-Ed chose **A · Birch** on 20 December 2026. The implementation is in review. Open `_private/graphics-review/chickadee-20261220/goal-05.html` for the original target and the matched Metal frame at 4.06 seconds. The movie `birch-motion.mp4` compares the full visit and repeats the landing and takeoff at one fifth speed.
+The **chickadee was approved on 20 December 2026** after five passes against **A · Birch**. Open `_private/graphics-review/chickadee-20261220/goal-05.html` for the original target and the matched Metal frame at 4.06 seconds. The movie `birch-motion.mp4` compares the full visit and repeats the landing and takeoff at one fifth speed.
 
 - Watch the chickadee near the end of the [feeder clip](https://commons.wikimedia.org/wiki/File:Chipping_sparrow_and_black-capped_chickadee.webm) at 0:56.6–0:58.8. Check the raised wings before release. The [dogwood clip](https://commons.wikimedia.org/wiki/File:20260924_black_capped_chickadee_eating_dogwood_fruit_casa_wm.webm) at 0:03–0:11 shows short changes of gaze and tail adjustments over planted feet. Use these for sequence and balance. The wingbeat speed is an animation choice.
 - [Chickadee.gdshader](../godot/Chickadee.gdshader) samples [the side drawing](../data/chickadee.svg) across the continuous breast and head. The UV origin selects vertex pigment on the eye, bill, wings, tail and feet. Check that the bib follows a low head turn and the pale edges stay visible on the folded primaries.
@@ -120,7 +120,7 @@ Ed chose **A · Birch** on 20 December 2026. The implementation is in review. Op
 
 ## Remaining wildlife
 
-The six ordinary lake animals, Canada goose and raccoon have approved studies. After the chickadee, five [stillness visitors](../godot/Stillness.cs) in [Wildlife.blend](../assets/Wildlife.blend) remain for review. They are the pier turtle, kayak otter, school of minnows, monarch and dragonfly. The pier turtle and kayak otter have separate models from the underwater snapper and dock otter. The rubber duck is a prop.
+The six ordinary lake animals, Canada goose, raccoon and chickadee have approved studies. Five [stillness visitors](../godot/Stillness.cs) in [Wildlife.blend](../assets/Wildlife.blend) remain for review. They are the pier turtle, kayak otter, school of minnows, monarch and dragonfly. The pier turtle and kayak otter have separate models from the underwater snapper and dock otter. The rubber duck is a prop.
 
 For the next visitor, follow [the stillness visit checks](ARCHITECTURE.md#stillness-visits) and capture the perch or point of contact as it moves. The [generator](../tools/wildlife.py) rebuilds the whole set, so compare the other six visitors before replacing the shared export.
 
