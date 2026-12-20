@@ -64,6 +64,64 @@ internal static class EncounterChecks
         }
     }
 
+    private static void OtterVisit()
+    {
+        var stand = OtterMotion.At(2.75f);
+        if (MathF.Abs(stand.Along + .88f) > .001f || MathF.Abs(stand.Height - OtterMotion.Deck - .16f) > .002f ||
+            stand.Pitch != 0 || stand.Roll != 0 || stand.Turn != 0 || stand.Wake != 0)
+            throw new InvalidDataException("Otter must settle on the dock before rolling");
+        var back = OtterMotion.At(4.2f);
+        if (MathF.Abs(back.Roll - MathF.PI) > .2f || back.Neck >= 0 ||
+            back.Paw(0).Swing >= 0 || back.Paw(2).Swing <= 0 || back.Height > stand.Height - .03f)
+            throw new InvalidDataException("Otter should tuck the legs and rest on its back");
+        var exit = OtterMotion.At(OtterMotion.Duration);
+        if (exit.Visibility != 0 || exit.Wake != 0 || exit.Height > -.3f || exit.Turn != 1 ||
+            OtterMotion.At(0).Visibility != 0 || OtterMotion.At(.85f).Wake < .95f)
+            throw new InvalidDataException("Otter must surface and disappear below the wake");
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            var previous = OtterMotion.At(0);
+            int entries = 0;
+            for (int frame = 1; frame <= hz * OtterMotion.Duration; frame++)
+            {
+                float t = (float)frame / hz;
+                var p = OtterMotion.At(t);
+                if (MathF.Abs(p.Along - previous.Along) * hz > 2.2f ||
+                    MathF.Abs(p.Roll - previous.Roll) * hz > 7 || p.Wake is < 0 or > 1.001f)
+                    throw new InvalidDataException("Otter jumped between poses or left an invalid wake");
+                if (t is >= 1.4f and <= 1.65f)
+                {
+                    for (int i = 0; i < 2; i++)
+                    {
+                        var paw = p.Paw(i);
+                        float forward = .117f + paw.Forward, up = paw.Lift - .136f;
+                        float y = p.Height + forward * MathF.Sin(p.Pitch) + up * MathF.Cos(p.Pitch);
+                        float edge = p.Along - forward * MathF.Cos(p.Pitch) + up * MathF.Sin(p.Pitch);
+                        if (MathF.Abs(y - OtterMotion.Deck - .025f) > .002f || MathF.Abs(edge + .028f) > .002f ||
+                            MathF.Abs(p.Pitch + paw.Ankle + paw.Swing) > .001f)
+                            throw new InvalidDataException("Otter forepaws lost their grip at the dock edge");
+                    }
+                }
+                if (t is >= 2.55f and < 2.88f)
+                    for (int i = 0; i < 4; i++)
+                        if (p.Paw(i) != default) throw new InvalidDataException("Otter skates during the sniff");
+                if (t >= OtterMotion.Impact && previous.Time < OtterMotion.Impact)
+                {
+                    entries++;
+                    if (p.Along < .2f || p.Pitch > -.8f || p.Height is < .14f or > .33f || p.Turn != 1)
+                        throw new InvalidDataException("Otter must dive head first clear of the dock");
+                }
+                previous = p;
+            }
+            if (entries != 1) throw new InvalidDataException("Expected one otter entry splash");
+            float age = 4.1f;
+            for (int i = 1; i <= hz * 3; i++)
+                age += OtterMotion.Rate(age, (float)i / hz) / hz;
+            if (age < OtterMotion.Duration || OtterMotion.Rate(7, 1) != 1)
+                throw new InvalidDataException("An interrupted roll must finish promptly and keep the dive timing");
+        }
+    }
+
     private static void MooseFeeding(Lake lake)
     {
         // Use the rig's neck and jaw rest offsets to check the pickup in the lake.
@@ -182,6 +240,7 @@ internal static class EncounterChecks
     public static void Run(Lake lake)
     {
         BeaverCrossing();
+        OtterVisit();
         MooseFeeding(lake);
         EagleFlight();
         static void Check(bool valid, string why)

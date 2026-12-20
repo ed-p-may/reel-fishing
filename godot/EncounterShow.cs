@@ -8,8 +8,8 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
     private EncounterModel Animal => family[0];
     private readonly Vector4[] wakes = new Vector4[3];
     private Node3D? spray;
-    private Shader? eagleShader;
-    private ResourceLoader.ThreadLoadStatus shaderStatus;
+    private readonly CoatShader eagle = new(Encounter.Eagle);
+    private readonly CoatShader otter = new(Encounter.Otter);
     private float age, splashAge, retreat;
     public bool Finished => visits.Finished;
     public bool Active => family.Length > 0;
@@ -21,7 +21,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         family = [];
         spray?.QueueFree();
         spray = null;
-        if (visits.Kind is Encounter.Beaver or Encounter.Bears or Encounter.Humps) view.AnimalWakes(Vector2.Zero, wakes);
+        if (visits.Kind is Encounter.Beaver or Encounter.Bears or Encounter.Humps or Encounter.Otter) view.AnimalWakes(Vector2.Zero, wakes);
         if (visits.Kind == Encounter.Humps) view.Swell(Vector4.Zero);
         if (visits.Kind == Encounter.Shadow) view.Undertow(Vector4.Zero, 0);
         if (visits.Kind == Encounter.Footprint) view.PrintAt(Vector4.Zero);
@@ -34,19 +34,25 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         return new((float)x, height, (float)z);
     }
 
-    // Use the ordinary ticket's initial wait to load the shader. Only the
-    // eagle needs to wait for it or report a missing resource at model load.
-    private void PrepareEagle()
+    // Start compilation during the ordinary ticket's initial wait. Only the
+    // selected animal needs to wait if its shader is still loading.
+    private sealed class CoatShader(Encounter kind)
     {
-        const string path = "res://Eagle.gdshader";
-        if (shaderStatus == ResourceLoader.ThreadLoadStatus.InvalidResource)
-            shaderStatus = ResourceLoader.LoadThreadedRequest(path) == Error.Ok
-                ? ResourceLoader.ThreadLoadStatus.InProgress : ResourceLoader.ThreadLoadStatus.Failed;
-        if (shaderStatus != ResourceLoader.ThreadLoadStatus.InProgress) return;
-        shaderStatus = ResourceLoader.LoadThreadedGetStatus(path);
-        if (shaderStatus == ResourceLoader.ThreadLoadStatus.InProgress && visits.Kind != Encounter.Eagle) return;
-        eagleShader = ResourceLoader.LoadThreadedGet(path) as Shader;
-        shaderStatus = eagleShader == null ? ResourceLoader.ThreadLoadStatus.Failed : ResourceLoader.ThreadLoadStatus.Loaded;
+        private readonly string path = $"res://{kind}.gdshader";
+        private ResourceLoader.ThreadLoadStatus status;
+        public Shader? Loaded { get; private set; }
+
+        public void Prepare(Encounter selected)
+        {
+            if (status == ResourceLoader.ThreadLoadStatus.InvalidResource)
+                status = ResourceLoader.LoadThreadedRequest(path) == Error.Ok
+                    ? ResourceLoader.ThreadLoadStatus.InProgress : ResourceLoader.ThreadLoadStatus.Failed;
+            if (status != ResourceLoader.ThreadLoadStatus.InProgress) return;
+            status = ResourceLoader.LoadThreadedGetStatus(path);
+            if (status == ResourceLoader.ThreadLoadStatus.InProgress && selected != kind) return;
+            Loaded = ResourceLoader.LoadThreadedGet(path) as Shader;
+            status = Loaded == null ? ResourceLoader.ThreadLoadStatus.Failed : ResourceLoader.ThreadLoadStatus.Loaded;
+        }
     }
 
     public void Frame(float dt, Walker player, Rowboat boat, int month, double sun, WeatherState weather)
@@ -58,23 +64,33 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
             visits.Tick(dt, lake, view.Maps, player, boat, Atan2(forward.X, -forward.Z), month, sun, weather,
                 System.DateTimeOffset.UtcNow.ToUnixTimeSeconds(), camera.Position.Y < 0, view.Contours);
         }
-        if (visits.OrdinaryVisit) PrepareEagle();
+        if (visits.OrdinaryVisit)
+        {
+            eagle.Prepare(visits.Kind);
+            otter.Prepare(visits.Kind);
+        }
         if (!Active)
         {
             if (visits.Kind == Encounter.None) return;
+            var shader = visits.Kind switch
+            {
+                Encounter.Eagle => eagle.Loaded,
+                Encounter.Otter => otter.Loaded,
+                _ => null
+            };
             family = new EncounterModel[visits.Kind == Encounter.Bears ? 3 : 1];
             for (int i = 0; i < family.Length; i++)
             {
-                var model = family[i] = new EncounterModel(visits.Kind, eagleShader);
+                var model = family[i] = new EncounterModel(visits.Kind, shader);
                 scene.AddChild(model.Body);
                 model.Body.Rotation = new(0, -(float)visits.Route.Yaw, 0);
             }
         }
-        age += dt;
+        age += visits.Kind == Encounter.Otter ? dt * OtterMotion.Rate(age, retreat) : dt;
         var body = Animal.Body;
         float t = age;
-        // The beaver and moose keep submerged legs in the opaque pass.
-        if (visits.Kind is not (Encounter.Bears or Encounter.Beaver or Encounter.Moose)) Animal.Fade(t, visits.Kind switch
+        // The beaver, otter and moose keep submerged legs in the opaque pass.
+        if (visits.Kind is not (Encounter.Bears or Encounter.Beaver or Encounter.Moose or Encounter.Otter)) Animal.Fade(t, visits.Kind switch
         {
             Encounter.Snapper => 29,
             Encounter.Sasquatch => 3.24f,
@@ -159,7 +175,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
                 break;
             case Encounter.Otter:
                 if (retreat > 0 || !Encounters.FreeEnd(visits.Route, player, boat)) retreat += dt;
-                Otter(t);
+                Otter(t, (float)weather.Cloud);
                 break;
         }
         if (visits.Kind is Encounter.Beaver or Encounter.Bears or Encounter.Humps)
@@ -327,30 +343,20 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         }
     }
 
-    private void Otter(float t)
+    private void Otter(float t, float cloud)
     {
-        float up = SmoothStep(.6f, 2.6f, t), roll = .5f * (SmoothStep(3, 3.86f, t) + SmoothStep(4.79f, 5.5f, t));
-        float down = Max(SmoothStep(6.3f, 7.9f, t), SmoothStep(0, .75f, retreat));
-        float turn = Max(SmoothStep(5.5f, 6.3f, t), SmoothStep(0, .3f, retreat));
-        float climb = SmoothStep(.15f, .54f, up);
-        float slide = SmoothStep(.53f, .91f, down);
-        float curl = Sin(Pi * roll);
-        float swim = 1 - climb * (1 - slide);
-        float y = Lerp(-.06f, .675f, climb * (1 - slide)) - .041f * curl;
-        Animal.Body.Position = Point(Lerp(Lerp(1.2f, -.88f, up), 1.2f, down), y, .36f * roll);
-        Animal.Body.Rotation = new(.16f * curl + .48f * Sin(Pi * up) - .51f * Sin(Pi * slide),
-            -(float)visits.Route.Yaw + Pi * (1 - turn), Tau * roll);
-        for (int i = 0; i < 4; i++)
-        {
-            float paddle = i < 2 ? .34f * Sin(12 * t + i * Pi) : -.7f + .61f * Sin(t * 9);
-            float tuck = (i < 2 ? -.42f : .81f) + .19f * Sin(9 * t + i);
-            float reach = (i is 0 or 3 ? 1 : -1) * .54f * Sin(t * 13);
-            Animal.Paw(i, curl * tuck + swim * paddle + reach * Sin(Pi * up));
-        }
-        Animal.Tail(new(.19f - .64f * Sin(Pi * slide) + .38f * swim * Sin(9 * t - 1.2f), .17f * Sin(4 * t), 0));
-        Animal.Head(new(.12f - 1.43f * curl, .24f * Sin(t * 3), 0));
-        if (down > .78f && spray == null) Splash(Animal.Body.Position with { Y = 0 }, false);
-        if (down >= 1) End();
+        if (t >= OtterMotion.Duration) { End(); return; }
+        var pose = OtterMotion.At(t);
+        float yaw = (float)visits.Route.Yaw;
+        Animal.Body.Position = Point(pose.Along, pose.Height, pose.Side);
+        Animal.Body.Rotation = new(pose.Pitch, -yaw + Pi * (1 - pose.Turn), pose.Roll);
+        Animal.Otter(pose, cloud);
+        var bow = Animal.Body.ToGlobal(new Vector3(0, .08f, -.24f));
+        wakes[0] = new(bow.X, bow.Z, .54f, pose.Wake);
+        var course = new Vector2(Sin(yaw), -Cos(yaw));
+        view.AnimalWakes(pose.Wake <= 0 ? Vector2.Zero : t < OtterMotion.Impact ? -course : course, wakes);
+        if (t >= OtterMotion.Impact && spray == null)
+            Splash(Point(pose.Along + .33f, 0, pose.Side), false);
     }
 
     private void Splash(Vector3 at, bool slap)
