@@ -6,7 +6,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
     private readonly Encounters visits = new(new System.Random(), ProjectSettings.GlobalizePath("user://last-encounter.txt"));
     private EncounterModel[] family = [];
     private EncounterModel Animal => family[0];
-    private readonly Vector3[] wakes = new Vector3[3];
+    private readonly Vector4[] wakes = new Vector4[3];
     private Node3D? spray;
     private float age, splashAge, retreat;
     public bool Finished => visits.Finished;
@@ -91,7 +91,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
                 {
                     float d = t * 1.28f - (i == 0 ? 0 : i == 1 ? 2.65f : 4.52f);
                     var bear = family[i];
-                    wakes[i] = Vector3.Zero;
+                    wakes[i] = Vector4.Zero;
                     bear.Body.Visible = d >= 0 && d < 49;
                     if (!bear.Body.Visible) continue;
                     bear.Fade(d, 49);
@@ -122,8 +122,8 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
                 var pose = BeaverMotion.At(t);
                 body.Position = Point(pose.Along, pose.Height);
                 body.Rotation = new(pose.Pitch, -(float)visits.Route.Yaw, pose.Roll);
-                Animal.Beaver(pose, (float)weather.Cloud);
-                wakes[0] = Wake(Animal, pose.Wake);
+                Animal.Beaver(pose, (float)weather.Cloud, view.Contours);
+                wakes[0] = Wake(Animal, .84f, pose.Wake);
                 if (t >= BeaverMotion.Impact && spray == null) Splash(Point(BeaverMotion.SplashAlong), true);
                 body.Visible = t < 6.6f;
                 if (t > 7) End();
@@ -149,8 +149,8 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         }
     }
 
-    private static Vector3 Wake(EncounterModel model, float scale) =>
-        new(model.HeadPosition.X, model.HeadPosition.Z, scale);
+    private static Vector4 Wake(EncounterModel model, float scale, float strength = 1) =>
+        new(model.HeadPosition.X, model.HeadPosition.Z, scale, strength);
 
     private static bool Near(Walker p, Vector3 v, float limit) => double.Hypot(p.X - v.X, p.Z - v.Z) < limit;
 
@@ -247,7 +247,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         for (int i = 0; i < 3; i++)
         {
             var crest = Point(4.8f + 1.3f * t + (1 - i) * 3);
-            wakes[i] = new(crest.X, crest.Z, lift * .86f);
+            wakes[i] = new(crest.X, crest.Z, lift * .86f, 1);
         }
     }
 

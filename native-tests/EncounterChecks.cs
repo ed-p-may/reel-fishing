@@ -17,20 +17,26 @@ internal static class EncounterChecks
 
     private static void BeaverCrossing()
     {
-        // Rest distances from Spine to Tail, Paddle and the end of the blade.
+        // Lower edge at the last blade section, including its 4 mm half-thickness.
         static float Tip(BeaverMotion p) => p.Height - .255f * MathF.Sin(p.Pitch)
             - .18f * MathF.Sin(p.Pitch + p.TailPitch)
-            - .257f * MathF.Sin(p.Pitch + p.TailPitch + p.PaddlePitch);
+            - .257f * MathF.Sin(p.Pitch + p.TailPitch + p.PaddlePitch)
+            - .004f * MathF.Cos(p.Pitch + p.TailPitch + p.PaddlePitch);
 
         var entry = BeaverMotion.At(0);
-        if (entry.Height > -.32f || entry.Pitch <= 0 || entry.Wake != 0)
+        if (entry.Height > -.32f || entry.Pitch <= 0 || entry.Wake != 0 || entry.Visibility != 0)
             throw new InvalidDataException("Beaver should surface nose first before leaving a wake");
         var lift = BeaverMotion.At(5.75f);
         var top = BeaverMotion.At(5.86f);
         var hit = BeaverMotion.At(BeaverMotion.Impact);
         if (lift.PaddlePitch < .5f || top.PaddlePitch > .1f || Tip(top) < .29f ||
-            MathF.Abs(Tip(hit)) > .04f || MathF.Abs(hit.Along - BeaverMotion.SplashAlong - .52f) > .01f)
+            Tip(hit) is < -.006f or > 0 || MathF.Abs(hit.Along - BeaverMotion.SplashAlong - .52f) > .01f)
             throw new InvalidDataException("Paddle must trail, extend and strike at the waterline");
+        if (BeaverMotion.At(.22f).Visibility is <= 0 or >= 1 || top.Visibility != 1 ||
+            BeaverMotion.At(6.45f).Visibility is <= 0 or >= 1 || BeaverMotion.At(6.6f).Visibility != 0)
+            throw new InvalidDataException("Contour view should reveal and hide the submerged beaver gradually");
+        if (top.Wake != 1 || BeaverMotion.At(6.08f).Wake is < .49f or > .51f)
+            throw new InvalidDataException("The wake should fade through the dive");
 
         foreach (int hz in new[] { 30, 60, 144 })
         {
@@ -49,6 +55,8 @@ internal static class EncounterChecks
                         MathF.Abs(p.LeftKick + p.RightKick + 1.88f) > .001f)
                         throw new InvalidDataException("Glide must stay low with alternating kicks");
                 }
+                if (t >= BeaverMotion.Impact && Tip(p) > 0)
+                    throw new InvalidDataException("Paddle tip rebounded out of the water after impact");
                 if (t > 6.5f && (Tip(p) > -.18f || p.Wake != 0))
                     throw new InvalidDataException("Dive must clear the surface and release the wake");
             }

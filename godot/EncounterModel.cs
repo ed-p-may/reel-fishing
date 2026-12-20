@@ -146,9 +146,10 @@ internal sealed class EncounterModel
     public void Head(Vector3 angles) => Rotate(head, angles);
     public void Tail(Vector3 angles) => Rotate(tail, angles);
 
-    public void Beaver(BeaverMotion pose, float cloud)
+    public void Beaver(BeaverMotion pose, float cloud, bool contours)
     {
         beaverCoat!.SetShaderParameter("cloud_cover", cloud);
+        beaverCoat.SetShaderParameter("coverage", contours ? pose.Visibility : 1f);
         Head(new(pose.HeadPitch, pose.HeadYaw, 0));
         Tail(new(pose.TailPitch, pose.TailYaw, 0));
         Rotate(paddle, new(pose.PaddlePitch, 0, 0));

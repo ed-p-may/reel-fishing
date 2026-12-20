@@ -57,7 +57,7 @@ uniform float runoff;
 uniform vec3 mouthA;
 uniform vec3 mouthB;
 uniform vec2 hit;
-uniform vec3 animal_wakes[3];
+uniform vec4 animal_wakes[3]; // xz position, spatial scale, strength
 uniform vec2 animal_course;
 uniform vec4 swell;
 uniform vec4 passing_body;
@@ -155,8 +155,8 @@ void fragment(){
  }
  if(dot(animal_course,animal_course)>.5){
   for(int i=0;i<3;i++){
-   vec3 animal=animal_wakes[i];
-   if(animal.z<=0.) continue;
+   vec4 animal=animal_wakes[i];
+   if(animal.z<=0. || animal.w<=0.) continue;
    vec2 delta=(animal.xy-p)/animal.z;
    float along=dot(delta,animal_course);
    if(along<0. || along>2.4) continue;
@@ -164,7 +164,7 @@ void fragment(){
    float span=dot(side,delta);
    float edge=abs(span)-.18-.32*along;
    if(abs(edge)>.35) continue;
-   float crest=exp(-abs(edge)*11.)*smoothstep(0.,.25,along)*(1.-smoothstep(.25,2.4,along));
+   float crest=animal.w*exp(-abs(edge)*11.)*smoothstep(0.,.25,along)*(1.-smoothstep(.25,2.4,along));
    slope+=side*sign(span)*crest*.24*cos(edge*22.);
    foam+=crest*(.22+.38*value_noise(p*11.-time*2.));
   }

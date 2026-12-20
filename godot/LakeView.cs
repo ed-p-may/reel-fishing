@@ -229,7 +229,7 @@ public sealed class LakeView
         water.SetShaderParameter("passing_strength", strength);
     }
 
-    internal void AnimalWakes(Vector2 course,Vector3[] wakes)
+    internal void AnimalWakes(Vector2 course,Vector4[] wakes)
     {
         water.SetShaderParameter("animal_course",course);
         water.SetShaderParameter("animal_wakes",wakes);

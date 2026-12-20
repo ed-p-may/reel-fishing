@@ -5,6 +5,7 @@ uniform sampler2D coat : source_color, filter_linear_mipmap;
 // Linear masks, mirrored across the spine. Keep these out of the sRGB transform.
 uniform sampler2D fur : filter_linear_mipmap, repeat_disable;
 uniform float cloud_cover;
+uniform float coverage = 1.0;
 varying float height;
 varying vec3 locks;
 varying float skin;
@@ -29,6 +30,11 @@ float scales(vec2 uv) {
 }
 
 void fragment() {
+    // Contour mode exposes the submerged entry and exit. Dither to keep opaque depth sorting.
+    if (coverage < 1.0) {
+        float threshold = fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584))));
+        if (threshold >= coverage) discard;
+    }
     // Undo the generator's 0.8% gutter on each side of a half-size atlas tile.
     vec2 flow = vec2(UV.y - 0.004, 2.0 * abs(UV.x - 0.25)) / 0.492;
     locks = texture(fur, flow).rgb * skin;
