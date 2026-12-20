@@ -9,6 +9,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_parts import ball, group, loft, mesh, path, rod  # noqa: E402
+from raccoon import raccoon  # noqa: E402
 
 INK, CREAM, DARK = "16151b", "fff0cb", "433730"
 joints = []
@@ -92,41 +93,21 @@ def insect(monarch):
                 for x, y in points[1:-1]:
                     rod(INK, (*center, z), (x, y, z), 0.00062, 6)
 
-
-def mammal(raccoon):
-    name = "Raccoon" if raccoon else "Otter"
-    coat = "766a5f" if raccoon else "63472e"
+def otter():
+    name = "Otter"
+    coat = "63472e"
     joint(name)
-    if raccoon:
-        # Hind paws at the origin, shoulders below the stern. Arms pivot to
-        # follow the rail while the feet stay on the bank.
-        ball(coat, 0, 0, 0.167, 0.142, 0.145, 0.176, "Haunch", 20)
-        ball(coat, 0, 0.073, 0.324, 0.126, 0.137, 0.216, "Back", 20)
-        ball("a69b84", 0, 0.173, 0.324, 0.094, 0.054, 0.164, "Bib", 16)
-        for s in (-1, 1):
-            joint("FootL" if s < 0 else "FootR", (s * 0.088, 0, 0.114))
-            rod(coat, (s * 0.088, 0, 0.114), (s * 0.088, 0.024, 0.032), 0.042, 12)
-            ball(DARK, s * 0.088, 0.046, 0.033, 0.046, 0.089, 0.033, "Hind foot")
-        y, z = 0.184, 0.535
-    else:
-        ball(coat, 0, -0.165, -0.134, 0.115, 0.252, 0.121, "Body", 20)
-        ball(coat, 0, -0.042, -0.053, 0.086, 0.118, 0.12, "Neck", 18)
-        for s in (-1, 1):
-            ball(DARK, s * 0.089, 0.017, -0.147, 0.038, 0.083, 0.029, "Paw")
-        y, z = 0, 0.019
+    ball(coat, 0, -0.165, -0.134, 0.115, 0.252, 0.121, "Body", 20)
+    ball(coat, 0, -0.042, -0.053, 0.086, 0.118, 0.12, "Neck", 18)
+    for s in (-1, 1):
+        ball(DARK, s * 0.089, 0.017, -0.147, 0.038, 0.083, 0.029, "Paw")
+    y, z = 0, 0.019
     joint(name + "Head", (0, y, z))
     ball(coat, 0, y, z, 0.102, 0.099, 0.096, "Crown", 24)
     ball("b39b77", 0, y + 0.042, z - 0.039, 0.087, 0.069, 0.058, "Chin", 18)
     for s in (-1, 1):
-        if raccoon:
-            for c, dy, r in [(CREAM, 0, 0.043), (DARK, 0.009, 0.03)]:
-                ball(c, s * 0.077, y - 0.017 + dy, z + 0.075, r, 0.023, r * 1.2, "Ear", 14)
-            ball(CREAM, s * 0.059, y + 0.064, z, 0.062, 0.04, 0.06, "Cheek")
-            ball("272223", s * 0.055, y + 0.091, z + 0.008, 0.057, 0.025, 0.032, "Mask", 18)
-            ball(CREAM, s * 0.043, y + 0.081, z + 0.045, 0.044, 0.013, 0.012, "Brow")
-        else:
-            ball(coat, s * 0.089, y - 0.024, z + 0.047, 0.021, 0.019, 0.026, "Ear")
-        eye(s * 0.046, y + (0.114 if raccoon else 0.081), z + 0.018, 0.0115)
+        ball(coat, s * 0.089, y - 0.024, z + 0.047, 0.021, 0.019, 0.026, "Ear")
+        eye(s * 0.046, y + 0.081, z + 0.018, 0.0115)
         ball("e6d3b1", s * 0.022, y + 0.112, z - 0.017, 0.036, 0.038, 0.026, "Muzzle", 16)
         for i in range(5):
             path(
@@ -139,21 +120,8 @@ def mammal(raccoon):
                 0.00095,
             )
     ball(INK, 0, y + 0.146, z + 0.001, 0.026, 0.015, 0.017, "Nose", 16)
-    joint(name + "Tail", (0, -0.098, 0.146 if raccoon else -0.16))
-    if raccoon:
-        for i in range(9):
-            r = 0.059 - 0.003 * i
-            ball(
-                INK if i % 2 == 0 else "ae9c7e", 0, -0.102 - 0.043 * i, 0.144 - 0.012 * i, r, 0.055, r, "Band", 14
-            )
-        for s in (-1, 1):
-            joint("PawL" if s < 0 else "PawR", (s * 0.089, 0.133, 0.405))
-            rod(coat, (s * 0.089, 0.133, 0.405), (s * 0.089, 0.304, 0.479), 0.037, 12)
-            ball(DARK, s * 0.089, 0.324, 0.486, 0.04, 0.055, 0.024, "Front paw")
-            for j in range(-2, 3):
-                rod(INK, (s * 0.089 + j * 0.012, 0.351, 0.48), (s * 0.089 + j * 0.012, 0.38, 0.466), 0.005)
-    else:
-        rod(coat, (0, -0.31, -0.15), (0, -0.57, -0.21), 0.043, 12)
+    joint("OtterTail", (0, -0.098, -0.16))
+    rod(coat, (0, -0.31, -0.15), (0, -0.57, -0.21), 0.043, 12)
 
 
 def minnow():
@@ -298,9 +266,16 @@ def export():
         else:
             obj.parent = model
         models[obj] = pivot
+    # Keep the skinned visitor beneath its own root in the shared library.
+    body = bpy.data.objects["Raccoon"]
+    rig = raccoon().build(bpy.data.materials.new("Silver Birch"))
+    rig.parent = body
     bpy.ops.wm.save_as_mainfile(filepath=str(root / "assets/Wildlife.blend"), compress=True)
     finish = bpy.data.materials.new("Plumage")
     for obj, pivot in models.items():
+        if obj == body:
+            obj.location = pivot
+            continue
         bpy.ops.object.select_all(action="DESELECT")
         parts = [p for p in obj.children if p.type == "MESH"]
         for part in parts:
@@ -333,8 +308,8 @@ if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     insect(True)
-    mammal(True)
-    mammal(False)
+    joint("Raccoon")
+    otter()
     minnow()
     chickadee()
     insect(False)

@@ -22,6 +22,7 @@
     <Compile Include="../godot/BeaverMotion.cs" />
     <Compile Include="../godot/BearMotion.cs" />
     <Compile Include="../godot/SnapperMotion.cs" />
+    <Compile Include="../godot/RaccoonMotion.cs" />
     <Compile Include="../godot/OtterMotion.cs" />
     <Compile Include="../godot/MooseMotion.cs" />
     <Compile Include="../godot/EagleMotion.cs" />
