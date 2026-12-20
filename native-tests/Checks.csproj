@@ -21,6 +21,7 @@
     <Compile Include="../godot/Encounters.cs" />
     <Compile Include="../godot/BeaverMotion.cs" />
     <Compile Include="../godot/MooseMotion.cs" />
+    <Compile Include="../godot/EagleMotion.cs" />
     <Compile Include="../godot/Discoveries.cs" />
     <Compile Include="../godot/Rowboat.cs" />
     <Compile Include="../godot/BoardingPath.cs" />

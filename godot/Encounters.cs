@@ -16,6 +16,7 @@ internal sealed class Encounters(Random random, string history)
     public Encounter Kind { get; private set; }
     public Dock Route { get; private set; }
     public bool Finished => ended || (!mystery && !ordinary);
+    public bool OrdinaryVisit => ordinary && !mystery;
 
     public void End()
     {

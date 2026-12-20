@@ -130,10 +130,51 @@ internal static class EncounterChecks
         }
     }
 
+    private static void EagleFlight()
+    {
+        // Rest offsets in eagle(): hip below spine, fish forward of hip.
+        static float FishHeight(EagleMotion p) => p.Height - .08f * MathF.Cos(p.Pitch)
+            + .13f * MathF.Sin(p.Pitch + p.Legs) - .224f * MathF.Cos(p.Pitch + p.Legs);
+
+        var reach = EagleMotion.At(3.86f);
+        var hit = EagleMotion.At(EagleMotion.Pickup);
+        var lift = EagleMotion.At(4.29f);
+        float contact = hit.Along + .08f * MathF.Sin(hit.Pitch)
+            + .13f * MathF.Cos(hit.Pitch + hit.Legs) + .224f * MathF.Sin(hit.Pitch + hit.Legs);
+        if (reach.Carrying || reach.Open < .45f || reach.Legs < .48f || !hit.Carrying ||
+            MathF.Abs(contact - EagleMotion.SplashAlong) > .02f || FishHeight(hit) is < -.08f or > 0 ||
+            FishHeight(lift) < .05f || lift.Open != 0 || lift.Shoulder < .56f || EagleMotion.At(5).Legs > -.9f)
+            throw new InvalidDataException("Eagle must reach, grip at the ripple, lift the fish and tuck its legs");
+
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            int beats = 0, pickups = 0, exits = 0;
+            var previous = EagleMotion.At(0);
+            for (int i = 1; i <= EagleMotion.Duration * hz; i++)
+            {
+                float t = (float)i / hz;
+                var p = EagleMotion.At(t);
+                if (p.Carrying && !previous.Carrying) pickups++;
+                if (p.Carrying && FishHeight(p) > 0 && FishHeight(previous) <= 0) exits++;
+                if (p.Shoulder < 0 && previous.Shoulder >= 0) beats++;
+                // Conservative lower edge of the long primary at mid chord.
+                float tip = p.Height + .05f + .49f * MathF.Sin(p.Shoulder)
+                    + .59f * MathF.Sin(p.Shoulder + p.Wrist);
+                if (tip < .02f || p.Along <= previous.Along || p.Carrying != (t >= 4) ||
+                    MathF.Abs(p.Shoulder - previous.Shoulder) > 13f / hz)
+                    throw new InvalidDataException($"Check eagle flight continuity and wing clearance at {t}s");
+                previous = p;
+            }
+            if (pickups != 1 || exits != 1 || beats < 5 || previous.Along != 45)
+                throw new InvalidDataException("Expected one pickup, a clean lift and powered departure");
+        }
+    }
+
     public static void Run(Lake lake)
     {
         BeaverCrossing();
         MooseFeeding(lake);
+        EagleFlight();
         static void Check(bool valid, string why)
         {
             if (!valid) throw new InvalidDataException(why);
@@ -163,6 +204,9 @@ internal static class EncounterChecks
         try
         {
             Check(new Encounters(new Rolls(miss: true), history).Finished, "Quiet outing");
+            Check(!new Encounters(new Rolls(mystery: true), history).OrdinaryVisit &&
+                !new Encounters(new Rolls(miss: true), history).OrdinaryVisit,
+                "Quiet and mystery outings must skip the eagle shader");
             long morning = new DateTimeOffset(2026, 7, 14, 8, 0, 0, TimeSpan.FromHours(-4)).ToUnixTimeSeconds();
             Encounters Secret(double yaw, long when, double wind = 2)
             {
@@ -218,7 +262,7 @@ internal static class EncounterChecks
             dockVisit.End();
             Check(dockVisit.Finished, "No reroll after exit");
             player.Ride(0, 0, 0);
-            Check(Try(choice: 1).Kind == Encounter.Eagle, "Open flight");
+            Check(Try(choice: 1) is { Kind: Encounter.Eagle, OrdinaryVisit: true }, "Open flight");
             Check(Try().Kind == Encounter.Duck, "Open drift");
             Check(Try().Finished && Try(now: 1172800).Kind == Encounter.Duck, "48-hour cooldown");
             Check(Encounters.Reach(1.5, .5, true, false, false, false) &&
