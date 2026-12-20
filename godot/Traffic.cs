@@ -61,13 +61,38 @@ public sealed class Traffic(int? seed = null)
         return new(x, .016 * Sin(time * 4 + index), z, -.64 + PI / 2 * Tanh(6 * Cos(phase)));
     }
 
-    public static VisitorPose Goose(int index, double time)
+    internal readonly record struct Flight(VisitorPose Body, float Stroke, float Wrist, float Sweep, float Heave);
+
+    public static VisitorPose Goose(int index, double time) => GooseFlight(index, time).Body;
+
+    internal static Flight GooseFlight(int index, double time)
     {
-        const double launchX = -480, launchZ = -745;
-        double phase = time * .029 + index * .033;
-        return new(launchX + 98 + 70 * Cos(phase), 14 + index % 4 * 1.1 + .12 * Sin(2 * time + index),
-            launchZ + 58 + 54 * Sin(phase) + index * 2, Atan2(70 * Sin(phase), -54 * Cos(phase)),
-            .097 * Sin(phase));
+        // Two staggered files behind the leader. Offset the ellipse as well
+        // as the time along it so the formation turns with the flight path.
+        int rank = (index + 1) / 2;
+        int side = index % 2 == 0 ? 1 : -1;
+        double offset = side * rank * 2.55;
+        double a = 70 + offset, b = 54 + offset;
+        const double rate = .20;
+        double angle = time * rate - rank * (side > 0 ? .086 : .087);
+        double dx = -a * Sin(angle), dz = b * Cos(angle);
+        double speed = rate * double.Hypot(dx, dz);
+        // Show only a shallow body roll as the flock steers through the turn.
+        double bank = -.18 * Atan(rate * rate * rate * a * b / (9.81 * speed));
+
+        // Around 3.8 beats/s, easing into a short glide every few seconds.
+        // Keep the clock running through the glide so neighbours drift apart.
+        double phase = Tau * (3.8 + .074 * Sin(2.7 * index)) * time + 2.35 * index + .22 * Sin(1.6 * time + index);
+        double rest = Clamp((Cos(time * 1.13 + index * .87 + 1.1) - .82) / .17, 0, 1);
+        double power = 1 - rest * rest * (3 - 2 * rest);
+        double beat = Cos(phase), recovery = Max(0, -Sin(phase));
+        double stroke = .07 + power * (.07 + .56 * beat);
+        double wrist = -.09 + power * (.21 * Sin(phase) - .59 * recovery * recovery);
+        double sweep = .05 + power * .42 * recovery * recovery;
+        double heave = -.022 * power * beat;
+        double height = 14.14 + .24 * rank + .21 * Sin(angle * 2 + index * 1.3) + heave;
+        var body = new VisitorPose(-382 + a * Cos(angle), height, -687 + b * Sin(angle), Atan2(-dx, -dz), bank);
+        return new(body, (float)stroke, (float)wrist, (float)sweep, (float)heave);
     }
 
     public BoatVisitor? Tick(VisitorConditions conditions, double dt, double time,

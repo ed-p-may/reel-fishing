@@ -11,7 +11,10 @@ public sealed class Visitors
     private readonly Traffic traffic = new();
     private readonly Dictionary<VisitorCraft, VisitorModel> fleet = new();
     private readonly (Node3D Body, Node3D Left, Node3D Right)[] bathers = new (Node3D, Node3D, Node3D)[3];
-    private readonly (Node3D Body, MeshInstance3D Left, MeshInstance3D Right)[] geese = new (Node3D, MeshInstance3D, MeshInstance3D)[Traffic.FlockSize];
+    private readonly MeshInstance3D[] geese = new MeshInstance3D[Traffic.FlockSize];
+    private readonly ShaderMaterial plumage = new() { Shader = GD.Load<Shader>("res://Goose.gdshader")
+        ?? throw new System.IO.InvalidDataException("Include Goose.gdshader in the game pack") };
+    private static readonly StringName FlightPose = "flight_pose";
     private readonly Node3D root, rope, bathing, flock;
     private VisitorConditions conditions;
     private double time;
@@ -42,25 +45,14 @@ public sealed class Visitors
                 Ball(body, 0xb78060, new(.24f, 0, 0), new(.204f, .06f, .06f)));
         }
 
-        var prototype = Group(flock, "Goose 1");
-        Ball(prototype, 0x52483e, Vector3.Zero, new(.155f, .14f, .414f));
-        Tube(prototype, Black, new(0, 0, -.25f), new(0, .16f, -.61f), .087f, .051f);
-        Ball(prototype, Black, new(0, .16f, -.65f), new(.078f, .077f, .15f));
-        Ball(prototype, 0xf4eee1, new(0, .128f, -.64f), new(.081f, .041f, .05f));
-        Ball(prototype, 0xefe7d3, new(0, -.053f, .19f), new(.14f, .09f, .244f));
-        Ball(prototype, Black, new(0, .005f, .365f), new(.123f, .039f, .146f));
-        Ball(prototype, 0x242125, new(0, .149f, -.786f), new(.045f, .026f, .067f));
-        MergeBird(prototype);
-        var left = Wing(prototype, -1);
-        var right = Wing(prototype, 1);
-        geese[0] = (prototype, left, right);
-        for (int i = 1; i < geese.Length; i++)
+        var goose = GooseMesh.Build();
+        for (int i = 0; i < geese.Length; i++)
         {
-            var bird = (Node3D)prototype.Duplicate();
-            bird.Name = "Goose " + (i + 1);
-            flock.AddChild(bird);
-            geese[i] = (bird, bird.GetNode<MeshInstance3D>("Left wing"),
-                bird.GetNode<MeshInstance3D>("Right wing"));
+            geese[i] = new MeshInstance3D {
+                Name = "Goose " + (i + 1), Mesh = goose, MaterialOverride = plumage, Layers = BirdsLayer,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            };
+            flock.AddChild(geese[i]);
         }
         rope.Hide();
         bathing.Hide();
@@ -73,6 +65,7 @@ public sealed class Visitors
         rope.Visible = conditions.Summer;
         bathing.Visible = conditions.Bathing;
         flock.Visible = conditions.Geese;
+        plumage.SetShaderParameter("cloud_cover", (float)weather.Cloud);
     }
 
     public void Frame(double delta, Vector3 viewer)
@@ -112,16 +105,10 @@ public sealed class Visitors
         float closest = float.PositiveInfinity;
         for (int i = 0; i < geese.Length; i++)
         {
-            var (body, left, right) = geese[i];
-            Place(body, Traffic.Goose(i, time));
-            // The wrist trails the shoulder on recovery, opening again for the power stroke.
-            double phase = time * 5 + i;
-            float stroke = .09f + .57f * (float)Math.Sin(phase);
-            float fold = Mathf.SmoothStep(-.45f, 1, (float)Math.Cos(phase - .24));
-            left.Rotation = new(0, 0, -stroke);
-            right.Rotation = new(0, 0, stroke);
-            left.SetBlendShapeValue(0, fold);
-            right.SetBlendShapeValue(0, fold);
+            var body = geese[i];
+            var flight = Traffic.GooseFlight(i, time);
+            Place(body, flight.Body);
+            body.SetInstanceShaderParameter(FlightPose, new Vector4(flight.Stroke, flight.Wrist, flight.Sweep, flight.Heave));
             float distance = body.Position.DistanceSquaredTo(viewer);
             if (distance < closest)
             {
@@ -184,122 +171,6 @@ public sealed class Visitors
         foreach (var point in line) mesh.SurfaceAddVertex(point);
         mesh.SurfaceEnd();
         Part(rope, mesh, 0xeedfc8, Vector3.Zero);
-    }
-
-    private static MeshInstance3D Wing(Node3D body, int side)
-    {
-        var wing = new MeshInstance3D {
-            Name = side < 0 ? "Left wing" : "Right wing", Mesh = FlightFeathers(side), Layers = BirdsLayer,
-            Position = new(side * .084f, .046f, -.05f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-        };
-        body.AddChild(wing);
-        return wing;
-    }
-
-    // One mesh per side shared by the flock. Each strip runs from the leading edge to
-    // the trailing edge. Overlap the primary roots under the wrist coverts.
-    private static ArrayMesh FlightFeathers(int side)
-    {
-        using var tool = new SurfaceTool();
-        tool.Begin(Mesh.PrimitiveType.Triangles);
-        int count = 0;
-        void Section(float x, float front, float back, float height, float arch, bool first, Color tint)
-        {
-            for (int i = 0; i <= 4; i++)
-            {
-                float u = side > 0 ? i * .25f : 1 - i * .25f;
-                tool.SetColor(tint.Darkened(.28f * u));
-                tool.AddVertex(new(side * x, height + arch * 4 * u * (1 - u), Mathf.Lerp(front, back, u)));
-                if (!first && i > 0)
-                {
-                    tool.AddIndex(count - 6); tool.AddIndex(count - 1); tool.AddIndex(count);
-                    tool.AddIndex(count - 6); tool.AddIndex(count); tool.AddIndex(count - 5);
-                }
-                count++;
-            }
-        }
-        var brown = new Color("594f43");
-        Section(-.04f, -.128f, .204f, 0, .034f, true, brown);
-        Section(.16f, -.102f, .248f, .015f, .034f, false, brown);
-        Section(.34f, -.116f, .244f, .028f, .032f, false, brown);
-        Section(.51f, -.158f, .229f, .036f, .026f, false, new("51483f"));
-        Section(.64f, -.146f, .224f, .029f, .019f, false, new("453f39"));
-        Section(.76f, -.116f, .213f, .007f, .012f, false, new("373432"));
-        Section(.87f, -.072f, .18f, -.012f, .007f, false, new("312f2e"));
-        Section(.97f, -.016f, .109f, -.026f, .004f, false, new("2b292a"));
-        for (int i = 0; i < 8; i++)
-        {
-            float root = -.096f + .04f * i, tip = -.015f + .051f * i - .0023f * i * i;
-            float span = 1.086f - .007f * (i - 1) * (i - 1);
-            float y = -.053f + .006f * i;
-            var feather = new Color(i % 2 == 0 ? "322f2e" : "292829");
-            Section(.63f + .012f * (3 - Math.Abs(i - 3)), root - .031f, root + .031f, .035f, .005f, true, feather);
-            float mid = Mathf.Lerp(root, tip, .64f);
-            Section(Mathf.Lerp(.63f, span, .64f), mid - .036f, mid + .039f, y * .24f, .005f, false, feather);
-            Section(span - .05f, tip - .034f, tip + .019f, y + .009f, .004f, false, feather);
-            Section(span, tip - .009f, tip + .005f, y, .001f, false, feather);
-        }
-        tool.GenerateNormals();
-        using var arrays = tool.CommitToArrays();
-        using var folded = new Godot.Collections.Array();
-        folded.Resize((int)Mesh.ArrayType.Max);
-        var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-        var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
-        var wrist = new Vector3(side * .46f, .035f, 0);
-        for (int i = 0; i < points.Length; i++)
-        {
-            float bend = Mathf.SmoothStep(.35f, .72f, side * points[i].X);
-            var turn = Basis.FromEuler(new Vector3(.19f, -side * .38f, -side * .66f) * bend);
-            points[i] = wrist + turn * (points[i] - wrist);
-            normals[i] = turn * normals[i];
-        }
-        folded[(int)Mesh.ArrayType.Vertex] = points;
-        folded[(int)Mesh.ArrayType.Normal] = normals;
-        var mesh = new ArrayMesh { BlendShapeMode = Mesh.BlendShapeMode.Normalized };
-        mesh.AddBlendShape("Recovery");
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, [folded]);
-        mesh.SurfaceSetMaterial(0, new StandardMaterial3D { VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true, CullMode = BaseMaterial3D.CullModeEnum.Disabled, Roughness = .88f });
-        return mesh;
-    }
-
-    private static void MergeBird(Node3D group)
-    {
-        var positions = new List<Vector3>();
-        var normals = new List<Vector3>();
-        var tint = new List<Color>();
-        var triangles = new List<int>();
-        foreach (var child in group.GetChildren())
-        {
-            if (child is not MeshInstance3D part) continue;
-            using var geometry = part.Mesh.SurfaceGetArrays(0);
-            var normalTransform = part.Transform.Basis.Inverse().Transposed();
-            foreach (int index in geometry[(int)Mesh.ArrayType.Index].AsInt32Array())
-                triangles.Add(index + positions.Count);
-            foreach (var vertex in geometry[(int)Mesh.ArrayType.Vertex].AsVector3Array())
-            {
-                positions.Add(part.Transform * vertex);
-                tint.Add(((StandardMaterial3D)part.MaterialOverride).AlbedoColor);
-            }
-            foreach (var normal in geometry[(int)Mesh.ArrayType.Normal].AsVector3Array())
-                normals.Add((normalTransform * normal).Normalized());
-            group.RemoveChild(part);
-            part.QueueFree();
-        }
-
-        using var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = positions.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
-        arrays[(int)Mesh.ArrayType.Color] = tint.ToArray();
-        arrays[(int)Mesh.ArrayType.Index] = triangles.ToArray();
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        group.AddChild(new MeshInstance3D {
-            Mesh = mesh, Layers = BirdsLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .82f }
-        });
     }
 
     private VisitorModel BuildBoat(VisitorCraft kind)
