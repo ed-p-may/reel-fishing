@@ -71,6 +71,15 @@ internal sealed class EncounterModel
                 throw new System.IO.InvalidDataException("Beaver paddle must follow the tail");
         }
         if (kind is Encounter.Moose or Encounter.Eagle or Encounter.Snapper) detail = Bone("Detail");
+        if (kind == Encounter.Snapper)
+        {
+            neck = Bone("Neck");
+            tip = Bone("Tip");
+            if (skeleton.GetBoneParent(head) != neck || skeleton.GetBoneParent(detail) != head ||
+                skeleton.GetBoneParent(tip) != tail)
+                throw new System.IO.InvalidDataException("Rebuild Snapper.glb with Neck → Head → Detail and Tail → Tip");
+            stifles = [Bone("Bend0"), Bone("Bend1"), Bone("Bend2"), Bone("Bend3")];
+        }
         if (kind == Encounter.Moose)
         {
             neck = Bone("Neck");
@@ -133,13 +142,13 @@ internal sealed class EncounterModel
             material.AlbedoColor = Colors.White;
             material.AlbedoTexture = GD.Load<Texture2D>("res://data/coat.png");
             if (material.AlbedoTexture == null) throw new System.IO.InvalidDataException($"Missing coat texture for {kind}");
-            if (kind is Encounter.Beaver or Encounter.Moose or Encounter.Eagle or Encounter.Otter or Encounter.Bears)
+            if (kind is Encounter.Beaver or Encounter.Moose or Encounter.Eagle or Encounter.Otter or Encounter.Bears or Encounter.Snapper)
             {
                 var shader = preparedShader ?? GD.Load<Shader>($"res://{kind}.gdshader")
                     ?? throw new System.IO.InvalidDataException($"Missing {kind} shader");
                 coat = new ShaderMaterial { Shader = shader };
                 coat.SetShaderParameter("coat", material.AlbedoTexture);
-                if (kind != Encounter.Eagle)
+                if (kind is not (Encounter.Eagle or Encounter.Snapper))
                 {
                     var mask = kind.ToString().ToLowerInvariant() + "-fur.svg";
                     var fur = GD.Load<Texture2D>($"res://data/{mask}")
@@ -148,6 +157,7 @@ internal sealed class EncounterModel
                 }
                 skin.MaterialOverride = coat;
             }
+            if (kind == Encounter.Snapper) skin.Layers = 2;
             if (kind == Encounter.Shadow)
             {
                 skin.Layers = 2;
@@ -181,7 +191,7 @@ internal sealed class EncounterModel
                 using var arrays = skin.Mesh.SurfaceGetArrays(0);
                 if (arrays[(int)Mesh.ArrayType.Color].AsColorArray().Length != arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length)
                     throw new System.IO.InvalidDataException($"Missing coat pigment on {kind}");
-                if (kind is Encounter.Beaver or Encounter.Moose or Encounter.Eagle or Encounter.Otter or Encounter.Bears)
+                if (kind is Encounter.Beaver or Encounter.Moose or Encounter.Eagle or Encounter.Otter or Encounter.Bears or Encounter.Snapper)
                 {
                     var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
                     if (!System.Array.Exists(uv, p => p.Y < .5f && p.X < .5f))
@@ -203,6 +213,30 @@ internal sealed class EncounterModel
     public Vector3 HeadPosition => Body.ToGlobal(skeleton.GetBoneRest(head).Origin);
     public void Head(Vector3 angles) => Rotate(head, angles);
     public void Tail(Vector3 angles) => Rotate(tail, angles);
+
+    public void Snapper(Lake lake, Dock route, SnapperMotion pose, float cloud)
+    {
+        coat!.SetShaderParameter("cloud_cover", cloud);
+        coat.SetShaderParameter("coverage", pose.Visibility);
+        Rotate(neck, new(pose.Neck, .57f * pose.Look, -.55f * pose.Roll));
+        Head(new(pose.Nod, .43f * pose.Look, -.45f * pose.Roll));
+        skeleton.SetBonePoseScale(detail, new(1, pose.Eye, 1));
+        Tail(new(pose.TailPitch, pose.Sweep, 0));
+        Rotate(tip, new(pose.TipPitch, pose.Curl, 0));
+        var level = Basis.FromEuler(new Vector3(pose.Pitch, 0, pose.Roll)).Transposed();
+        for (int i = 0; i < feet.Length; i++)
+        {
+            var pad = pose.Step(lake, route, i);
+            var target = level * new Vector3(pad.Side, pad.Height - pose.Height, pose.Along - pad.Along);
+            Step(i, target);
+            var sole = new Basis(Vector3.Right, pad.Pitch) * new Basis(Vector3.Back, pad.Bank);
+            skeleton.SetBonePoseRotation(feet[i], (level * sole).GetRotationQuaternion());
+            var delta = target - FootRest(i);
+            int bend = stifles[i];
+            skeleton.SetBonePosePosition(bend, skeleton.GetBoneRest(bend).Origin +
+                new Vector3(.54f * delta.X, .52f * delta.Y, .62f * delta.Z + (i < 2 ? .037f : -.043f) * pad.Lift));
+        }
+    }
 
     public Vector3 Bear(Lake lake, BearMotion pose, float cloud)
     {

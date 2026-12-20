@@ -1522,234 +1522,230 @@ def eagle():
 
 
 def carapace(c):
-    """Connected dome with three knobby keels, scute seams and a toothed rear rim."""
-    count = 96
+    """Low dome with a scalloped lip. Planar UVs keep the plates continuous over the crown."""
+    count = 144
     start = len(c.points)
-    rings = 25
-
-    def surface(a, r):
-        x, y = cos(a) * r, sin(a) * r
-        rim = max(0, (r - 0.81) / 0.19)
-        tooth = max(0, -y) * rim * (0.5 + 0.5 * cos(24 * a))
-        ridge = sum(max(0, 1 - abs(x - d) * 13) for d in (-0.44, 0, 0.44))
-        wave = (0.5 + 0.5 * cos(19 * y)) * (1 - r * 0.56)
-        h = 0.069 + 0.284 * max(0, 1 - r * r) ** 0.69 + 0.068 * ridge * wave - 0.038 * tooth
-        return Vector((x * 0.519 * (1 - 0.13 * y), y * 0.651 - 0.056 - 0.048 * tooth, h))
-
-    for i in range(rings):
-        r = min(1, 0.008 + i / 22)
+    radii = [0.006] + [i / 18 for i in range(1, 17)] + [0.93, 0.97, 0.995, 1, 0.974, 0.78]
+    coords = []
+    for i, r in enumerate(radii):
         for j in range(count):
             a = tau * j / count
-            p = surface(a, r)
-            seam = min(abs(r - 0.41), abs(r - 0.74), abs(r - 0.87))
-            if i == 23:
-                p.z -= 0.049
-                p.x *= 0.96
-            elif i == 24:
-                p.z = -0.038
-                p.x *= 0.67
-                p.y *= 0.71
-            else:
-                p.z += c.random.uniform(-0.012, 0.012)
-            tone = 0.58 if seam < 0.017 or (j + i // 9 * 3) % 8 == 0 and r > 0.4 else 1
-            tint = rgb("53462e").lerp(rgb("53552f"), 0.47 + 0.39 * cos(5 * a + 11 * r))
-            c.points.append(p)
-            c.colors.append(tint * tone * c.random.uniform(0.84, 1.1))
+            x, y = cos(a) * r, sin(a) * r
+            lip = max(0, (r - 0.81) / 0.19)
+            scallop = lip * (0.5 - 0.5 * cos(20 * a)) * (0.76 + 0.24 * max(0, -y))
+            keel = sum(max(0, 1 - abs(x - d) * 8) ** 2 for d in (-0.46, 0, 0.46))
+            h = 0.09 + 0.249 * (1 - r * r) ** 0.92 + 0.012 * keel * (1 - r)
+            if i >= len(radii) - 4:
+                h = (0.1, 0.082, 0.058, -0.04)[i - len(radii)]
+            w = 1 + 0.027 * scallop
+            p = (0.527 * x * (1 - 0.1 * y) * w, 0.66 * y * w - 0.079, h - 0.019 * scallop)
+            c.points.append(Vector(p))
+            tint = "514326" if i >= len(radii) - 2 else "97804a" if i >= len(radii) - 4 else "7e6d3a"
+            c.colors.append(rgb(tint))
             c.weights.append({BODY: 1})
-            if i:
-                k = start + (i - 1) * count
+            coords.append((0.25 + 0.24 * x, 0.75 + 0.24 * y))
+        if i:
+            for j in range(count):
+                k = (i - 1) * count
                 m = (j + 1) % count
-                c.faces.append((k + j, k + j + count, k + m + count, k + m))
-                c.uv.append(
-                    [
-                        (0.51 + 0.47 * u / count, 0.01 + 0.47 * v / rings)
-                        for u, v in ((j, i - 1), (j, i), (j + 1, i), (j + 1, i - 1))
-                    ]
-                )
-    for i in (0, rings - 1):
-        c.faces.append(tuple(start + i * count + j for j in range(count)))
-        c.uv.append([(0.6, 0.2)] * count)
-    for _ in range(470):
-        a = c.random.random() * tau
-        r = c.random.uniform(0.1, 1)
-        p = surface(a, r)
-        length = c.random.uniform(0.025, 0.118)
-        c.strand(
-            BODY,
-            c.random.choice(["454c24", "626f30", "595e28", "393918"]),
-            [
-                p - Vector((0, 0, 0.013)),
-                p + Vector((0.004, -length * 0.21, 0.02)),
-                p + Vector((0.015, -length, 0.031 - 0.051 * r)),
-            ],
-            [0.007, 0.005, 0.0001],
-            sides=3,
-        )
+                face = (k + j, k + j + count, k + m + count, k + m)
+                c.faces.append(tuple(start + n for n in face))
+                c.uv.append([coords[n] for n in face])
+    for i in (0, len(radii) - 1):
+        ring = range(i * count, (i + 1) * count)
+        c.faces.append(tuple(start + n for n in ring))
+        c.uv.append([coords[n] for n in ring])
 
 
 def snapper():
     c = Character("Snapper")
-    c.joint(HEAD, (0, 0.367, 0.007))
-    c.joint(DETAIL, (0, 0.805, 0.10), HEAD)
+    neck = c.joint("Neck", (0, 0.337, 0.013))
+    c.joint(HEAD, (0, 0.649, 0.055), neck)
+    c.joint(DETAIL, (0, 0.82, 0.131), HEAD)
     c.joint(TAIL, (0, -0.507, 0))
+    tip = c.joint("Tip", (0, -0.966, -0.117), TAIL)
     carapace(c)
     c.loft(
         BODY,
-        "635334",
+        "58452d",
         [
-            (0, -0.577, 0.011, 0.14, 0.092),
-            (0, -0.33, 0.003, 0.378, 0.153),
-            (0, 0.12, -0.019, 0.421, 0.15),
-            (0, 0.396, 0, 0.32, 0.14),
-            (0, 0.535, 0.018, 0.157, 0.117),
+            (0, -0.625, 0.012, 0.09, 0.06),
+            (0, -0.39, 0, 0.35, 0.144),
+            (0, 0.033, -0.012, 0.45, 0.157),
+            (0, 0.39, 0, 0.33, 0.14),
+            (0, 0.54, 0.012, 0.135, 0.107),
         ],
         tile=1,
-        rough=0.046,
+        sides=24,
     )
-    # Loose neck folds narrow into a heavy hooked jaw.
-    folds = [
-        (
-            0,
-            0.323 + 0.021 * i,
-            0.021 + 0.002 * i,
-            0.183 - i * 0.002 + 0.013 * (i % 2),
-            0.142 + 0.012 * (i % 2),
-        )
-        for i in range(15)
-    ]
+
+    def throat(p):
+        if p.y < 0.55:
+            return blend(neck, (p.y - 0.29) / 0.21)
+        w = min(1, (p.y - 0.55) / 0.121)
+        return {neck: 1 - w, HEAD: w}
+
+    def folds(tint, f, u, v):
+        # Recessed skin between the broad folds stays darker when the neck stretches.
+        shade = min(1, min(abs(13 * f - i) for i in (2, 4, 6)))
+        return tint * (0.69 + 0.31 * shade)
+
+    # Large loose folds, a flat brow and the overhanging tip of the upper bill.
     c.loft(
-        lambda p: blend(HEAD, (p.y - 0.314) / 0.237),
-        "725f40",
-        folds
-        + [
-            (0, 0.66, 0.05, 0.176, 0.141),
-            (0, 0.727, 0.066, 0.174, 0.124),
-            (0, 0.806, 0.072, 0.143, 0.099),
-            (0, 0.894, 0.061, 0.096, 0.076),
-            (0, 0.926, 0.049, 0.051, 0.047),
-            (0, 0.934, 0.023, 0.019, 0.019),
+        throat,
+        "9a804f",
+        [
+            (0, 0.28, 0, 0.158, 0.123),
+            (0, 0.392, 0.012, 0.196, 0.155),
+            (0, 0.445, 0.016, 0.182, 0.145),
+            (0, 0.475, 0.019, 0.209, 0.174),
+            (0, 0.527, 0.025, 0.174, 0.139),
+            (0, 0.564, 0.029, 0.202, 0.169),
+            (0, 0.615, 0.037, 0.174, 0.141),
+            (0, 0.685, 0.057, 0.19, 0.154),
+            (0, 0.752, 0.079, 0.183, 0.135),
+            (0, 0.825, 0.092, 0.156, 0.108),
+            (0, 0.904, 0.095, 0.114, 0.087),
+            (0, 0.971, 0.078, 0.07, 0.07),
+            (0, 0.998, 0.045, 0.034, 0.05),
+            (0, 1.001, -0.008, 0.004, 0.008),
         ],
         tile=1,
-        rough=0.071,
-        sides=26,
-        steps=2,
+        sides=28,
+        steps=3,
+        shade=folds,
     )
     c.loft(
         HEAD,
-        "928061",
+        "d5a460",
         [
-            (0, 0.629, -0.006, 0.121, 0.071),
-            (0, 0.726, -0.011, 0.156, 0.076),
-            (0, 0.84, -0.007, 0.116, 0.051),
-            (0, 0.923, 0.011, 0.035, 0.016),
+            (0, 0.629, 0.002, 0.139, 0.084),
+            (0, 0.714, -0.02, 0.181, 0.09),
+            (0, 0.826, -0.014, 0.164, 0.071),
+            (0, 0.917, -0.004, 0.114, 0.044),
+            (0, 0.976, 0.017, 0.044, 0.014),
         ],
         tile=1,
-        rough=0.043,
+        sides=22,
     )
     for s in SIDES:
         c.strand(
             HEAD,
-            "342e1e",
+            "412c16",
             [
-                (s * 0.021, 0.927, 0.021),
-                (s * 0.108, 0.857, 0.022),
-                (s * 0.154, 0.797, 0.023),
-                (s * 0.169, 0.734, 0.039),
+                (s * 0.024, 0.984, 0.021),
+                (s * 0.106, 0.92, 0.019),
+                (s * 0.154, 0.843, 0.013),
+                (s * 0.173, 0.764, 0.015),
+                (s * 0.191, 0.686, 0.026),
             ],
-            [0.004, 0.007, 0.006, 0.001],
+            [0.002, 0.003, 0.004, 0.003, 0.001],
         )
-        c.bead(HEAD, "312618", (s * 0.041, 0.909, 0.097), (0.008, 0.014, 0.007))
-        c.bead(HEAD, "918052", (s * 0.138, 0.797, 0.131), (0.036, 0.056, 0.043))
-        c.bead(DETAIL, "dfaf55", (s * 0.158, 0.818, 0.132), (0.023, 0.029, 0.024))
+        c.bead(HEAD, "332215", (s * 0.049, 0.936, 0.156), (0.009, 0.012, 0.007))
+        c.bead(HEAD, "70502b", (s * 0.149, 0.816, 0.128), (0.028, 0.045, 0.039))
+        c.bead(DETAIL, "c8862a", (s * 0.165, 0.82, 0.131), (0.02, 0.032, 0.03), 16)
+        c.bead(DETAIL, "160e06", (s * 0.175, 0.826, 0.133), (0.016, 0.024, 0.024), 16)
+        c.bead(DETAIL, "fff8dc", (s * 0.186, 0.837, 0.144), (0.006,) * 3)
         c.strand(
             HEAD,
-            "736642",
+            "af8853",
             [
-                (s * 0.169, 0.743, 0.137),
-                (s * 0.158, 0.81, 0.155),
-                (s * 0.123, 0.858, 0.147),
+                (s * 0.178, 0.713, 0.126),
+                (s * 0.165, 0.781, 0.165),
+                (s * 0.144, 0.821, 0.174),
+                (s * 0.089, 0.907, 0.155),
             ],
-            [0.029, 0.024, 0.004],
+            [0.002, 0.011, 0.013, 0.002],
+            sides=10,
         )
-    c.eyes(0.163, 0.82, 0.132, 0.016, blink=True)
+
+    def tail(p):
+        if p.y > -0.72:
+            return blend(TAIL, (-p.y - 0.43) / 0.24)
+        w = min(1, max(0, (-p.y - 0.83) / 0.25))
+        return {TAIL: 1 - w, tip: w}
+
     c.loft(
-        lambda p: blend(TAIL, (-p.y - 0.44) / 0.24),
-        "706341",
+        tail,
+        "927748",
         [
-            (0, -0.402, 0.01, 0.139, 0.127),
-            (0, -0.598, -0.049, 0.119, 0.109),
-            (0.049, -0.831, -0.131, 0.082, 0.063),
-            (0.126, -1.064, -0.162, 0.047, 0.041),
-            (0.072, -1.362, -0.175, 0.007, 0.008),
+            (0, -0.412, 0.009, 0.147, 0.125),
+            (0, -0.642, -0.045, 0.127, 0.103),
+            (0, -0.907, -0.105, 0.078, 0.064),
+            (0, -1.18, -0.133, 0.041, 0.032),
+            (0, -1.408, -0.144, 0.004, 0.005),
         ],
-        steps=6,
-        rough=0.086,
+        steps=5,
         tile=1,
     )
     for i in range(12):
         f = i / 12
-        x = 0.12 * sin(f * pi * 0.69)
-        y = -0.663 - 0.665 * f
-        z = 0.019 - 0.26 * f + 0.07 * f * f
-        r = 0.049 - 0.033 * f
+        y = -0.687 - 0.687 * f
+        z = 0.036 - 0.294 * f + 0.12 * f * f
+        r = 0.042 - 0.028 * f
+        start = len(c.points)
         c.strand(
             TAIL,
-            "8e7d4e",
-            [(x, y, z - r), (x, y, z), (x, y - r, z + r * 1.6)],
-            [r, r * 0.79, 0.001],
-            tile=1,
+            "b48a42",
+            [(0, y, z - r * 1.6), (0, y, z), (0, y - 0.93 * r, z + 1.1 * r)],
+            [r, r * 0.79, 0.002],
+            sides=8,
         )
+        for k in range(start, len(c.points)):
+            c.weights[k] = tail(c.points[k])
+
     for i in range(4):
         s = SIDES[i % 2]
-        y = 0.29 if i < 2 else -0.34
-        # Walk samples the bed at the translated foot pivot. Centre it under the pad.
-        leg = c.joint(f"Foot{i}", (s * 0.565, y + 0.21, 0))
+        y = 0.267 if i < 2 else -0.364
+        joint = c.joint(f"Bend{i}", (s * 0.47, y, 0))
+        leg = c.joint(f"Foot{i}", (s * 0.562, y + 0.163, -0.164))
+
+        def limb(p):
+            if abs(p.x) < 0.44:
+                return blend(joint, (abs(p.x) - 0.218) / 0.222)
+            w = min(1, max(0, (0.002 - p.z) / 0.145))
+            return {joint: 1 - w, leg: w}
+
         c.loft(
-            lambda p: blend(leg, (abs(p.x) - 0.21) / 0.27),
-            "675438",
+            limb,
+            "907347",
             [
-                (s * 0.204, y, 0, 0.138, 0.113),
-                (s * 0.334, y, 0.003, 0.159, 0.143),
-                (s * 0.474, y + 0.043, -0.018, 0.131, 0.118),
-                (s * 0.539, y + 0.104, -0.086, 0.116, 0.097),
-                (s * 0.57, y + 0.153, -0.14, 0.103, 0.062),
-                (s * 0.598, y + 0.21, -0.153, 0.069, 0.039),
+                (s * 0.554, y + 0.128, -0.187, 0.086, 0.086),
+                (s * 0.556, y + 0.122, -0.139, 0.118, 0.097),
+                (s * 0.543, y + 0.079, -0.094, 0.119, 0.114),
+                (s * 0.511, y + 0.052, -0.067, 0.133, 0.122),
+                (s * 0.452, y + 0.033, -0.03, 0.183, 0.135),
+                (s * 0.422, y + 0.019, 0.002, 0.199, 0.144),
+                (s * 0.418, y + 0.011, 0.033, 0.168, 0.128),
+                (s * 0.398, y + 0.006, 0.055, 0.106, 0.092),
+                (s * 0.38, y, 0.071, 0.02, 0.027),
             ],
-            sides=20,
-            axis=2,
-            rough=0.092,
-            tile=1,
-            steps=4,
+            axis=1,
+            tile=3,
+            sides=24,
+            steps=3,
+            shade=lambda tint, f, u, v: tint * (0.9 + 0.16 * f),
         )
-        for j in range(5):
-            x = s * (0.491 + j * 0.039)
-            front = y + 0.215 + 0.016 * sin(j)
-            c.bead(leg, "756342", (x, front, -0.148), (0.039, 0.063, 0.048), 8)
+        c.bead(leg, "917449", (s * 0.562, y + 0.165, -0.165), (0.118, 0.106, 0.052), 16)
+        toes = 5 if i < 2 else 4
+        for j in range(toes):
+            u = j - (toes - 1) * 0.5
+            x = s * (0.562 + u * 0.043)
+            front = y + 0.221 - 0.012 * u * u
+            c.bead(leg, "987a4d", (x, front, -0.167), (0.033, 0.063, 0.043), 8)
             c.strand(
                 leg,
-                "8f7956",
+                "bc996a",
                 [
-                    (x, front + 0.027, -0.139),
-                    (x + s * 0.009, front + 0.063, -0.138),
-                    (x + s * 0.015, front + 0.105, -0.172),
-                    (x + s * 0.011, front + 0.111, -0.202),
+                    (x, front + 0.024, -0.153),
+                    (x + s * 0.006 * u, front + 0.058, -0.151),
+                    (x + s * 0.011 * u, front + 0.086, -0.17),
+                    (x + s * 0.013 * u, front + 0.10, -0.192),
+                    (x + s * 0.013 * u, front + 0.106, -0.216),
                 ],
-                [0.021, 0.018, 0.009, 0.001],
+                [0.019, 0.018, 0.013, 0.007, 0.001],
+                sides=9,
                 tile=1,
-            )
-        for _ in range(30):
-            a = c.random.uniform(-1, 1)
-            x = c.random.uniform(0.439, 0.564)
-            c.bead(
-                leg,
-                "a09161",
-                (
-                    s * x,
-                    y + 0.088 + 0.094 * a,
-                    0.061 - (x - 0.451) * 0.82 - 0.04 * a * a,
-                ),
-                (0.017, 0.021, 0.014),
-                6,
             )
     return c
 

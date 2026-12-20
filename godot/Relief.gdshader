@@ -7,6 +7,7 @@ uniform vec2 halfLake;
 uniform bool foggy;
 uniform bool topo;
 uniform vec4 footprint;
+uniform vec4 snapper;
 uniform sampler2D bathy : filter_linear, repeat_disable;
 varying vec3 wp;
 void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;wn=NORMAL;}
@@ -148,6 +149,17 @@ void fragment(){
  bed*=1.0-0.22*major*(1.0-smoothstep(1.0,3.4,px));
  bed=mix(bed,vec3(0.91,1.0,0.99),ink*(0.65+0.24*major)*(1.0-smoothstep(0.5,2.0,grad)));
  painted=mix(painted,bed,smoothstep(0.1,2.7,feet)*(1.0-smoothstep(88.0,190.0,dist)));
+ }
+ // The shell blocks diffuse light immediately above the floor, even on cloudy days.
+ if(dot(snapper.zw,snapper.zw)>.0001 && !topo){
+  vec2 offset=wp.xz-snapper.xy;
+  if(dot(offset,offset)<1.44){
+   float weight=length(snapper.zw);
+   vec2 f=snapper.zw/weight;
+   vec2 local=vec2(dot(offset,f)-.16,dot(offset,vec2(-f.y,f.x)));
+   float shade=1.-smoothstep(.59,1.,length(local/vec2(.99,.68)));
+   painted*=1.-.34*shade*weight;
+  }
  }
  if(dot(footprint.zw,footprint.zw)>.5){
   vec2 delta=wp.xz-footprint.xy;

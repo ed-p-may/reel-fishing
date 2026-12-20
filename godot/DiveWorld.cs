@@ -16,6 +16,8 @@ public sealed class DiveWorld
     private readonly ShaderMaterial motesMaterial, breathMaterial;
     private float progress;
 
+    internal void PressPlants(Vector3 contact) => bed.Press(contact);
+
     public DiveWorld(Node3D scene, Lake lake, Walker player, WaterMaps maps, Specimens models)
     {
         this.player = player;

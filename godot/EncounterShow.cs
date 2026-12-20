@@ -9,6 +9,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
     private readonly Vector4[] wakes = new Vector4[3];
     private Node3D? spray;
     private readonly CoatShader eagle = new(Encounter.Eagle);
+    private readonly CoatShader snapper = new(Encounter.Snapper);
     private readonly CoatShader bears = new(Encounter.Bears);
     private readonly CoatShader otter = new(Encounter.Otter);
     private float age, splashAge, retreat, otterBed;
@@ -23,6 +24,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         spray?.QueueFree();
         spray = null;
         if (visits.Kind is Encounter.Beaver or Encounter.Bears or Encounter.Humps or Encounter.Otter) view.AnimalWakes(Vector2.Zero, wakes);
+        if (visits.Kind == Encounter.Snapper) view.SnapperContact(Vector3.Zero, Vector2.Zero);
         if (visits.Kind == Encounter.Humps) view.Swell(Vector4.Zero);
         if (visits.Kind == Encounter.Shadow) view.Undertow(Vector4.Zero, 0);
         if (visits.Kind == Encounter.Footprint) view.PrintAt(Vector4.Zero);
@@ -70,6 +72,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
             eagle.Prepare(visits.Kind);
             otter.Prepare(visits.Kind);
             bears.Prepare(visits.Kind);
+            snapper.Prepare(visits.Kind);
         }
         if (!Active)
         {
@@ -80,6 +83,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
                 Encounter.Eagle => eagle.Loaded,
                 Encounter.Otter => otter.Loaded,
                 Encounter.Bears => bears.Loaded,
+                Encounter.Snapper => snapper.Loaded,
                 _ => null
             };
             family = new EncounterModel[visits.Kind == Encounter.Bears ? 3 : 1];
@@ -101,10 +105,9 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         else age += dt;
         var body = Animal.Body;
         float t = age;
-        // The beaver, bears, otter and moose keep submerged legs in the opaque pass.
-        if (visits.Kind is not (Encounter.Bears or Encounter.Beaver or Encounter.Moose or Encounter.Otter)) Animal.Fade(t, visits.Kind switch
+        // Keep submerged skins in the opaque pass throughout the fade.
+        if (visits.Kind is not (Encounter.Bears or Encounter.Beaver or Encounter.Moose or Encounter.Otter or Encounter.Snapper)) Animal.Fade(t, visits.Kind switch
         {
-            Encounter.Snapper => 29,
             Encounter.Sasquatch => 3.24f,
             Encounter.Shadow => 6,
             Encounter.Duck => 37.5f,
@@ -165,13 +168,14 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
                 if (t > 26 || Near(player, body.Position, 9)) End();
                 break;
             case Encounter.Snapper:
-                float step = Max(0, t - 6);
-                SnapperWalk(step * .215f, step * 3);
-                Animal.Head(new(-.21f + .58f * SmoothStep(3, 5, t), .12f * Sin(t), 0));
-                Animal.Detail(t is < 2.2f or > 2.47f);
-                Animal.Tail(new(0, .27f * Sin(step * 3), 0));
-                if (step > 0) Silt(step);
-                if (step > 23) End();
+                var crawl = SnapperMotion.At(lake, visits.Route, t);
+                body.Position = Point(crawl.Along, crawl.Height);
+                body.Rotation = new(crawl.Pitch, -(float)visits.Route.Yaw, crawl.Roll);
+                Animal.Snapper(lake, visits.Route, crawl, (float)weather.Cloud);
+                view.SnapperContact(Point(crawl.Along - .16f, crawl.Visibility),
+                    new(Sin((float)visits.Route.Yaw), -Cos((float)visits.Route.Yaw)));
+                if (t > SnapperMotion.Start) Silt(crawl);
+                if (t > SnapperMotion.Duration) End();
                 break;
             case Encounter.Beaver:
                 if (!boat.Aboard || boat.Speed > .12 || Abs(boat.Turn) > .12 || boat.Transferring) { End(); return; }
@@ -210,26 +214,6 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         new(model.HeadPosition.X, model.HeadPosition.Z, scale, strength);
 
     private static bool Near(Walker p, Vector3 v, float limit) => double.Hypot(p.X - v.X, p.Z - v.Z) < limit;
-
-    private void SnapperWalk(float d, float phase)
-    {
-        const float height = .205f;
-        float Bed(Vector3 p) => (float)lake.PatchHeight(p.X, p.Z);
-        var pos = Point(d);
-        float floor = Bed(pos);
-        pos.Y = floor + height;
-        Animal.Body.Position = pos;
-        for (int i = 0; i < 4; i++)
-        {
-            float sign = i is 0 or 3 ? 1 : -1;
-            float lift = Max(0, Sin(phase) * sign) * height * .37f * .58f;
-            var origin = Animal.FootRest(i);
-            if (age > 6) origin.Z += height * .37f * Cos(phase) * sign;
-            float rise = Bed(Animal.Body.ToGlobal(origin)) - floor;
-            origin.Y += Clamp(rise, -height * .5f, height * .5f) + lift;
-            Animal.Step(i, origin);
-        }
-    }
 
     private int skips;
 
@@ -421,15 +405,21 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         return group;
     }
 
-    private void Silt(float t)
+    private void Silt(SnapperMotion crawl)
     {
         spray ??= Particles(12, .14f, new Color(.52f, .43f, .28f, .18f));
         for (int i = 0; i < 12; i++)
         {
-            float f = (t * .54f + i / 12f) % 1;
+            // Release a puff at each rear push-off and let it hang over the print.
+            float cycles = crawl.Cycles(2 + i % 2);
+            float f = cycles - Floor(cycles);
+            float along = crawl.Along + SnapperMotion.RearPad - (f + SnapperMotion.StanceHalf) * SnapperMotion.Stride;
+            float side = (i % 2 == 0 ? -1 : 1) * (.56f + .08f * Sin(i * 2));
             var cloud = spray.GetChild<Node3D>(i);
-            cloud.Position = Point(t * .215f - .81f - .5f * f, Animal.Body.Position.Y - .16f + .26f * f, .19f * Sin(i * 2));
-            cloud.Scale = Vector3.One * Max(.01f, Sin(Pi * f));
+            float bed = SnapperMotion.Bed(lake, visits.Route, along, side);
+            cloud.Position = Point(along + .064f * Cos(i) - .14f * f, bed + (.19f + .07f * Sin(i)) * f, side);
+            float size = cycles < 1 ? 0 : Sin(Pi * Sqrt(f)) * crawl.Visibility;
+            cloud.Scale = Vector3.One * Max(.001f, size);
         }
     }
 
