@@ -9,6 +9,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
     private readonly Vector4[] wakes = new Vector4[3];
     private Node3D? spray;
     private readonly CoatShader eagle = new(Encounter.Eagle);
+    private readonly CoatShader bears = new(Encounter.Bears);
     private readonly CoatShader otter = new(Encounter.Otter);
     private float age, splashAge, retreat, otterBed;
     public bool Finished => visits.Finished;
@@ -68,6 +69,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         {
             eagle.Prepare(visits.Kind);
             otter.Prepare(visits.Kind);
+            bears.Prepare(visits.Kind);
         }
         if (!Active)
         {
@@ -77,6 +79,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
             {
                 Encounter.Eagle => eagle.Loaded,
                 Encounter.Otter => otter.Loaded,
+                Encounter.Bears => bears.Loaded,
                 _ => null
             };
             family = new EncounterModel[visits.Kind == Encounter.Bears ? 3 : 1];
@@ -98,7 +101,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         else age += dt;
         var body = Animal.Body;
         float t = age;
-        // The beaver, otter and moose keep submerged legs in the opaque pass.
+        // The beaver, bears, otter and moose keep submerged legs in the opaque pass.
         if (visits.Kind is not (Encounter.Bears or Encounter.Beaver or Encounter.Moose or Encounter.Otter)) Animal.Fade(t, visits.Kind switch
         {
             Encounter.Snapper => 29,
@@ -143,17 +146,16 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
             case Encounter.Bears:
                 for (int i = 0; i < 3; i++)
                 {
-                    float d = t * 1.28f - (i == 0 ? 0 : i == 1 ? 2.65f : 4.52f);
+                    var crossing = BearMotion.At(lake, t, i);
                     var bear = family[i];
                     wakes[i] = Vector4.Zero;
-                    bear.Body.Visible = d >= 0 && d < 49;
+                    bear.Body.Visible = crossing.Visibility > 0;
                     if (!bear.Body.Visible) continue;
-                    bear.Fade(d, 49);
-                    float scale = i == 0 ? 1 : i == 1 ? .61f : .53f;
-                    bear.Body.Scale = Vector3.One * scale;
-                    Walk(bear, d, .405f * scale, d / (.99f * scale) + i, scale, true);
-                    bear.Head(new(.39f + .026f * Sin(t * 4 + i), .13f * Sin(t * .93f + i), 0));
-                    if (bear.Body.Position.Y < 0) wakes[i] = Wake(bear, scale);
+                    bear.Body.Position = Point(crossing.Along, crossing.Height, crossing.Side);
+                    bear.Body.Rotation = new(crossing.Pitch, -(float)visits.Route.Yaw, crossing.Roll);
+                    bear.Body.Scale = Vector3.One * crossing.Scale;
+                    var bow = bear.Bear(lake, crossing, (float)weather.Cloud);
+                    wakes[i] = new(bow.X, bow.Z, crossing.Scale, crossing.Wake);
                     if (Near(player, bear.Body.Position, 6)) { End(); return; }
                 }
                 if (t > 42) End();
@@ -164,7 +166,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
                 break;
             case Encounter.Snapper:
                 float step = Max(0, t - 6);
-                Walk(Animal, step * .215f, .205f, step * 3, 1, false);
+                SnapperWalk(step * .215f, step * 3);
                 Animal.Head(new(-.21f + .58f * SmoothStep(3, 5, t), .12f * Sin(t), 0));
                 Animal.Detail(t is < 2.2f or > 2.47f);
                 Animal.Tail(new(0, .27f * Sin(step * 3), 0));
@@ -209,38 +211,23 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
 
     private static bool Near(Walker p, Vector3 v, float limit) => double.Hypot(p.X - v.X, p.Z - v.Z) < limit;
 
-    private void Walk(EncounterModel model, float d, float height, float phase, float scale, bool swims)
+    private void SnapperWalk(float d, float phase)
     {
+        const float height = .205f;
         float Bed(Vector3 p) => (float)lake.PatchHeight(p.X, p.Z);
         var pos = Point(d);
         float floor = Bed(pos);
         pos.Y = floor + height;
-        if (swims) pos.Y = Max(pos.Y, (-.19f + .009f * Sin(Tau * phase)) * scale);
-        model.Body.Position = pos;
+        Animal.Body.Position = pos;
         for (int i = 0; i < 4; i++)
         {
-            float offset = 0, lift = 0;
-            if (!swims)
-            {
-                float sign = i is 0 or 3 ? 1 : -1;
-                if (age > 6) offset = height * .37f * Cos(phase) * sign;
-                lift = Max(0, Sin(phase) * sign) * height * .37f * .58f;
-            }
-            else
-            {
-                var step = Encounters.Stride(i, phase, .99f * scale);
-                float afloat = SmoothStep(0, .23f * scale, pos.Y - floor - height);
-                offset = step.Aft * (1 - afloat);
-                lift = step.Lift * height * .23f * (1 - afloat);
-                float stroke = phase * Tau + (i % 2) * Pi + (i < 2 ? 0 : 1.64f);
-                model.Paw(i, afloat * (.63f * Sin(stroke) - (i < 2 ? .1f : .68f)));
-                lift += afloat * .09f * scale * (1 + Cos(stroke));
-            }
-            var origin = model.FootRest(i);
-            origin.Z += offset / scale;
-            float rise = Bed(model.Body.ToGlobal(origin)) - floor;
-            origin.Y += (Clamp(rise, -height * .5f, height * .5f) + lift) / scale;
-            model.Step(i, origin);
+            float sign = i is 0 or 3 ? 1 : -1;
+            float lift = Max(0, Sin(phase) * sign) * height * .37f * .58f;
+            var origin = Animal.FootRest(i);
+            if (age > 6) origin.Z += height * .37f * Cos(phase) * sign;
+            float rise = Bed(Animal.Body.ToGlobal(origin)) - floor;
+            origin.Y += Clamp(rise, -height * .5f, height * .5f) + lift;
+            Animal.Step(i, origin);
         }
     }
 

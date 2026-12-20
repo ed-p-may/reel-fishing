@@ -64,6 +64,55 @@ internal static class EncounterChecks
         }
     }
 
+    private static void BearCrossing(Lake lake)
+    {
+        var route = Encounters.Crossing;
+        foreach (int hz in new[] { 30, 60, 144 })
+        for (int member = 0; member < 3; member++)
+        {
+            var previous = default(BearMotion);
+            bool swam = false, climbed = false;
+            for (int frame = 0; frame <= 42 * hz; frame++)
+            {
+                var p = BearMotion.At(lake, frame / (float)hz, member);
+                if (p.Visibility == 0) { previous = p; continue; }
+                if (!float.IsFinite(p.Height) || p.Wake < 0 || p.Wake > p.Visibility ||
+                    previous.Visibility > 0 && Math.Abs(p.Height - previous.Height) * hz > 1.8f)
+                    throw new InvalidDataException("Bear jumped or left an invalid wake");
+                if (p.Swim == 1)
+                {
+                    swam = true;
+                    if (p.Wake < .99f || p.Height / p.Scale is < -.24f or > -.20f ||
+                        Math.Abs(p.Step(lake, 0).Aft + p.Step(lake, 1).Aft + .05f) > .001f)
+                        throw new InvalidDataException("Keep the bears afloat with alternating forepaws");
+                }
+                if (p.Along > 43)
+                {
+                    if (p.Wake != 0 || p.Swim != 0 || p.Pitch <= 0)
+                        throw new InvalidDataException("Bear must climb the bank free of the wake");
+                    climbed = true;
+                }
+                for (int i = 0; i < 4; i++)
+                {
+                    var paw = p.Step(lake, i);
+                    float at = p.Along + p.Scale * ((i < 2 ? .313f : -.39f) - paw.Aft);
+                    var point = route.Offset(at, p.Side + p.Scale * (i % 2 == 0 ? -.167f : .167f));
+                    double gap = p.Height + (paw.Up - .06f) * p.Scale - lake.Grade(point.X, point.Z);
+                    if (gap < -.025 || paw.Bend == 0 && p.Swim == 0 && gap > .025)
+                        throw new InvalidDataException($"Bear {member} foot {i} missed the bank at {p.Along} m by {gap} m");
+                    if (previous.Visibility == 0 || p.Swim > 0 || previous.Swim > 0) continue;
+                    var last = previous.Step(lake, i);
+                    if (paw.Bend == 0 && last.Bend == 0 &&
+                        (p.Side != previous.Side || Math.Abs(p.Along - previous.Along - p.Scale * (paw.Aft - last.Aft)) > .0001))
+                        throw new InvalidDataException("Bear paw slid during stance");
+                }
+                previous = p;
+            }
+            if (!swam || !climbed || previous.Visibility != 0)
+                throw new InvalidDataException("Each bear must swim, climb and leave before the encounter ends");
+        }
+    }
+
     private static void OtterVisit(Lake lake)
     {
         var stand = OtterMotion.At(2.75f);
@@ -292,6 +341,7 @@ internal static class EncounterChecks
     public static void Run(Lake lake)
     {
         BeaverCrossing();
+        BearCrossing(lake);
         OtterVisit(lake);
         MooseFeeding(lake);
         EagleFlight();
