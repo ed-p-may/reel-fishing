@@ -103,7 +103,7 @@ The **snapping turtle was approved on 20 December 2026** after five passes again
 
 ### Raccoon at the transom
 
-Ed selected **A · Silver Birch** on 20 December 2026. The game pass is ready for review. Use `_private/graphics-review/raccoon-20261220/target.png` and the matching v20 camera at 3.73 s. Check the tapered muzzle above the near paw, ivory brow around the dark mask, curved digits and low ringed tail. Keep the boat, rocks and dawn light from the game. The concept shifts the paws and brightens the rail.
+The **raccoon was approved on 20 December 2026** after six passes against **A · Silver Birch**. Open `_private/graphics-review/raccoon-20261220/goal-06.html` to compare the original `target.png` with `after-06.png` at 3.73 s. The silent `silver-birch-motion.mp4` pairs the original and approved visits at normal speed, then replays the reach at half speed. Check the tapered muzzle above the near paw, ivory brow around the mask, curved fingers and low ringed tail. The game keeps the original boat, bank and dawn light.
 
 - In [Greenmars’ braced raccoon footage](https://commons.wikimedia.org/wiki/File:Raccoon_standing,_braced_against_a_shed,_while_eating.webm), watch the uneven timing of the paws and short head movements at 0:08–0:11. In [Uusijani’s rock study](https://commons.wikimedia.org/wiki/File:Raccoon_(Procyon_lotor)_investigating_a_crevice.webm), follow the low nose at 0:03–0:07 and the head, shoulders, hips and trailing tail at 0:13–0:18. Step through at quarter-second intervals. The rowboat reach and the timing of the retreat are inferred.
 - Build the [shared library](TECH-STACK.md#build-and-data-layout) with the wildlife generator. The raccoon uses the encounter generator’s cross sections and skin weights. [Raccoon.gdshader](../godot/Raccoon.gdshader) reads the four mirrored strips of [raccoon.svg](../data/raccoon.svg) in order from head to torso, hind leg and foreleg. The unused UV corner selects vertex pigment for the remaining details.
@@ -111,7 +111,7 @@ Ed selected **A · Silver Birch** on 20 December 2026. The game pass is ready fo
 
 ## Remaining wildlife
 
-The six ordinary lake animals and the Canada goose have approved studies. The rubber duck is a prop. The [seven stillness visitors](../godot/Stillness.cs) have separate models in [Wildlife.blend](../assets/Wildlife.blend). They include the raccoon, chickadee, pier turtle, kayak otter, school of minnows, monarch and dragonfly. The dock otter and underwater snapper upgrades leave the kayak otter and pier turtle unchanged.
+The six ordinary lake animals, Canada goose and raccoon have approved studies. Six [stillness visitors](../godot/Stillness.cs) remain in [Wildlife.blend](../assets/Wildlife.blend) for review. They are the chickadee on the rowboat, pier turtle, kayak otter, school of minnows, monarch and dragonfly. The pier turtle and kayak otter have separate models from the underwater snapper and dock otter. The rubber duck is a prop.
 
 For the next visitor, follow [the stillness visit checks](ARCHITECTURE.md#stillness-visits) and capture the perch or point of contact as it moves. The [generator](../tools/wildlife.py) rebuilds the whole set, so compare the other six visitors before replacing the shared export.
 
