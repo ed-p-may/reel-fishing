@@ -6,6 +6,14 @@ internal readonly record struct MooseMotion(float Along, float Turn, float Bob, 
     float Neck, float Nod, float Look, float Chew, float Browse, float Sway, float LeftEar, float RightEar)
 {
     private const float Period = 1.32f;
+    // Shorter, quicker steps around the pivot. Convert each plant back to
+    // encounter time so the stance spanning the change of pace stays fixed.
+    private const float WalkStart = 14.4f;
+    private static float StrideTime(float t) => t + Min(0, t - WalkStart);
+    private static float EncounterTime(float stride) => stride - .5f * Min(0, stride - WalkStart);
+
+    // The shelf is outside both fine terrain patches.
+    internal static float Bed(Lake lake, float x, float z) => (float)lake.Grade(x, z);
     private static float Ease(float a, float b, float t)
     {
         float u = System.Math.Clamp((t - a) / (b - a), 0, 1);
@@ -17,7 +25,7 @@ internal readonly record struct MooseMotion(float Along, float Turn, float Bob, 
     {
         // Accelerate over the last half-step of the turn, then cover 1 m/s.
         float u = System.Math.Clamp(t - 13.6f, 0, .8f);
-        return 12 - u * u / 1.6f - Max(0, t - 14.4f);
+        return 12 - u * u / 1.6f - Max(0, t - WalkStart);
     }
 
     internal static MooseMotion At(float t)
@@ -26,7 +34,7 @@ internal readonly record struct MooseMotion(float Along, float Turn, float Bob, 
         float dip = Ease(1.57f, 3.82f, t) - Ease(6.85f, 8.81f, t);
         float lift = Ease(8.5f, 9.25f, t) - Ease(9.25f, 10.27f, t);
         float step = Ease(10.78f, 11.64f, t);
-        float beat = Tau * (t - 11) / Period;
+        float beat = Tau * (StrideTime(t) - 11) / Period;
         float nod = step * Sin(2 * beat - .54f);
         float lead = Ease(10.64f, 11.96f, t) - Ease(12.55f, 14.1f, t);
         float chew = .5f + .5f * Sin(t * 7.1f + .42f * Sin(2.51f * t));
@@ -47,14 +55,18 @@ internal readonly record struct MooseMotion(float Along, float Turn, float Bob, 
     {
         // Anchor each hoof at its mid-stance position in lake coordinates.
         // Interpolating between successive plants also works during a pivot.
-        (float Along, float Side) Plant(float when)
+        (float Along, float Side) Plant(float strideTime)
         {
+            float when = EncounterTime(strideTime);
             float turn = TurnAt(when);
-            return (AlongAt(when) + x * Sin(turn) - z * Cos(turn), x * Cos(turn) + z * Sin(turn));
+            // Widen the stance through the tightest part of the turn.
+            float side = x + Sign(x) * .13f * Sin(turn);
+            return (AlongAt(when) + side * Sin(turn) - z * Cos(turn), side * Cos(turn) + z * Sin(turn));
         }
-        float cycle = (t - 11) / Period + (leg % 2) * .5f + (leg < 2 ? .75f : 0);
+        float clock = StrideTime(t);
+        float cycle = (clock - 11) / Period + (leg % 2) * .5f + (leg < 2 ? .75f : 0);
         float phase = cycle - Floor(cycle);
-        float mid = t + (.31f - phase) * Period;
+        float mid = clock + (.31f - phase) * Period;
         var a = Plant(mid);
         if (phase <= .62f) return (a.Along, a.Side, 0);
         var b = Plant(mid + Period);

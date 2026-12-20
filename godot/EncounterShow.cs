@@ -272,7 +272,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         var p = Point(pose.Along);
         // Follow the grade between the shoulders and hips on the way out.
         // Keep the resting shelf pose level during feeding.
-        float Bed(Vector3 at) => (float)lake.PatchHeight(at.X, at.Z);
+        float Bed(Vector3 at) => MooseMotion.Bed(lake, at.X, at.Z);
         float climbing = SmoothStep(14, 16, t);
         float front = Bed(Point(pose.Along - .59f)), rear = Bed(Point(pose.Along + .925f));
         float pitch = climbing * Clamp(Atan2(front - rear, 1.515f), -.16f, .33f);

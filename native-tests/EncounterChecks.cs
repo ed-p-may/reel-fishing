@@ -64,7 +64,7 @@ internal static class EncounterChecks
         }
     }
 
-    private static void MooseFeeding()
+    private static void MooseFeeding(Lake lake)
     {
         // Use the rig's neck and jaw rest offsets to check the pickup in the lake.
         static float Lip(MooseMotion p) => .14f + p.Bob + .32f + .48f * MathF.Sin(p.Neck)
@@ -72,6 +72,7 @@ internal static class EncounterChecks
             - .248f * MathF.Cos(p.Neck + p.Nod) + .34f * MathF.Sin(p.Neck + p.Nod - .114f * p.Chew)
             - .108f * MathF.Cos(p.Neck + p.Nod - .114f * p.Chew);
 
+        var feet = new System.Numerics.Vector2[4];
         var feeding = MooseMotion.At(5);
         var up = MooseMotion.At(10.6f);
         var exit = MooseMotion.At(26);
@@ -97,6 +98,14 @@ internal static class EncounterChecks
                     float x = leg % 2 == 0 ? -.225f : .225f, z = leg < 2 ? -.59f : .925f;
                     var a = MooseMotion.Hoof(leg, t - 1f / hz, x, z);
                     var b = MooseMotion.Hoof(leg, t, x, z);
+                    feet[leg] = new(b.Along, b.Side);
+                    for (int j = 0; j < leg; j++)
+                        if (System.Numerics.Vector2.Distance(feet[j], feet[leg]) < .18f)
+                            throw new InvalidDataException($"Moose hooves {j} and {leg} overlap at {t}s. Check pivot spacing.");
+                    var at = Encounters.Shelf.Offset(b.Along, b.Side);
+                    float bed = MooseMotion.Bed(lake, (float)at.X, (float)at.Z);
+                    if (Math.Abs(bed - Terrain.Floor(lake, [], at.X, at.Z)) > .001)
+                        throw new InvalidDataException($"Moose hoof {leg} misses the rendered bed at {t}s. Check the terrain sampler.");
                     float travel = MathF.Abs(a.Along - b.Along) + MathF.Abs(a.Side - b.Side);
                     if (a.Lift == 0 && b.Lift == 0 && travel > .0001f)
                         throw new InvalidDataException("Planted moose hoof slid during the turn or walk");
@@ -124,7 +133,7 @@ internal static class EncounterChecks
     public static void Run(Lake lake)
     {
         BeaverCrossing();
-        MooseFeeding();
+        MooseFeeding(lake);
         static void Check(bool valid, string why)
         {
             if (!valid) throw new InvalidDataException(why);

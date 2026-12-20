@@ -19,7 +19,8 @@ void vertex() {
 void fragment() {
     // Stay in the opaque pass when entering or leaving the water.
     if (coverage < 1.0 && fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584)))) >= coverage) discard;
-    if (CAMERA_POSITION_WORLD.y < 0.0 && height < 0.0) discard;
+    // Only the mirror excludes layer 2. A diver can see below the surface.
+    if ((CAMERA_VISIBLE_LAYERS & 2u) == 0u && height < 0.0) discard;
     vec2 flow = vec2(0.496 - UV.y, 2.0 * abs(UV.x - 0.25)) / 0.492;
     locks = texture(fur, flow).rgb * skin;
     float grain = texture(coat, UV + vec2(0.0, 0.5 * (skin + horn))).r;
