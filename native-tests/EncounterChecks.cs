@@ -64,9 +64,76 @@ internal static class EncounterChecks
         }
     }
 
+    private static void MooseFeeding(Lake lake)
+    {
+        // Use the rig's neck and jaw rest offsets to check the pickup in the lake.
+        static float Lip(MooseMotion p) => .14f + p.Bob + .32f + .48f * MathF.Sin(p.Neck)
+            + .004f * MathF.Cos(p.Neck) + .32f * MathF.Sin(p.Neck + p.Nod)
+            - .248f * MathF.Cos(p.Neck + p.Nod) + .34f * MathF.Sin(p.Neck + p.Nod - .114f * p.Chew)
+            - .108f * MathF.Cos(p.Neck + p.Nod - .114f * p.Chew);
+
+        var feet = new System.Numerics.Vector2[4];
+        var feeding = MooseMotion.At(5);
+        var up = MooseMotion.At(10.6f);
+        var exit = MooseMotion.At(26);
+        if (Lip(feeding) > -.25f || feeding.Browse != 0 || Lip(up) < .33f || up.Browse != 1 ||
+            up.Along != 12 || up.Turn != 0 || exit.Browse != 0 || MathF.Abs(exit.Along) > .001f || exit.Turn != MathF.PI)
+            throw new InvalidDataException("Moose must feed, lift the weeds before turning and return to the bank");
+
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            int crossings = 0;
+            int turnFeet = 0, walkingFeet = 0;
+            for (int i = 1; i <= 26 * hz; i++)
+            {
+                float t = (float)i / hz;
+                var p = MooseMotion.At(t);
+                var previous = MooseMotion.At(t - 1f / hz);
+                if ((Lip(p) < 0) != (Lip(previous) < 0)) crossings++;
+                if (previous.Browse == 0 && p.Browse > 0 && Lip(p) >= 0)
+                    throw new InvalidDataException("Moose picked up vegetation above water");
+                int planted = 0;
+                for (int leg = 0; leg < 4; leg++)
+                {
+                    float x = leg % 2 == 0 ? -.225f : .225f, z = leg < 2 ? -.59f : .925f;
+                    var a = MooseMotion.Hoof(leg, t - 1f / hz, x, z);
+                    var b = MooseMotion.Hoof(leg, t, x, z);
+                    feet[leg] = new(b.Along, b.Side);
+                    for (int j = 0; j < leg; j++)
+                        if (System.Numerics.Vector2.Distance(feet[j], feet[leg]) < .18f)
+                            throw new InvalidDataException($"Moose hooves {j} and {leg} overlap at {t}s. Check pivot spacing.");
+                    var at = Encounters.Shelf.Offset(b.Along, b.Side);
+                    float bed = MooseMotion.Bed(lake, (float)at.X, (float)at.Z);
+                    if (Math.Abs(bed - Terrain.Floor(lake, [], at.X, at.Z)) > .001)
+                        throw new InvalidDataException($"Moose hoof {leg} misses the rendered bed at {t}s. Check the terrain sampler.");
+                    float travel = MathF.Abs(a.Along - b.Along) + MathF.Abs(a.Side - b.Side);
+                    if (a.Lift == 0 && b.Lift == 0 && travel > .0001f)
+                        throw new InvalidDataException("Planted moose hoof slid during the turn or walk");
+                    if (b.Lift > .1f && t is > 11 and < 14) turnFeet |= 1 << leg;
+                    if (b.Lift > .1f && t is > 16 and < 18) walkingFeet |= 1 << leg;
+                    if (leg >= 2 && t >= 15)
+                    {
+                        float aft = b.Along - p.Along - z;
+                        var bend = MooseMotion.HindLeg(b.Lift, aft, b.Lift);
+                        float rise = .58f + bend.HockUp - b.Lift, rake = .09f + bend.HockAft - aft;
+                        if (MathF.Abs(rise * rise + rake * rake - (.58f * .58f + .09f * .09f)) > .0001f ||
+                            .92f + bend.KneeUp <= .58f + bend.HockUp)
+                            throw new InvalidDataException("Check the moose hock height and lower leg length");
+                    }
+                    if (b.Lift == 0) planted++;
+                }
+                if (planted < 2) throw new InvalidDataException("Moose needs two supporting hooves during a walk");
+            }
+            if (crossings != 2) throw new InvalidDataException("Expected one muzzle dip and one lift");
+            if (turnFeet != 15 || walkingFeet != 15)
+                throw new InvalidDataException("All four hooves should step during the pivot and on the way out");
+        }
+    }
+
     public static void Run(Lake lake)
     {
         BeaverCrossing();
+        MooseFeeding(lake);
         static void Check(bool valid, string why)
         {
             if (!valid) throw new InvalidDataException(why);

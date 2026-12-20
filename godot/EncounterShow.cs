@@ -52,13 +52,12 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         age += dt;
         var body = Animal.Body;
         float t = age;
-        // Transparency sorts a swimming skin in front of the lake. Surface the beaver by pose.
-        if (visits.Kind is not (Encounter.Bears or Encounter.Beaver)) Animal.Fade(t, visits.Kind switch
+        // The two cel shaders keep submerged legs in the opaque pass.
+        if (visits.Kind is not (Encounter.Bears or Encounter.Beaver or Encounter.Moose)) Animal.Fade(t, visits.Kind switch
         {
             Encounter.Snapper => 29,
             Encounter.Sasquatch => 3.24f,
             Encounter.Shadow => 6,
-            Encounter.Moose => 26,
             Encounter.Duck => 37.5f,
             Encounter.Eagle => 10,
             _ => 100
@@ -105,7 +104,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
                 if (t > 42) End();
                 break;
             case Encounter.Moose:
-                Moose(t);
+                Moose(t, (float)weather.Cloud);
                 if (t > 26 || Near(player, body.Position, 9)) End();
                 break;
             case Encounter.Snapper:
@@ -165,7 +164,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         for (int i = 0; i < 4; i++)
         {
             float offset = 0, lift = 0;
-            if (visits.Kind == Encounter.Snapper)
+            if (!swims)
             {
                 float sign = i is 0 or 3 ? 1 : -1;
                 if (age > 6) offset = height * .37f * Cos(phase) * sign;
@@ -173,17 +172,13 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
             }
             else
             {
-                var step = Encounters.Stride(i, phase, swims ? .99f * scale : 1.42f);
-                float afloat = swims ? SmoothStep(0, .23f * scale, pos.Y - floor - height) : 0;
-                float moving = swims ? 1 : SmoothStep(11, 11.6f, age);
-                offset = step.Aft * moving * (1 - afloat);
-                lift = step.Lift * height * .23f * moving * (1 - afloat);
-                if (swims)
-                {
-                    float stroke = phase * Tau + (i % 2) * Pi + (i < 2 ? 0 : 1.64f);
-                    model.Paw(i, afloat * (.63f * Sin(stroke) - (i < 2 ? .1f : .68f)));
-                    lift += afloat * .09f * scale * (1 + Cos(stroke));
-                }
+                var step = Encounters.Stride(i, phase, .99f * scale);
+                float afloat = SmoothStep(0, .23f * scale, pos.Y - floor - height);
+                offset = step.Aft * (1 - afloat);
+                lift = step.Lift * height * .23f * (1 - afloat);
+                float stroke = phase * Tau + (i % 2) * Pi + (i < 2 ? 0 : 1.64f);
+                model.Paw(i, afloat * (.63f * Sin(stroke) - (i < 2 ? .1f : .68f)));
+                lift += afloat * .09f * scale * (1 + Cos(stroke));
             }
             var origin = model.FootRest(i);
             origin.Z += offset / scale;
@@ -268,15 +263,36 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
             SmoothStep(0, 1, t) * (1 - SmoothStep(5, 6, t)));
     }
 
-    private void Moose(float t)
+    private bool muzzleWet;
+
+    private void Moose(float t, float cloud)
     {
-        float dip = SmoothStep(1, 4, t) - SmoothStep(7, 10, t);
-        float turn = SmoothStep(11, 14, t);
-        Animal.Body.Rotation = new(0, -Pi / 2 + Pi * turn, 0);
-        Walk(Animal, 12 - Max(0, t - 14), 1.22f, Max(0, t - 11) / 1.42f, 1, false);
-        Animal.Head(new(.26f - 1.14f * dip + .022f * Sin(4 * t),
-            .19f * dip * Sin(t * 1.7f) + .12f * Sin(t * .7f), 0));
-        Animal.Detail(t >= 7, -.26f + 1.14f * dip + .12f * Sin(5 * t) * (1 - SmoothStep(10, 13, t)));
+        var pose = MooseMotion.At(t);
+        var body = Animal.Body;
+        var p = Point(pose.Along);
+        // Follow the grade between the shoulders and hips on the way out.
+        // Keep the resting shelf pose level during feeding.
+        float Bed(Vector3 at) => MooseMotion.Bed(lake, at.X, at.Z);
+        float climbing = SmoothStep(14, 16, t);
+        float front = Bed(Point(pose.Along - .59f)), rear = Bed(Point(pose.Along + .925f));
+        float pitch = climbing * Clamp(Atan2(front - rear, 1.515f), -.16f, .33f);
+        p.Y = Lerp(Bed(p), (front + rear) * .5f, climbing) + 1.22f + pose.Bob;
+        body.Position = p;
+        body.Rotation = new(pitch, pose.Turn - Pi / 2, pose.Roll);
+        for (int i = 0; i < 4; i++)
+        {
+            var hip = Animal.FootRest(i);
+            var step = MooseMotion.Hoof(i, t, hip.X, hip.Z);
+            var plant = Point(step.Along, 0, step.Side);
+            plant.Y = Bed(plant) + step.Lift;
+            Animal.MooseStep(i, body.ToLocal(plant) + Vector3.Up * 1.22f, step.Lift);
+        }
+        var lip = Animal.Moose(pose, pitch, cloud, SmoothStep(0, .8f, Min(t, 26 - t)));
+        if (muzzleWet != (lip.Y < 0))
+        {
+            muzzleWet = lip.Y < 0;
+            view.Ripple(new(lip.X, lip.Z));
+        }
     }
 
     private void Eagle(float t)
