@@ -45,6 +45,12 @@ internal static class EncounterChecks
                     double clearance = pad.Height - Terrain.Floor(lake, [], p.X, p.Z);
                     if (clearance < .045 || Math.Abs(pad.Along - old.Along) * hz > 1.6f)
                         throw new InvalidDataException($"Check snapper reach and pad clearance on leg {i} at {t}s");
+                    if (i >= 2)
+                    {
+                        float silt = pose.Silt(i).Size;
+                        if (t <= SnapperMotion.Start && silt != 0 || pad.Lift > .5f && pose.Visibility == 1 && silt < .5f)
+                            throw new InvalidDataException($"Check snapper silt at rear push-off on leg {i} at {t}s");
+                    }
                     if (pad.Lift > 0) continue;
                     planted++;
                     if (old.Lift > 0) steps[i]++;

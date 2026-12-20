@@ -411,14 +411,12 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         for (int i = 0; i < 12; i++)
         {
             // Release a puff at each rear push-off and let it hang over the print.
-            float cycles = crawl.Cycles(2 + i % 2);
-            float f = cycles - Floor(cycles);
+            var (f, size) = crawl.Silt(2 + i % 2);
             float along = crawl.Along + SnapperMotion.RearPad - (f + SnapperMotion.StanceHalf) * SnapperMotion.Stride;
             float side = (i % 2 == 0 ? -1 : 1) * (.56f + .08f * Sin(i * 2));
             var cloud = spray.GetChild<Node3D>(i);
             float bed = SnapperMotion.Bed(lake, visits.Route, along, side);
             cloud.Position = Point(along + .064f * Cos(i) - .14f * f, bed + (.19f + .07f * Sin(i)) * f, side);
-            float size = cycles < 1 ? 0 : Sin(Pi * Sqrt(f)) * crawl.Visibility;
             cloud.Scale = Vector3.One * Max(.001f, size);
         }
     }

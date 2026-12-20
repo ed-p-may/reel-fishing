@@ -1701,10 +1701,11 @@ def snapper():
         leg = c.joint(f"Foot{i}", (s * 0.562, y + 0.163, -0.164))
 
         def limb(p):
-            if abs(p.x) < 0.44:
-                return blend(joint, (abs(p.x) - 0.218) / 0.222)
-            w = min(1, max(0, (0.002 - p.z) / 0.145))
-            return {joint: 1 - w, leg: w}
+            weights = blend(joint, (abs(p.x) - 0.218) / 0.222)
+            # Split the moving weight between bend and pad across the whole loft.
+            weights[leg] = weights[joint] * min(1, max(0, (0.002 - p.z) / 0.145))
+            weights[joint] -= weights[leg]
+            return weights
 
         c.loft(
             limb,

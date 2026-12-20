@@ -51,7 +51,16 @@ internal readonly record struct SnapperMotion(float Along, float Height, float P
 
     internal readonly record struct Foot(float Along, float Side, float Height, float Pitch, float Bank, float Lift);
 
-    internal float Cycles(int i) => Along / Stride + (i is 1 or 2 ? .5f : 0) + (i < 2 ? .91f : 0);
+    private float Cycles(int i) => Along / Stride + (i is 1 or 2 ? .5f : 0) + (i < 2 ? .91f : 0);
+
+    internal (float Phase, float Size) Silt(int rear)
+    {
+        float cycles = Cycles(rear);
+        float phase = cycles - Floor(cycles);
+        // Leg 2 starts in mid-stance. Only leg 3 pushes off as the walk begins.
+        float size = rear == 2 && cycles < 1 ? 0 : Sin(PI * Sqrt(phase)) * Visibility;
+        return (phase, size);
+    }
 
     internal Foot Step(Lake lake, Dock route, int i)
     {
