@@ -13,15 +13,17 @@ This private project is a local, third-person fishing game for Lincoln. The only
 
 ## Local loop
 
-Work from the repository root. Follow the [Mac setup](context/TECH-STACK.md#mac-build). The project opens at [godot/project.godot](godot/project.godot). Run `tools/mac.sh import` before the first editor session. The `run` command includes that step.
+Work from the repository root. Follow the [Mac setup](context/TECH-STACK.md#mac-build). **Keep automated tests off Ed’s desktop.** Use headless checks for logic and startup. For screenshots, movies and graphics measurements use the [hidden Metal workflow](context/GRAPHICS.md#hidden-metal-tests), including when reusing an older private study. Batch views in one run. If hidden launch fails, stop that run without a visible retry.
 
 ```sh
 tools/mac.sh test
-tools/mac.sh run
 tools/mac.sh export
+tools/hidden-metal.sh "dist/Reel Fishing.app" --quit-after 120
 ```
 
-Open `dist/Reel Fishing.app` separately. Use `tools/mac.sh package` for a local ZIP. Edit source inputs in `data/`. The `import` and `run` commands replace `godot/data/`. Keep captures and private studies outside `godot/`. Keep startup, fishing, guides and saves available offline. Weather is the sole live service.
+Open a visible window only when Ed needs to see the live game or test it manually. Reserve `tools/mac.sh run`, `Play.command` and opening the app directly for that purpose. Run `tools/mac.sh import` before the first editor session with [project.godot](godot/project.godot). The `run` command includes that step.
+
+Use `tools/mac.sh package` for a local ZIP. Edit source inputs in `data/`. The `import` and `run` commands replace `godot/data/`. Keep captures and private studies outside `godot/`. Keep startup, fishing, guides and saves available offline. Weather is the sole live service.
 
 ## Protect the game and its inputs
 
@@ -34,5 +36,5 @@ Open `dist/Reel Fishing.app` separately. Use `tools/mac.sh package` for a local 
 ## Before handing off
 
 - For code or asset changes, run focused checks, `tools/mac.sh test` and `tools/mac.sh export`. Add regression coverage for changed mechanics. See [verification by area](context/TECH-STACK.md#verification-by-area).
-- Inspect visible changes in the exported app on Metal. Compare the same camera and conditions. For motion check entry, a full cycle and exit. State which checks ran and what still needs visual judgment.
+- Inspect hidden Metal captures from the exported app. Compare the same camera and conditions. For motion check entry, a full cycle and exit. State which checks ran and what still needs visual judgment.
 - Check the diff and `git diff --check`. Keep [README.md](README.md) current for player-facing changes. Update the relevant context page for changes to scope, boundaries, tooling or decisions. Keep character follow-ups in the [existing list](README.md#deferred-character-refinements).
