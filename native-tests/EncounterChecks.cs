@@ -157,6 +157,15 @@ internal static class EncounterChecks
                 if (p.Carrying && !previous.Carrying) pickups++;
                 if (p.Carrying && FishHeight(p) > 0 && FishHeight(previous) <= 0) exits++;
                 if (p.Shoulder < 0 && previous.Shoulder >= 0) beats++;
+                if (p.Carrying && p.Legs < -.9f)
+                {
+                    // Upper tail corner in spine space. Here the belly slopes
+                    // up toward the rump and clears the -0.11 m plane.
+                    float angle = p.Legs + p.FishPitch;
+                    float top = -.08f + .13f * MathF.Sin(p.Legs) - .224f * MathF.Cos(p.Legs)
+                        - .255f * MathF.Sin(angle) + .072f * MathF.Cos(angle);
+                    if (top > -.11f) throw new InvalidDataException($"Fish tail reaches the eagle's belly at {t}s");
+                }
                 // Conservative lower edge of the long primary at mid chord.
                 float tip = p.Height + .05f + .49f * MathF.Sin(p.Shoulder)
                     + .59f * MathF.Sin(p.Shoulder + p.Wrist);

@@ -1367,10 +1367,19 @@ def eagle():
             (0, -0.092, -0.302, 0.009, 0.049),
             (0, -0.038, -0.304, 0.012, 0.013),
         ],
-        tile=2,
+        tile=1,
     )
     for s in SIDES:
         c.bead(DETAIL, DARK, (s * 0.026, 0.28, -0.301), (0.006, 0.008, 0.008))
+
+    # Eagle.gdshader gives every point on tile 2 a copper wing highlight.
+    mantle = set()
+    for face, coords in zip(c.faces, c.uv, strict=True):
+        for vertex, (u, v) in zip(face, coords, strict=True):
+            if u < 0.5 and v > 0.5:
+                mantle.update(bone for bone, weight in c.weights[vertex].items() if weight > 0)
+    if mantle != {"Wing0", "Wing1", "Wrist0", "Wrist1"}:
+        raise ValueError("Use coat tile 2 only for the two eagle wing mantles, from shoulder through wrist")
     return c
 
 

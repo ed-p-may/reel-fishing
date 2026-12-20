@@ -214,7 +214,7 @@ internal sealed class EncounterModel
         skeleton.SetBonePoseScale(tail, new(pose.Fan, 1, 1));
         Rotate(legs, new(pose.Legs, 0, 0));
         Rotate(grip, new(pose.Open, 0, 0));
-        Detail(pose.Carrying, -.48f * pose.Legs - pose.Pitch);
+        Detail(pose.Carrying, pose.FishPitch);
         for (int i = 0; i < 2; i++)
         {
             int sign = Sides[i];

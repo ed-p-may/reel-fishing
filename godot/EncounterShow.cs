@@ -9,7 +9,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
     private readonly Vector4[] wakes = new Vector4[3];
     private Node3D? spray;
     private Shader? eagleShader;
-    private bool requestedShader;
+    private ResourceLoader.ThreadLoadStatus shaderStatus;
     private float age, splashAge, retreat;
     public bool Finished => visits.Finished;
     public bool Active => family.Length > 0;
@@ -34,6 +34,21 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         return new((float)x, height, (float)z);
     }
 
+    // Use the ordinary ticket's initial wait to load the shader. Only the
+    // eagle needs to wait for it or report a missing resource at model load.
+    private void PrepareEagle()
+    {
+        const string path = "res://Eagle.gdshader";
+        if (shaderStatus == ResourceLoader.ThreadLoadStatus.InvalidResource)
+            shaderStatus = ResourceLoader.LoadThreadedRequest(path) == Error.Ok
+                ? ResourceLoader.ThreadLoadStatus.InProgress : ResourceLoader.ThreadLoadStatus.Failed;
+        if (shaderStatus != ResourceLoader.ThreadLoadStatus.InProgress) return;
+        shaderStatus = ResourceLoader.LoadThreadedGetStatus(path);
+        if (shaderStatus == ResourceLoader.ThreadLoadStatus.InProgress && visits.Kind != Encounter.Eagle) return;
+        eagleShader = ResourceLoader.LoadThreadedGet(path) as Shader;
+        shaderStatus = eagleShader == null ? ResourceLoader.ThreadLoadStatus.Failed : ResourceLoader.ThreadLoadStatus.Loaded;
+    }
+
     public void Frame(float dt, Walker player, Rowboat boat, int month, double sun, WeatherState weather)
     {
         if (Finished) return;
@@ -42,18 +57,10 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
             var forward = -camera.Basis.Z;
             visits.Tick(dt, lake, view.Maps, player, boat, Atan2(forward.X, -forward.Z), month, sun, weather,
                 System.DateTimeOffset.UtcNow.ToUnixTimeSeconds(), camera.Position.Y < 0, view.Contours);
-            // Compile during the ordinary ticket's 12–32 s wait. Loading on
-            // the first frame of the flight can interrupt play on cold Metal.
-            if (visits.OrdinaryVisit && eagleShader == null)
-            {
-                const string path = "res://Eagle.gdshader";
-                if (!requestedShader)
-                    requestedShader = ResourceLoader.LoadThreadedRequest(path) == Error.Ok;
-                if (requestedShader && (visits.Kind != Encounter.None ||
-                    ResourceLoader.LoadThreadedGetStatus(path) != ResourceLoader.ThreadLoadStatus.InProgress))
-                    eagleShader = ResourceLoader.LoadThreadedGet(path) as Shader
-                        ?? throw new System.IO.InvalidDataException($"Missing {path}");
-            }
+        }
+        if (visits.OrdinaryVisit) PrepareEagle();
+        if (!Active)
+        {
             if (visits.Kind == Encounter.None) return;
             family = new EncounterModel[visits.Kind == Encounter.Bears ? 3 : 1];
             for (int i = 0; i < family.Length; i++)

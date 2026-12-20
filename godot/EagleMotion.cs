@@ -10,6 +10,9 @@ internal readonly record struct EagleMotion(float Along, float Height, float Pit
     internal const float SplashAlong = 15.21f;
     internal const float Duration = 10;
 
+    // Let the fish follow the climb once its tail approaches the belly.
+    internal float FishPitch => Max(-.48f * Legs - Pitch, -.50f - Legs);
+
     private static float Ease(float a, float b, float t)
     {
         float u = System.Math.Clamp((t - a) / (b - a), 0, 1);
