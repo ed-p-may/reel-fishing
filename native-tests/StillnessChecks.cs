@@ -54,6 +54,22 @@ internal static class StillnessChecks
                         (Math.Abs(p.Yaw) > .15f && p.Along < 12.55f) ||
                         (exit >= .19f && exit <= 3.8f && p.Coverage != 1))
                         throw new InvalidDataException($"Check turtle slide and swim at {age}s + {exit}s");
+                    if (p.Release == 1 && p.Swim == 0)
+                    {
+                        // Sample the bottom of the shell in dock coordinates, including
+                        // the spaces between the five low plates as they cross the lip.
+                        double gap = double.PositiveInfinity;
+                        for (int mm = -90; mm <= 90; mm++)
+                        {
+                            double offset = mm * .001;
+                            double station = p.Along - offset * Math.Cos(p.Pitch) + .0096 * Math.Sin(p.Pitch);
+                            double bottom = p.Height + offset * Math.Sin(p.Pitch) + .0096 * Math.Cos(p.Pitch);
+                            double plank = Stillness.Deck - Math.Max(0, station - Stillness.RampTop) * Stillness.Drop / Stillness.RampRun;
+                            gap = Math.Min(gap, bottom - plank);
+                        }
+                        if (gap is < -.0002 or > .001)
+                            throw new InvalidDataException($"Turtle slide clearance {gap} m at {age}s + {exit}s, {hz} Hz");
+                    }
                     prior = p;
                 }
                 var gone = PierTurtleMotion.At(age, 4.4f);

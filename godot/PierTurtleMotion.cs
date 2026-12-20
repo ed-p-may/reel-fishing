@@ -44,6 +44,15 @@ internal readonly record struct PierTurtleMotion(float Travel, float Height, flo
         float stroke = Tau * (1.24f * t + .45f * Ease(1.4f, 2.1f, exit));
         float height = Board(Max(-Length, s)) + .006f * (1 - Ease(0, .105f, Abs(s)));
         height += .004f * walk * (1 - Cos(2 * phase));
+        // Fold the feet and rest on the plastron. Its lowest plates are
+        // 9.6 mm above the walking origin. While crossing the crest the
+        // underside is tangent to the lip, then parallel to the slope.
+        if (release > 0 && swim < 1)
+        {
+            float uphill = (float)Stillness.RampTop - Station(s);
+            float supported = (float)Stillness.Deck + (uphill * Sin(pitch) - .0096f) / Cos(pitch);
+            height += (supported - height) * release * (1 - swim);
+        }
         height += .016f * (swim - afloat);
         height -= afloat * (.021f + .34f * Ease(1.44f, 3.58f, departure) + .008f * Sin(stroke));
         float yaw = .056f * Sin(phase) * walk + PI * turn + .043f * Sin(stroke) * swim;
