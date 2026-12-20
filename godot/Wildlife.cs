@@ -16,6 +16,7 @@ internal sealed class Wildlife
     private readonly Node3D[] minnows = new Node3D[SchoolSize];
     private readonly Lake lake;
     private readonly LakeView view;
+    private readonly RaccoonRig raccoon;
     private Guest active;
     private Node3D animal = null!;
     private Transform3D start, takeoff;
@@ -46,6 +47,7 @@ internal sealed class Wildlife
                 if (part is not MeshInstance3D) joints.Add(part.Name, part);
             model.Visible = false;
         }
+        raccoon = new RaccoonRig(models[Guest.Raccoon]);
         minnows[0] = models[Guest.Minnow];
         for (int i = 1; i < minnows.Length; i++)
         {
@@ -106,7 +108,9 @@ internal sealed class Wildlife
             case Guest.Chickadee:
                 Perch(angler, row, age, exit);
                 break;
-            case Guest.Raccoon: Raccoon(row, age, exit); break;
+            case Guest.Raccoon:
+                raccoon.Pose(lake, start, row.Hull, age, visit.Exit, (float)weather.Cloud);
+                break;
             case Guest.Otter: Otter(age, exit); break;
             case Guest.Minnow: School(player, age, exit); break;
             case Guest.Turtle: Turtle(age, exit); break;
@@ -176,33 +180,6 @@ internal sealed class Wildlife
         Part("OtterTail").Rotation = new(0, .26f * Sin(6 * (t + visit.Exit)), 0);
         Ripple(point, point.Y < -.07f);
         animal.Scale = Vector3.One * (1 - SmoothStep(.75f, 1, exit));
-    }
-
-    private void Raccoon(Rowing row, float t, float exit)
-    {
-        float up = SmoothStep(1.4f, 2.6f, t) * (1 - SmoothStep(0, .25f, exit));
-        float retreat = Lerp(1 - SmoothStep(0, 1.5f, t), 1, SmoothStep(.22f, 1, exit));
-        float run = 1 - up;
-        float stride = Sin((t + visit.Exit) * 24);
-        // Stay a head length behind the transom until the nose clears
-        // the rail, then take the last step and put both paws on top.
-        float clearance = .49f * (1 - up * up);
-        var p = start * new Vector3(0, 0, 2.45f + Lerp(clearance, 4, retreat));
-        p.Y = (float)lake.Grade(p.X, p.Z) + run * (.143f + .011f * stride);
-        float turn = SmoothStep(.14f, .38f, exit);
-        var facing = start.Basis * new Basis(Vector3.Up, Pi * turn);
-        var rail = row.Hull.ToGlobal(new(0, .536f, 2.12f));
-        float height = Lerp(.89f, (rail.Y - p.Y + .024f) / .486f, up);
-        animal.GlobalTransform = new(facing * new Basis(Vector3.Right, -run * 1.06f) *
-            Basis.FromScale(new(1, height, 1)), p);
-        Part("RaccoonHead").Rotation = new(run * 1.06f - .34f * up + .1f * Sin(t * 4), .32f * Sin(t * 2), 0);
-        Part("RaccoonTail").Rotation = new(1.14f * run, .24f * Sin((t + visit.Exit) * 3), 0);
-        Part("PawL").Rotation = new(-run * (.62f + .38f * stride), 0, 0);
-        Part("PawR").Rotation = new(-run * (.62f - .38f * stride), 0, 0);
-        Part("FootL").Rotation = new(run * (1.06f - .42f * stride), 0, 0);
-        Part("FootR").Rotation = new(run * (1.06f + .42f * stride), 0, 0);
-        Part("FootL").Scale = Part("FootR").Scale = new(1, 1 + .7f * run, 1);
-        animal.Scale *= SmoothStep(0, .18f, t) * (1 - SmoothStep(.86f, 1, exit));
     }
 
     private void School(Walker player, float t, float exit)

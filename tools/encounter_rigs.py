@@ -218,7 +218,7 @@ class Character:
                 (r * 0.21,) * 3,
             )
 
-    def export(self, material):
+    def build(self, material):
         bpy.ops.object.select_all(action="DESELECT")
         arm = bpy.data.armatures.new(self.name)
         rig = bpy.data.objects.new(self.name, arm)
@@ -268,6 +268,10 @@ class Character:
                 + self.fur_normals
                 + [(0, 0, 0)] * (len(self.points) - self.fur_start - len(self.fur_normals))
             )
+        return rig
+
+    def export(self, material):
+        rig = self.build(material)
         bpy.ops.export_scene.gltf(
             filepath=str(OUTPUT / (self.name + ".glb")),
             use_selection=True,

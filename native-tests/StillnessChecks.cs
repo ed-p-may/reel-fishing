@@ -4,6 +4,76 @@ using System.Linq;
 
 internal static class StillnessChecks
 {
+    private static (float X, float Z, bool Down) Plant(RaccoonMotion p, int side, bool fore)
+    {
+        var paw = p.Step(side, fore);
+        float z = paw.Back - (fore ? .34f : 0);
+        var (sin, cos) = MathF.SinCos(p.Turn);
+        return (paw.X * cos + z * sin, p.Back + z * cos - paw.X * sin,
+            paw.Lift == 0 && (!fore || p.Reach(side) == 0));
+    }
+
+    private static void RaccoonVisit()
+    {
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            var first = RaccoonMotion.At(0, 0);
+            var hold = RaccoonMotion.At(3.73f, 0);
+            if (first.Back != 4 || first.Visibility != 0 || hold.Back != 0 || hold.Look < .5f ||
+                hold.Reach(0) != 1 || hold.Reach(1) != 1 || RaccoonMotion.At(4.42f, 0).Blink > .03f)
+                throw new InvalidDataException("Check the raccoon approach, rail grip, glance and blink");
+            var previous = first;
+            int strides = 0;
+            for (int frame = 1; frame <= 10 * hz; frame++)
+            {
+                float t = frame / (float)hz;
+                var pose = RaccoonMotion.At(t, 0);
+                if (pose.Back > previous.Back + .00001f || (previous.Back - pose.Back) * hz > 2.5f ||
+                    pose.Rise < previous.Rise || pose.Reach(0) < pose.Reach(1))
+                    throw new InvalidDataException($"Discontinuous raccoon approach or reach at {t}s");
+                for (int i = 0; i < 2; i++)
+                {
+                    var step = pose.Step(i, false);
+                    var old = previous.Step(i, false);
+                    if (step.Lift == 0 && old.Lift > 0) strides++;
+                    if (pose.Speed == 1 && step.Lift == 0 && old.Lift == 0 &&
+                        Math.Abs(pose.Back + step.Back - previous.Back - old.Back) > .0001f)
+                        throw new InvalidDataException($"Raccoon foot {i} slid in stance at {t}s");
+                    if (t >= 2.56f && (step.Back != 0 || step.Lift != 0 || pose.Reach(i) != 1))
+                        throw new InvalidDataException($"Raccoon lost support at {t}s");
+                }
+                previous = pose;
+            }
+            if (strides < 12) throw new InvalidDataException("Check raccoon run and final short steps");
+            foreach (float age in new[] { 0f, .05f, .4f, 1.8f, 2.19f, 2.49f, 6f, 10f })
+            {
+                var prior = RaccoonMotion.At(age, 0);
+                for (int frame = 1; frame < 2.4f * hz; frame++)
+                {
+                    float exit = frame / (float)hz;
+                    var pose = RaccoonMotion.At(age, exit);
+                    if (pose.Turn < prior.Turn || pose.Back < prior.Back - .00001f ||
+                        (pose.Back - prior.Back) * hz > 3.4f || pose.Rise > prior.Rise ||
+                        pose.Turn > .1f && pose.Reach(0) > .12f)
+                        throw new InvalidDataException($"Check raccoon release before turning at {age}s + {exit}s");
+                    if (exit >= .13f && exit < 2.17f && pose.Visibility != 1)
+                        throw new InvalidDataException("Raccoon entrance fade froze on interruption");
+                    for (int leg = 0; leg < 4; leg++)
+                    {
+                        var a = Plant(prior, leg % 2, leg >= 2);
+                        var b = Plant(pose, leg % 2, leg >= 2);
+                        if (a.Down && b.Down && (Math.Abs(a.X - b.X) > .0001f || Math.Abs(a.Z - b.Z) > .0001f))
+                            throw new InvalidDataException($"Raccoon paw {leg} slid at {age}s + {exit}s, {hz} Hz");
+                    }
+                    prior = pose;
+                }
+                var gone = RaccoonMotion.At(age, 2.4f);
+                if (gone.Visibility != 0 || Math.Abs(gone.Back - 4) > .001f || gone.Turn != MathF.PI)
+                    throw new InvalidDataException("Raccoon should retreat up the bank and disappear");
+            }
+        }
+    }
+
     private sealed class Rolls(int first = 0, int later = 0) : Random
     {
         public int Count { get; private set; }
@@ -18,6 +88,7 @@ internal static class StillnessChecks
             if (!ok) throw new InvalidDataException(message);
         }
 
+        RaccoonVisit();
         var maps = new WaterMaps(lake);
         var cast = new Casting(lake);
         var player = new Walker(lake, cast, shore);
