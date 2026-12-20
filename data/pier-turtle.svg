@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="768" viewBox="0 0 180 128">
+  <!-- Millimetres in side view, starting 10 mm beyond the nose. -->
+  <rect width="180" height="128" fill="#67552f"/>
+  <path fill="#856942" d="M2 14H130L90 33Q66 22 40 29L31 27 14 36 6 35Z"/>
+  <path fill="#493421" d="M8 49Q32 48 43 53L91 80 160 90V125H0Z"/>
+  <path fill="#aa7432" d="M9 47Q22 48 38 54L81 82Q111 92 146 97L92 95Q65 85 37 59L14 57Z"/>
+  <path fill="#eaa438" d="M12 45Q23 47 34 48Q51 62 57 60L80 75Q104 83 145 89L107 90Q78 82 62 71L41 59 28 51Q8 50 12 45Z"/>
+  <path fill="#f1b441" d="M51 36Q57 32 64 34Q73 35 80 45L76 46Q58 42 52 40Z"/>
+  <path fill="#c88b38" d="M51 38Q69 40 80 45L70 46 58 43Z"/>
+  <path fill="#bf8639" d="M80 52Q98 66 123 67L113 70Q91 66 80 52Z"/>
+  <path fill="#ffcd69" d="M6 39Q11 46 20 48L16 54 7 51Z"/>
+  <path stroke="#291c14" stroke-width="1.15" fill="none" d="M6 47Q18 51 27 51T42 54"/>
+  <path fill="#c59a50" d="M11 32L19 29Q30 24 48 27L36 28 25 31Z"/>
+</svg>

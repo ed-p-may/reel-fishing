@@ -18,6 +18,7 @@ internal sealed class Wildlife
     private readonly LakeView view;
     private readonly RaccoonRig raccoon;
     private readonly ChickadeeRig chickadee;
+    private readonly PierTurtleRig turtle;
     private Guest active;
     private Node3D animal = null!;
     private Transform3D start, takeoff;
@@ -50,6 +51,7 @@ internal sealed class Wildlife
         }
         raccoon = new RaccoonRig(models[Guest.Raccoon]);
         chickadee = new ChickadeeRig(models[Guest.Chickadee]);
+        turtle = new PierTurtleRig(models[Guest.Turtle]);
         minnows[0] = models[Guest.Minnow];
         for (int i = 1; i < minnows.Length; i++)
         {
@@ -117,7 +119,11 @@ internal sealed class Wildlife
                 break;
             case Guest.Otter: Otter(age, exit); break;
             case Guest.Minnow: School(player, age, exit); break;
-            case Guest.Turtle: Turtle(age, exit); break;
+            case Guest.Turtle:
+                var pose = PierTurtleMotion.At(age, visit.Exit);
+                var point = turtle.Pose(lake.Docks[0], pose, (float)weather.Cloud);
+                Ripple(point, point.Y < 0);
+                break;
         }
     }
 
@@ -200,30 +206,5 @@ internal sealed class Wildlife
             fish.GlobalTransform = new(Basis.LookingAt(direction).Scaled(Vector3.One * size), p);
             tails[i].Rotation = new(0, .45f * Sin(phase + 18 * t + 39 * visit.Exit), 0);
         }
-    }
-
-    private void Turtle(float t, float exit)
-    {
-        var dock = lake.Docks[0];
-        float climb = SmoothStep(.2f, 4, t);
-        float slide = SmoothStep(0, .29f, exit);
-        float along = Lerp(12.94f, 10.65f, climb);
-        along = Lerp(along, Max(along, 12.68f), slide) + 4.6f * SmoothStep(.19f, 1, exit);
-        var p = dock.Offset(along, Stillness.RampX);
-        float ramp = Clamp((along - (float)Stillness.RampTop) / (float)Stillness.RampRun, 0, 1);
-        float h = (float)Stillness.Deck - ramp * (float)Stillness.Drop;
-        h += .016f * (1 - SmoothStep(0, .16f, Abs(along - (float)Stillness.RampTop)));
-        h -= .36f * SmoothStep(12.3f, 15, along);
-        float pitch = Atan2((float)Stillness.Drop, (float)Stillness.RampRun) *
-            SmoothStep(10.84f, 11.14f, along) * (1 - SmoothStep(12.18f, 12.5f, along));
-        float stroke = (1 - SmoothStep(.8f, 1, climb) + slide) * Sin(11 * (t + visit.Exit));
-        var point = new Vector3((float)p.X, h + .008f * Abs(stroke), (float)p.Z);
-        var basis = new Basis(Vector3.Up, Pi * (1 - SmoothStep(.25f, .4f, exit)) - (float)dock.Yaw) * new Basis(Vector3.Right, pitch);
-        animal.GlobalTransform = new(basis, point);
-        Part("TurtleHead").Rotation = new(.11f * Sin(2 * t), .3f * Sin(t * 2), 0);
-        Part("ForeL").Rotation = Part("HindR").Rotation = new(.26f * stroke, .44f * stroke, 0);
-        Part("ForeR").Rotation = Part("HindL").Rotation = new(-.26f * stroke, -.44f * stroke, 0);
-        Ripple(point, h < 0);
-        animal.Scale = Vector3.One * (1 - SmoothStep(.86f, 1, exit));
     }
 }
