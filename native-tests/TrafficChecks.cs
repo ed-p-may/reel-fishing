@@ -117,13 +117,22 @@ internal static class TrafficChecks
             if (strokes is < 95 or > 128 || folded < hz || gliding < hz / 2 || (i > 0 && independent < hz * 8))
                 throw new InvalidDataException($"Check goose {i} cadence, recovery, glides and phase offsets at {hz} Hz");
         }
-        for (double t = 0; t < 32; t += .1)
-        for (int i = 0; i < flock.Length; i++)
+        for (int frame = 0; frame <= 32 * hz; frame++)
         {
-            var p = flock[i] = Traffic.Goose(i, t);
-            for (int j = 0; j < i; j++)
-                if (double.Hypot(p.X - flock[j].X, p.Z - flock[j].Z) < 2.5)
-                    throw new InvalidDataException($"Keep geese {i} and {j} a wingspan apart at {t:F2}s");
+            double t = (double)frame / hz;
+            var leader = flock[0] = Traffic.Goose(0, t);
+            double forwardX = -Sin(leader.Yaw), forwardZ = -Cos(leader.Yaw);
+            for (int i = 1; i < flock.Length; i++)
+            {
+                var p = flock[i] = Traffic.Goose(i, t);
+                double dx = p.X - leader.X, dz = p.Z - leader.Z;
+                double lateral = dx * forwardZ - dz * forwardX;
+                if (dx * forwardX + dz * forwardZ >= 0 || (i % 2 == 0 ? lateral <= 0 : lateral >= 0))
+                    throw new InvalidDataException($"Goose {i} must trail the leader on its side of the V at {t:F2}s");
+                for (int j = 0; j < i; j++)
+                    if (double.Hypot(p.X - flock[j].X, p.Z - flock[j].Z) < 2.5)
+                        throw new InvalidDataException($"Keep geese {i} and {j} a wingspan apart at {t:F2}s");
+            }
         }
     }
 }

@@ -19,12 +19,15 @@ internal static class GooseMesh
         {
             tool.SetColor(new Color(color));
             int start = count;
+            // The left mantle reverses its section axis for winding. Keep
+            // the shader's chord running from front to back on both wings.
+            float direction = region == Region.Mantle ? across.Z : 1;
             foreach (var (x, y, z, width, height) in sections)
             {
                 for (int j = 0; j < sides; j++)
                 {
                     float angle = Tau * j / sides, u = Cos(angle);
-                    tool.SetUV(new((int)region, u * .5f + .5f));
+                    tool.SetUV(new((int)region, direction * u * .5f + .5f));
                     tool.AddVertex(new Vector3(x, y, z) + across * (width * u) + Vector3.Up * (height * Sin(angle)));
                     count++;
                 }
