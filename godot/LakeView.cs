@@ -221,6 +221,13 @@ public sealed class LakeView
         water.SetShaderParameter("strokes", strokes);
     }
 
+    internal void SnapperContact(Vector3 contact, Vector2 forward)
+    {
+        world?.PressPlants(contact);
+        ground.SetShaderParameter("snapper", new Vector4(contact.X, contact.Z,
+            forward.X * contact.Y, forward.Y * contact.Y));
+    }
+
     internal void PrintAt(Vector4 pose) => ground.SetShaderParameter("footprint", pose);
     internal void Swell(Vector4 wave) => water.SetShaderParameter("swell", wave);
     internal void Undertow(Vector4 course, float strength)

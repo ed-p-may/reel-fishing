@@ -15,6 +15,57 @@ internal static class EncounterChecks
         public override double NextDouble() => .5;
     }
 
+    private static void SnapperWalk(Lake lake)
+    {
+        var route = new Dock(-248.5, 856, -Math.PI / 2);
+        var start = SnapperMotion.At(lake, route, 0);
+        var alert = SnapperMotion.At(lake, route, SnapperMotion.Start);
+        var end = SnapperMotion.At(lake, route, SnapperMotion.Duration);
+        if (start.Visibility != 0 || alert.Visibility != 1 || end.Visibility != 0 ||
+            alert.Along != 0 || alert.Neck <= start.Neck || Math.Abs(end.Along - 4.945f) > .001f ||
+            SnapperMotion.At(lake, route, 2.33f).Eye > .02f)
+            throw new InvalidDataException("Keep the snapper's blink, look up, five-metre walk and fades");
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            var previous = start;
+            int[] steps = new int[4];
+            for (int frame = 1; frame <= SnapperMotion.Duration * hz; frame++)
+            {
+                float t = frame / (float)hz;
+                var pose = SnapperMotion.At(lake, route, t);
+                if (pose.Along < previous.Along || (pose.Along - previous.Along) * hz > .38f ||
+                    !float.IsFinite(pose.Height) || Math.Abs(pose.Height - previous.Height) * hz > .24f)
+                    throw new InvalidDataException($"Snapper jumped at {t}s");
+                int planted = 0;
+                for (int i = 0; i < 4; i++)
+                {
+                    var pad = pose.Step(lake, route, i);
+                    var old = previous.Step(lake, route, i);
+                    var p = route.Offset(pad.Along, pad.Side);
+                    double clearance = pad.Height - Terrain.Floor(lake, [], p.X, p.Z);
+                    if (clearance < .045 || Math.Abs(pad.Along - old.Along) * hz > 1.6f)
+                        throw new InvalidDataException($"Check snapper reach and pad clearance on leg {i} at {t}s");
+                    if (i >= 2)
+                    {
+                        float silt = pose.Silt(i).Size;
+                        if (t <= SnapperMotion.Start && silt != 0 || pad.Lift > .5f && pose.Visibility == 1 && silt < .5f)
+                            throw new InvalidDataException($"Check snapper silt at rear push-off on leg {i} at {t}s");
+                    }
+                    if (pad.Lift > 0) continue;
+                    planted++;
+                    if (old.Lift > 0) steps[i]++;
+                    else if (Math.Abs(pad.Along - old.Along) > .00001f || pad.Side != old.Side || clearance > .061)
+                        throw new InvalidDataException($"Snapper foot {i} slid or floated at {t}s");
+                }
+                if (planted < 2 || t <= SnapperMotion.Start && planted != 4)
+                    throw new InvalidDataException($"Lost snapper support at {t}s");
+                previous = pose;
+            }
+            if (steps.Any(n => n is < 10 or > 11))
+                throw new InvalidDataException("Expected alternating front and rear snapper steps");
+        }
+    }
+
     private static void BeaverCrossing()
     {
         // Lower edge at the last blade section, including its 4 mm half-thickness.
@@ -342,6 +393,7 @@ internal static class EncounterChecks
     {
         BeaverCrossing();
         BearCrossing(lake);
+        SnapperWalk(lake);
         OtterVisit(lake);
         MooseFeeding(lake);
         EagleFlight();

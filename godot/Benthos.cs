@@ -12,6 +12,7 @@ public sealed class Benthos
     private readonly Discoveries sites;
     private readonly WaterMaps maps;
     private readonly Mesh stones, branches, grass, pondweed;
+    private readonly ShaderMaterial plants = new() { Shader = GD.Load<Shader>("res://Weeds.gdshader") };
     private Vector2I center;
     private int season;
 
@@ -28,11 +29,13 @@ public sealed class Benthos
         pondweed = Fronds(true);
     }
 
-    private static ArrayMesh Fronds(bool leaves)
+    internal void Press(Vector3 contact) => plants.SetShaderParameter("snapper", contact);
+
+    private ArrayMesh Fronds(bool leaves)
     {
         using var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
-        tool.SetMaterial(new ShaderMaterial { Shader = GD.Load<Shader>("res://Weeds.gdshader") });
+        tool.SetMaterial(plants);
         for (int i = 0; i < 7; i++)
         {
             float a = i * 2.4f;
