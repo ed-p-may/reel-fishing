@@ -4,6 +4,66 @@ using System.Linq;
 
 internal static class StillnessChecks
 {
+    private static void PierTurtleVisit()
+    {
+        var bask = PierTurtleMotion.At(5.56f, 0);
+        if (Math.Abs(bask.Along - 10.65f) > .0001f || Math.Abs(bask.Height - Stillness.Deck) > .0001f ||
+            bask.Pitch != 0 || bask.Reach != 1 || PierTurtleMotion.At(7, 0).Look >= 0 ||
+            PierTurtleMotion.At(7.64f, 0).Blink > .05f || PierTurtleMotion.At(9, 0).Raise > -.2f)
+            throw new InvalidDataException("Check Copperleaf's deck position, glance, blink and neck dip");
+
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            var prior = PierTurtleMotion.At(0, 0);
+            int steps = 0;
+            for (int frame = 1; frame <= 12 * hz; frame++)
+            {
+                float age = frame / (float)hz;
+                var p = PierTurtleMotion.At(age, 0);
+                if (p.Along > prior.Along || p.Swim > prior.Swim || (prior.Along - p.Along) * hz > 1.25f)
+                    throw new InvalidDataException($"Pier turtle approach jumped at {age}s");
+                int planted = 0;
+                for (int leg = 0; leg < 4; leg++)
+                {
+                    var a = prior.Step(leg);
+                    var b = p.Step(leg);
+                    if (p.Swim > 0 || b.Lift != 0) continue;
+                    planted++;
+                    if (a.Lift > 0) steps++;
+                    else if (Math.Abs(a.Plant - b.Plant) > .0001f)
+                        throw new InvalidDataException($"Turtle foot {leg} slipped at {age}s, {hz} Hz");
+                    float along = PierTurtleMotion.Station(b.Plant);
+                    double board = Stillness.Deck - Math.Max(0, along - Stillness.RampTop) * Stillness.Drop / Stillness.RampRun;
+                    if (Math.Abs(PierTurtleMotion.Board(b.Plant) - board) > .0001f)
+                        throw new InvalidDataException("Turtle contacts must follow the sloping ramp onto the deck");
+                }
+                if (p.Swim == 0 && (planted < 2 || (age > 5.2f && planted != 4)))
+                    throw new InvalidDataException($"Turtle lost support at {age}s");
+                prior = p;
+            }
+            if (steps < 36) throw new InvalidDataException("Turtle should step up the board");
+
+            foreach (float age in new[] { 0, .3f, 1.2f, 2.4f, 4.13f, 5.56f, 9, 12 })
+            {
+                prior = PierTurtleMotion.At(age, 0);
+                for (int frame = 1; frame < 4.4f * hz; frame++)
+                {
+                    float exit = frame / (float)hz;
+                    var p = PierTurtleMotion.At(age, exit);
+                    if (p.Along < prior.Along || (p.Along - prior.Along) * hz > 2.6f ||
+                        (Math.Abs(p.Yaw) > .15f && p.Along < 12.55f) ||
+                        (exit >= .19f && exit <= 3.8f && p.Coverage != 1))
+                        throw new InvalidDataException($"Check turtle slide and swim at {age}s + {exit}s");
+                    prior = p;
+                }
+                var gone = PierTurtleMotion.At(age, 4.4f);
+                if (PierTurtleMotion.At(age, .23f).Reach > .28f || gone.Along < 16 || gone.Along > 17 ||
+                    gone.Height > -.4f || gone.Coverage != 0 || gone.Swim != 1)
+                    throw new InvalidDataException("Turtle should retract and return through the clear swim lane");
+            }
+        }
+    }
+
     private static void ChickadeeVisit()
     {
         var flare = ChickadeeMotion.At(1.56f, 0);
@@ -140,6 +200,7 @@ internal static class StillnessChecks
 
         RaccoonVisit();
         ChickadeeVisit();
+        PierTurtleVisit();
         var maps = new WaterMaps(lake);
         var cast = new Casting(lake);
         var player = new Walker(lake, cast, shore);

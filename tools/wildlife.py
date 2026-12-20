@@ -10,6 +10,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_parts import ball, group, loft, mesh, path, rod  # noqa: E402
 from chickadee import chickadee  # noqa: E402
+from pier_turtle import pier_turtle  # noqa: E402
 from raccoon import raccoon  # noqa: E402
 
 INK, CREAM, DARK = "16151b", "fff0cb", "433730"
@@ -153,73 +154,6 @@ def minnow():
     )
 
 
-def turtle():
-    joint("Turtle")
-    olive, stripe, red = "38432b", "ffcf42", "e34521"
-
-    def ring(r, z):
-        return [(0.113 * r * cos(i * tau / 32), 0.153 * r * sin(i * tau / 32), z) for i in range(32)]
-
-    loft("Plastron", "d9a145", [ring(0.72, 0.019), ring(1, 0.043)], True)
-    # Broken central markings on the yellow underside, seen from the water.
-    for i in range(-2, 3):
-        y = i * 0.035
-        w = 0.045 - 0.005 * i * i
-        ball("4a392a", 0, y, 0.019, w, 0.018, 0.0015, "Blotch", 14)
-        ball("de8d2c", 0, y, 0.018, w * 0.58, 0.013, 0.001, "Scute", 14)
-    loft(
-        "Shell",
-        olive,
-        [ring(1, 0.041), ring(0.97, 0.063), ring(0.76, 0.095), ring(0.42, 0.114), ring(0.1, 0.12)],
-        True,
-    )
-    for i in range(20):
-        a = i * tau / 20
-        ball(red, 0.111 * cos(a), 0.15 * sin(a), 0.048, 0.009, 0.011, 0.006, "Rim")
-        path(
-            "827538",
-            [
-                (0.112 * cos(a), 0.152 * sin(a), 0.056),
-                (0.085 * cos(a), 0.115 * sin(a), 0.095),
-                (0.045 * cos(a), 0.065 * sin(a), 0.114),
-            ],
-            0.0014,
-        )
-    for r, z in [(0.75, 0.096), (0.41, 0.115)]:
-        pts = ring(r, z)
-        path("a08b48", pts + [pts[0]], 0.0014)
-    joint("TurtleHead", (0, 0.11, 0.057))
-    rod(olive, (0, 0.101, 0.051), (0, 0.17, 0.081), 0.025)
-    ball(olive, 0, 0.18, 0.085, 0.034, 0.048, 0.031, "Head", 18)
-    for s in (-1, 1):
-        eye(s * 0.028, 0.199, 0.096, 0.006)
-        for i in range(2):
-            path(
-                stripe,
-                [
-                    (s * 0.021, 0.118, 0.056 - i * 0.008),
-                    (s * 0.025, 0.156, 0.088 - i * 0.01),
-                    (s * 0.034, 0.183, 0.087 - i * 0.009),
-                    (s * 0.026, 0.21, 0.084 - i * 0.007),
-                ],
-                0.0028,
-            )
-        for front in (False, True):
-            y = 0.083 if front else -0.083
-            joint(("Fore" if front else "Hind") + ("L" if s < 0 else "R"), (s * 0.073, y, 0.049))
-            toe = y + (0.049 if front else -0.039)
-            rod(olive, (s * 0.073, y, 0.049), (s * 0.128, toe, 0.017), 0.016)
-            rod(red, (s * 0.082, y, 0.059), (s * 0.135, toe, 0.025), 0.003)
-            ball(olive, s * 0.13, toe, 0.012, 0.023, 0.026, 0.012, "Foot")
-            for i in range(-1, 2):
-                rod(
-                    CREAM,
-                    (s * 0.13 + i * 0.008, toe + 0.015, 0.012),
-                    (s * 0.13 + i * 0.008, toe + 0.038, 0.002),
-                    0.002,
-                )
-
-
 def export():
     root = Path.cwd()
     models = {}
@@ -231,7 +165,11 @@ def export():
             obj.parent = model
         models[obj] = pivot
     # Each skinned visitor needs its own root and a separate armature.
-    skinned = {"Raccoon": (raccoon, "Silver Birch"), "Chickadee": (chickadee, "Birch")}
+    skinned = {
+        "Raccoon": (raccoon, "Silver Birch"),
+        "Chickadee": (chickadee, "Birch"),
+        "Turtle": (pier_turtle, "Copperleaf"),
+    }
     for name, (make, material) in skinned.items():
         rig = make().build(bpy.data.materials.new(material))
         rig.parent = bpy.data.objects[name]
@@ -278,5 +216,5 @@ if __name__ == "__main__":
     minnow()
     joint("Chickadee")
     insect(False)
-    turtle()
+    joint("Turtle")
     export()
