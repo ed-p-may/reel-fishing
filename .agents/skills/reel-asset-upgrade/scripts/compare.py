@@ -1,21 +1,34 @@
 """Write an offline, uncropped comparison next to a study's original frames."""
 
 import argparse
+from filecmp import cmp
 from pathlib import Path
 import re
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('study', type=Path)
+parser.add_argument('--goal', action='store_true', help='Show only the fixed target and newest game pass')
 args = parser.parse_args()
-targets = [p for p in args.study.glob('target.*') if p.stem == 'target' and p.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp')]
-if not (args.study / 'before.png').is_file() or len(targets) != 1:
-    parser.error('Expected before.png and one target image (PNG, JPEG or WebP)')
-passes = sorted(p.name for p in args.study.iterdir() if re.fullmatch(r'after-[0-9]{2}\.png', p.name))
-frames = [('before.png', 'Game before')]
-frames.extend((name, 'Game after ' + name[6:8]) for name in passes)
-frames.append((targets[0].name, 'Reference'))
+targets = [p for p in args.study.glob('target.*')
+           if p.is_file() and p.stem == 'target' and p.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp')]
+if len(targets) != 1:
+    parser.error('Keep exactly one target image (target.png, .jpg, .jpeg or .webp)')
+passes = sorted(p.name for p in args.study.iterdir() if p.is_file() and re.fullmatch(r'after-[0-9]{2}\.png', p.name))
+if args.goal:
+    if not passes:
+        parser.error('Capture an in-game frame as after-01.png before comparing with the goal')
+    if cmp(targets[0], args.study / passes[-1], shallow=False):
+        parser.error('The game frame is identical to the goal. Use a capture from the exported app')
+    frames = [(targets[0].name, 'Goal'), (passes[-1], 'In game')]
+    out = args.study / f'goal-{passes[-1][6:8]}.html'
+else:
+    if not (args.study / 'before.png').is_file():
+        parser.error('Capture before.png or use --goal to compare only the goal and latest pass')
+    frames = [('before.png', 'Game before')]
+    frames.extend((name, 'Game after ' + name[6:8]) for name in passes)
+    frames.append((targets[0].name, 'Reference'))
+    out = args.study / f'compare-{passes[-1][6:8] if passes else "reference"}.html'
 options = ''.join(f'<option value="{name}">{label}</option>' for name, label in frames)
-out = args.study / f'compare-{passes[-1][6:8] if passes else "reference"}.html'
 html = """<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Reel Fishing · Asset review</title>

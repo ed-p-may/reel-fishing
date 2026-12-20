@@ -4,7 +4,11 @@ Use [`$reel-asset-upgrade`](../.agents/skills/reel-asset-upgrade/SKILL.md) for o
 
 ## Art direction
 
-Ed approved the green rowboat study on 13 December 2026. Aim for the everyday realism of a modern open-world game set in the Berkshires. Keep the silhouettes clear and choose a few colors that remain distinct across the lake. The place should still feel quiet.
+Keep silhouettes clear and choose a few colors that remain distinct across the lake. The place should still feel quiet.
+
+For **wildlife upgrades**, match the warm cel shading of [Lincoln](CHARACTER-PIPELINE.md). Follow the [wildlife guide](WILDLIFE.md) for animal targets, footage and movement.
+
+For **boats, equipment and scenery**, use the everyday realism of the [green rowboat study](BOATS.md#wooden-rowboat) approved on 13 December 2026.
 
 - **Build to scale.** Show how things fit and what supports them. A narrow highlight on an eased edge, a joint and a shadow under a seat do more at fishing distance than hundreds of tiny fasteners.
 - **Give each surface its own finish.** Preserve grain direction, a stable physical texture scale and differences in sheen. Use rich, restrained paint, warm timber and small metal highlights. Reserve stronger contrast for places the player needs to read.
@@ -38,6 +42,8 @@ Check the runtime material before adding geometry. An export may combine finishe
 
 ## Animal rigs
 
+For a model or motion pass, [identify the animal's source](WILDLIFE.md#model-sources) first. This rebuild covers the lake encounter rigs only.
+
 [Encounters.blend](../assets/Encounters.blend) holds nine editable armatures and their skinned meshes. Each rig is offset in Blender for inspection. Each [runtime GLB](../data/encounters/) has its root at the origin. The rubber duck and the earlier stillness visitors have separate sources.
 
 To regenerate the nine rigs from the repository root, protect manual changes first. This overwrites the Blender project, all nine GLBs and their shared texture.
@@ -47,7 +53,7 @@ To regenerate the nine rigs from the repository root, protect manual changes fir
 tools/mac.sh export
 ```
 
-The [generator](../tools/encounter_rigs.py) builds original cross sections, skin weights and UVs in metres. Blender +Y faces forward, which becomes Godot −Z. The rest bones point along Blender +Z, so local rotations in Godot start at identity. The nine rigs use the same weight and UV checks as Lincoln. Each mesh combines vertex pigment with one 1024 × 1024 sRGB texture generated locally with Blender’s NumPy. It contains short undercoat marks, mottled skin, feather vanes and paddle scales. Mammal guard hairs grow from the subdivided skin and share its neck weighting. Keep their custom normals when editing the mesh. Recalculating those normals gives each narrow tuft a dark edge. The image is packed in the editable project. Godot binds the shared PNG once imported. Keep the atlas out of individual GLBs.
+The [generator](../tools/encounter_rigs.py) builds original cross sections, skin weights and UVs in metres. Blender +Y faces forward, which becomes Godot −Z. The rest bones point along Blender +Z, so local rotations in Godot start at identity. The nine rigs use the same weight and UV checks as Lincoln. Each mesh combines vertex pigment with one 1024 × 1024 sRGB texture generated locally with Blender’s NumPy. It contains short undercoat marks, mottled skin, feather vanes and paddle scales. The [beaver](WILDLIFE.md#worked-example) uses a smooth loft and a [separate fur mask](WILDLIFE.md#refining-the-face-and-coat) in its cel shader. On groomed mammals, guard hairs grow from the subdivided skin and share its neck weighting. Keep their custom normals when editing the mesh. Recalculating those normals gives each narrow tuft a dark edge. The image is packed in the editable project. Godot binds the shared PNG once imported. Keep the atlas out of individual GLBs.
 
 [EncounterModel.cs](../godot/EncounterModel.cs) binds the bones used by [EncounterShow.cs](../godot/EncounterShow.cs). Check the snapper’s closed eyelids, the eagle’s wrist bend and fish, the beaver’s tail pivot, both cubs’ waterlines, the moose’s dipped neck and the otter’s inverted pose after editing. The export gate loads each rig in a headless app. Ordinary play only loads the selected animal.
 

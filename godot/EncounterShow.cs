@@ -6,7 +6,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
     private readonly Encounters visits = new(new System.Random(), ProjectSettings.GlobalizePath("user://last-encounter.txt"));
     private EncounterModel[] family = [];
     private EncounterModel Animal => family[0];
-    private readonly Vector3[] wakes = new Vector3[3];
+    private readonly Vector4[] wakes = new Vector4[3];
     private Node3D? spray;
     private float age, splashAge, retreat;
     public bool Finished => visits.Finished;
@@ -52,7 +52,8 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         age += dt;
         var body = Animal.Body;
         float t = age;
-        if (visits.Kind != Encounter.Bears) Animal.Fade(t, visits.Kind switch
+        // Transparency sorts a swimming skin in front of the lake. Surface the beaver by pose.
+        if (visits.Kind is not (Encounter.Bears or Encounter.Beaver)) Animal.Fade(t, visits.Kind switch
         {
             Encounter.Snapper => 29,
             Encounter.Sasquatch => 3.24f,
@@ -90,7 +91,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
                 {
                     float d = t * 1.28f - (i == 0 ? 0 : i == 1 ? 2.65f : 4.52f);
                     var bear = family[i];
-                    wakes[i] = Vector3.Zero;
+                    wakes[i] = Vector4.Zero;
                     bear.Body.Visible = d >= 0 && d < 49;
                     if (!bear.Body.Visible) continue;
                     bear.Fade(d, 49);
@@ -118,16 +119,12 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
                 break;
             case Encounter.Beaver:
                 if (!boat.Aboard || boat.Speed > .12 || Abs(boat.Turn) > .12 || boat.Transferring) { End(); return; }
-                float dive = SmoothStep(5.94f, 6.49f, t);
-                float slap = SmoothStep(5.28f, 5.86f, t) - SmoothStep(5.86f, 6, t);
-                body.Position = Point(t * 1.18f, -.059f - .72f * dive);
-                body.Rotation = new(-.56f * dive, -(float)visits.Route.Yaw, .023f * Sin(t * 6));
-                Animal.Tail(new(-1.13f * slap + .25f * dive, .13f * Sin(t * 2) * (1 - slap), 0));
-                Animal.Head(new(.32f - .43f * dive, .09f * Sin(1.7f * t), 0));
-                // Tucked forefeet, alternating webbed hind feet.
-                for (int i = 0; i < 4; i++) Animal.Paw(i, i < 2 ? -.83f : -.69f + .56f * Sin(t * 7 + i * Pi));
-                wakes[0] = t < 6 ? Wake(Animal, .72f) : Vector3.Zero;
-                if (t >= 6 && spray == null) Splash(Point(6.4f), true);
+                var pose = BeaverMotion.At(t);
+                body.Position = Point(pose.Along, pose.Height);
+                body.Rotation = new(pose.Pitch, -(float)visits.Route.Yaw, pose.Roll);
+                Animal.Beaver(pose, (float)weather.Cloud, view.Contours);
+                wakes[0] = Wake(Animal, .84f, pose.Wake);
+                if (t >= BeaverMotion.Impact && spray == null) Splash(Point(BeaverMotion.SplashAlong), true);
                 body.Visible = t < 6.6f;
                 if (t > 7) End();
                 break;
@@ -138,7 +135,9 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         }
         if (visits.Kind is Encounter.Beaver or Encounter.Bears or Encounter.Humps)
             view.AnimalWakes(new(Sin((float)visits.Route.Yaw), -Cos((float)visits.Route.Yaw)), wakes);
-        if (spray != null && visits.Kind != Encounter.Snapper)
+        if (spray != null && visits.Kind == Encounter.Beaver)
+            SlapSpray(spray, t - BeaverMotion.Impact);
+        else if (spray != null && visits.Kind != Encounter.Snapper)
         {
             splashAge += dt;
             for (int i = 0; i < spray.GetChildCount(); i++)
@@ -150,8 +149,8 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         }
     }
 
-    private static Vector3 Wake(EncounterModel model, float scale) =>
-        new(model.HeadPosition.X, model.HeadPosition.Z, scale);
+    private static Vector4 Wake(EncounterModel model, float scale, float strength = 1) =>
+        new(model.HeadPosition.X, model.HeadPosition.Z, scale, strength);
 
     private static bool Near(Walker p, Vector3 v, float limit) => double.Hypot(p.X - v.X, p.Z - v.Z) < limit;
 
@@ -248,7 +247,7 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         for (int i = 0; i < 3; i++)
         {
             var crest = Point(4.8f + 1.3f * t + (1 - i) * 3);
-            wakes[i] = new(crest.X, crest.Z, lift * .86f);
+            wakes[i] = new(crest.X, crest.Z, lift * .86f, 1);
         }
     }
 
@@ -325,8 +324,29 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
     {
         view.Ripple(new(at.X, at.Z));
         if (slap) audio.Slap((at - camera.Position).Normalized().Dot(camera.Basis.X));
-        spray = Particles(14, .016f, new Color("badce2"));
+        spray = slap ? Particles(24, .01f, new Color("c1e6efa8")) : Particles(14, .016f, new Color("badce2"));
         spray.Position = at;
+        if (slap) spray.Rotation = new(0, -(float)visits.Route.Yaw, 0);
+    }
+
+    // A short fan thrown from both edges of the blade. Release each drop
+    // when it re-enters the lake, even if the camera can see below the surface.
+    private static void SlapSpray(Node3D group, float t)
+    {
+        for (int i = 0; i < group.GetChildCount(); i++)
+        {
+            var drop = group.GetChild<Node3D>(i);
+            float side = i % 2 == 0 ? -1 : 1;
+            float up = 1.15f + (i * 7 % 13) * .14f;
+            float y = t * (up - 4.9f * t);
+            drop.Visible = y >= 0;
+            if (!drop.Visible) continue;
+            drop.Position = new(side * (.078f + t * (.42f + .075f * (i % 9))), y,
+                (.11f + .72f * t) * Sin(i * 2.4f));
+            float size = (.42f + .13f * (i % 4)) * (1 - .65f * SmoothStep(.05f, .3f, t));
+            drop.Scale = new(size, size * (1 + 2.5f * (1 - SmoothStep(0, .19f, t))), size);
+            drop.Rotation = new(0, 0, -side * .37f);
+        }
     }
 
     private Node3D Particles(int count, float radius, Color color)

@@ -8,7 +8,8 @@ internal sealed class EncounterModel
     private readonly ShaderMaterial? shadow;
     private readonly Skeleton3D skeleton = null!;
     private readonly int[] feet = new int[4], wings = new int[2], wrists = new int[2];
-    private readonly int head, tail, detail;
+    private readonly int head, tail, detail, paddle;
+    private readonly ShaderMaterial? beaverCoat;
     private static readonly SphereMesh Sphere = new() { RadialSegments = 16, Rings = 9 };
     private readonly System.Collections.Generic.Dictionary<string, StandardMaterial3D> paints = new();
     private const string Dark = "211a16", Cream = "f6edd9";
@@ -60,6 +61,12 @@ internal sealed class EncounterModel
         }
         if (kind != Encounter.Shadow) head = Bone("Head");
         if (kind is Encounter.Beaver or Encounter.Otter or Encounter.Snapper or Encounter.Humps or Encounter.Shadow) tail = Bone("Tail");
+        if (kind == Encounter.Beaver)
+        {
+            paddle = Bone("Paddle");
+            if (skeleton.GetBoneParent(paddle) != tail)
+                throw new System.IO.InvalidDataException("Beaver paddle must follow the tail");
+        }
         if (kind is Encounter.Moose or Encounter.Eagle or Encounter.Snapper) detail = Bone("Detail");
         if (kind == Encounter.Eagle)
             for (int i = 0; i < 2; i++) { wings[i] = Bone($"Wing{i}"); wrists[i] = Bone($"Wrist{i}"); }
@@ -73,6 +80,17 @@ internal sealed class EncounterModel
             material.AlbedoColor = Colors.White;
             material.AlbedoTexture = GD.Load<Texture2D>("res://data/coat.png");
             if (material.AlbedoTexture == null) throw new System.IO.InvalidDataException($"Missing coat texture for {kind}");
+            if (kind == Encounter.Beaver)
+            {
+                var shader = GD.Load<Shader>("res://Beaver.gdshader")
+                    ?? throw new System.IO.InvalidDataException("Missing beaver shader");
+                beaverCoat = new ShaderMaterial { Shader = shader };
+                beaverCoat.SetShaderParameter("coat", material.AlbedoTexture);
+                var fur = GD.Load<Texture2D>("res://data/beaver-fur.svg")
+                    ?? throw new System.IO.InvalidDataException("Include beaver-fur.svg in the game data");
+                beaverCoat.SetShaderParameter("fur", fur);
+                skin.MaterialOverride = beaverCoat;
+            }
             if (kind == Encounter.Shadow)
             {
                 skin.Layers = 2;
@@ -106,6 +124,13 @@ internal sealed class EncounterModel
                 using var arrays = skin.Mesh.SurfaceGetArrays(0);
                 if (arrays[(int)Mesh.ArrayType.Color].AsColorArray().Length != arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length)
                     throw new System.IO.InvalidDataException($"Missing coat pigment on {kind}");
+                if (kind == Encounter.Beaver)
+                {
+                    var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+                    if (!System.Array.Exists(uv, p => p.Y < .5f && p.X < .5f) ||
+                        !System.Array.Exists(uv, p => p.Y < .5f && p.X > .5f))
+                        throw new System.IO.InvalidDataException("Rebuild Beaver.glb with coat tile 2 and paddle tile 3");
+                }
                 for (int i = 0; i < model.skeleton.GetBoneCount(); i++)
                     if (!model.skeleton.GetBoneRest(i).Basis.IsEqualApprox(Basis.Identity))
                         throw new System.IO.InvalidDataException($"Unexpected rest axes on {kind} bone {i}");
@@ -120,6 +145,20 @@ internal sealed class EncounterModel
     public Vector3 HeadPosition => Body.ToGlobal(skeleton.GetBoneRest(head).Origin);
     public void Head(Vector3 angles) => Rotate(head, angles);
     public void Tail(Vector3 angles) => Rotate(tail, angles);
+
+    public void Beaver(BeaverMotion pose, float cloud, bool contours)
+    {
+        beaverCoat!.SetShaderParameter("cloud_cover", cloud);
+        beaverCoat.SetShaderParameter("coverage", contours ? pose.Visibility : 1f);
+        Head(new(pose.HeadPitch, pose.HeadYaw, 0));
+        Tail(new(pose.TailPitch, pose.TailYaw, 0));
+        Rotate(paddle, new(pose.PaddlePitch, 0, 0));
+        Paw(0, -1.08f);
+        Paw(1, -1.08f);
+        Paw(2, pose.LeftKick);
+        Paw(3, pose.RightKick);
+    }
+
     public void Wing(int side, float beat, float bend) { Rotate(wings[side], new(0, 0, beat)); Rotate(wrists[side], new(0, 0, bend)); }
     public void Scull(float beat)
     {

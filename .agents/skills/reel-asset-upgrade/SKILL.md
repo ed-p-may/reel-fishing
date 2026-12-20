@@ -7,6 +7,8 @@ description: Review or upgrade one Reel Fishing asset against a fixed visual ref
 
 Work on one named model or asset per pass. Read [the project workflow](../../../AGENTS.md) and [graphics context](../../../context/GRAPHICS.md). Respect the requested stopping point. A review produces a comparison and recommendations. Change game files only for an authorized implementation. Leave other models for separate passes.
 
+For animals, use the [wildlife guide](../../../context/WILDLIFE.md) for the target, model source and motion checks. Reuse the chosen reference when available. For a new animal redraw, use the [wildlife prompt](../../../context/WILDLIFE.md#reference-prompt) in place of the equipment example below.
+
 ## Choose the deliverable
 
 - **Review.** Capture or inspect a frame, compare with the target and rank changes. Stop for the requested review before editing.
@@ -105,9 +107,12 @@ Use [compare.py](scripts/compare.py) after each new frame. It writes a local vie
 
 ```sh
 python3 -I "$skill/scripts/compare.py" "$study"
+# Once there is an after-NN.png, compare the same goal with just the newest pass.
+python3 -I "$skill/scripts/compare.py" "$study" --goal
 ```
 
 1. Show the original and target together at matched display width. A wipe is useful when landmarks agree. Flag changed perspective, scale, occlusion and invented details. Keep the originals uncropped. Pick a few visible criteria and rank their likely causes in the actual asset pipeline. If Ed requested target approval, wait there.
 2. For implementation, make the smallest change that addresses the dominant gap. Check the result in game before moving to another layer. If a shared shader or exporter is involved, check an unaffected neighbor and avoid changing the rest of the fleet or lake to improve one view.
 3. After changes, follow [verification by area](../../../context/TECH-STACK.md#verification-by-area). Rebuild with `tools/mac.sh export`, launch the new app and save matched `after-01.png`, `after-02.png` and so on. Compare **game before vs. game after** for regressions and **after vs. fixed target** for direction. Check a second angle, movement, another lighting condition, frame time and offline play in the exported app. Inspect the entire entry and exit sweep against the mesh. For a shared export compare unaffected geometry, transforms and finishes. Report first-load stalls separately from warmed play. Stop at the requested scope.
 4. Link the comparison, prompt and study notes. State what changed, which checks passed, remaining differences and the next useful decision for this asset. Keep captures, generated targets and logs private. Update tracked docs only for durable project changes.
+5. After approval, [close out the wildlife study](../../../context/WILDLIFE.md#after-approval). The goal viewer only needs the target and the chosen pass, so it stays usable when earlier captures are retired.
