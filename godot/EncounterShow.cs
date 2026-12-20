@@ -8,6 +8,8 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
     private EncounterModel Animal => family[0];
     private readonly Vector4[] wakes = new Vector4[3];
     private Node3D? spray;
+    private Shader? eagleShader;
+    private ResourceLoader.ThreadLoadStatus shaderStatus;
     private float age, splashAge, retreat;
     public bool Finished => visits.Finished;
     public bool Active => family.Length > 0;
@@ -32,6 +34,21 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         return new((float)x, height, (float)z);
     }
 
+    // Use the ordinary ticket's initial wait to load the shader. Only the
+    // eagle needs to wait for it or report a missing resource at model load.
+    private void PrepareEagle()
+    {
+        const string path = "res://Eagle.gdshader";
+        if (shaderStatus == ResourceLoader.ThreadLoadStatus.InvalidResource)
+            shaderStatus = ResourceLoader.LoadThreadedRequest(path) == Error.Ok
+                ? ResourceLoader.ThreadLoadStatus.InProgress : ResourceLoader.ThreadLoadStatus.Failed;
+        if (shaderStatus != ResourceLoader.ThreadLoadStatus.InProgress) return;
+        shaderStatus = ResourceLoader.LoadThreadedGetStatus(path);
+        if (shaderStatus == ResourceLoader.ThreadLoadStatus.InProgress && visits.Kind != Encounter.Eagle) return;
+        eagleShader = ResourceLoader.LoadThreadedGet(path) as Shader;
+        shaderStatus = eagleShader == null ? ResourceLoader.ThreadLoadStatus.Failed : ResourceLoader.ThreadLoadStatus.Loaded;
+    }
+
     public void Frame(float dt, Walker player, Rowboat boat, int month, double sun, WeatherState weather)
     {
         if (Finished) return;
@@ -40,11 +57,15 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
             var forward = -camera.Basis.Z;
             visits.Tick(dt, lake, view.Maps, player, boat, Atan2(forward.X, -forward.Z), month, sun, weather,
                 System.DateTimeOffset.UtcNow.ToUnixTimeSeconds(), camera.Position.Y < 0, view.Contours);
+        }
+        if (visits.OrdinaryVisit) PrepareEagle();
+        if (!Active)
+        {
             if (visits.Kind == Encounter.None) return;
             family = new EncounterModel[visits.Kind == Encounter.Bears ? 3 : 1];
             for (int i = 0; i < family.Length; i++)
             {
-                var model = family[i] = new EncounterModel(visits.Kind);
+                var model = family[i] = new EncounterModel(visits.Kind, eagleShader);
                 scene.AddChild(model.Body);
                 model.Body.Rotation = new(0, -(float)visits.Route.Yaw, 0);
             }
@@ -52,14 +73,14 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         age += dt;
         var body = Animal.Body;
         float t = age;
-        // The two cel shaders keep submerged legs in the opaque pass.
+        // The beaver and moose keep submerged legs in the opaque pass.
         if (visits.Kind is not (Encounter.Bears or Encounter.Beaver or Encounter.Moose)) Animal.Fade(t, visits.Kind switch
         {
             Encounter.Snapper => 29,
             Encounter.Sasquatch => 3.24f,
             Encounter.Shadow => 6,
             Encounter.Duck => 37.5f,
-            Encounter.Eagle => 10,
+            Encounter.Eagle => EagleMotion.Duration,
             _ => 100
         });
         switch (visits.Kind)
@@ -83,7 +104,16 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
                 if (t >= 37.5f) End();
                 break;
             case Encounter.Eagle:
-                Eagle(t);
+                var flight = EagleMotion.At(t);
+                body.Position = Point(flight.Along, flight.Height);
+                body.Rotation = new(flight.Pitch, -(float)visits.Route.Yaw, flight.Roll);
+                Animal.Eagle(flight, (float)weather.Cloud);
+                if (flight.Carrying && spray == null)
+                {
+                    Splash(Point(EagleMotion.SplashAlong), false);
+                    spray!.Rotation = new(0, -(float)visits.Route.Yaw, 0);
+                }
+                if (t > EagleMotion.Duration) End();
                 break;
             case Encounter.Bears:
                 for (int i = 0; i < 3; i++)
@@ -136,6 +166,8 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
             view.AnimalWakes(new(Sin((float)visits.Route.Yaw), -Cos((float)visits.Route.Yaw)), wakes);
         if (spray != null && visits.Kind == Encounter.Beaver)
             SlapSpray(spray, t - BeaverMotion.Impact);
+        else if (spray != null && visits.Kind == Encounter.Eagle)
+            EagleSpray(spray, t - EagleMotion.Pickup);
         else if (spray != null && visits.Kind != Encounter.Snapper)
         {
             splashAge += dt;
@@ -295,21 +327,6 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         }
     }
 
-    private void Eagle(float t)
-    {
-        float u = t - 4;
-        Animal.Body.Position = Point(15 + 5 * u, .31f + .54f * u * u);
-        Animal.Body.Rotation = new(Atan(.216f * u) * .56f, -(float)visits.Route.Yaw, 0);
-        float power = SmoothStep(-.25f, .7f, u);
-        float beat = (.09f + .79f * power) * Sin(t * 9);
-        float wrist = .25f * power * Sin(t * 9 - 1.3f) - .09f;
-        Animal.Head(new(-.31f * Atan(.216f * u), 0, 0));
-        for (int i = 0; i < 2; i++) Animal.Wing(i, (i == 0 ? -1 : 1) * (.22f + beat), (i == 0 ? -1 : 1) * wrist);
-        Animal.Detail(u >= 0);
-        if (u >= 0 && spray == null) Splash(Point(15.13f), false);
-        if (t > 10) End();
-    }
-
     private void Otter(float t)
     {
         float up = SmoothStep(.6f, 2.6f, t), roll = .5f * (SmoothStep(3, 3.86f, t) + SmoothStep(4.79f, 5.5f, t));
@@ -343,6 +360,27 @@ internal sealed class EncounterShow(Node3D scene, Lake lake, LakeView view, Lake
         spray = slap ? Particles(24, .01f, new Color("c1e6efa8")) : Particles(14, .016f, new Color("badce2"));
         spray.Position = at;
         if (slap) spray.Rotation = new(0, -(float)visits.Route.Yaw, 0);
+    }
+
+    // The feet rake forward through the surface. Most of the spray falls
+    // back into the ring before the first full downstroke.
+    private static void EagleSpray(Node3D group, float t)
+    {
+        for (int i = 0; i < group.GetChildCount(); i++)
+        {
+            var drop = group.GetChild<Node3D>(i);
+            float dt = t - .013f * (i % 7);
+            float up = .67f + (i * 5 % 9) * .115f;
+            float y = dt * (up - 4.905f * dt);
+            drop.Visible = y > 0;
+            if (!drop.Visible) continue;
+            float side = i % 2 == 0 ? -1 : 1;
+            drop.Position = new(side * (.044f + (.22f + .065f * (i % 5)) * dt), y,
+                -(5 * (t - dt) + (.75f + .4f * (i % 4)) * dt));
+            float size = .28f + .08f * (i % 4);
+            drop.Scale = new(size, size * 1.9f, size);
+            drop.Rotation = new(-.83f - dt * 4.8f, 0, -side * .34f);
+        }
     }
 
     // A short fan thrown from both edges of the blade. Release each drop

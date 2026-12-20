@@ -9,6 +9,7 @@ internal sealed class EncounterModel
     private readonly Skeleton3D skeleton = null!;
     private readonly int[] feet = new int[4], wings = new int[2], wrists = new int[2];
     private readonly int head, tail, detail, paddle, neck, jaw, leftEar, rightEar;
+    private readonly int legs, grip;
     private readonly int[] stifles = [], hocks = [];
     private readonly ShaderMaterial? coat;
     private static readonly SphereMesh Sphere = new() { RadialSegments = 16, Rings = 9 };
@@ -41,7 +42,7 @@ internal sealed class EncounterModel
         return shape;
     }
 
-    public EncounterModel(Encounter kind)
+    public EncounterModel(Encounter kind, Shader? eagleShader = null)
     {
         if (kind == Encounter.Footprint) return;
         if (kind == Encounter.Duck)
@@ -82,7 +83,20 @@ internal sealed class EncounterModel
                 throw new System.IO.InvalidDataException("Rebuild Moose.glb with Neck → Head → Jaw → Detail");
         }
         if (kind == Encounter.Eagle)
-            for (int i = 0; i < 2; i++) { wings[i] = Bone($"Wing{i}"); wrists[i] = Bone($"Wrist{i}"); }
+        {
+            tail = Bone("Tail");
+            legs = Bone("Legs");
+            grip = Bone("Grip");
+            if (skeleton.GetBoneParent(grip) != legs || skeleton.GetBoneParent(detail) != legs)
+                throw new System.IO.InvalidDataException("Rebuild Eagle.glb with grip and catch parented to Legs");
+            for (int i = 0; i < 2; i++)
+            {
+                wings[i] = Bone($"Wing{i}");
+                wrists[i] = Bone($"Wrist{i}");
+                if (skeleton.GetBoneParent(wrists[i]) != wings[i])
+                    throw new System.IO.InvalidDataException($"Rebuild Eagle.glb with Wrist{i} parented to Wing{i}");
+            }
+        }
         else if (kind is not (Encounter.Shadow or Encounter.Humps))
             for (int i = 0; i < 4; i++) feet[i] = Bone($"Foot{i}");
         foreach (MeshInstance3D skin in model.FindChildren("*", "MeshInstance3D", true, false))
@@ -93,16 +107,19 @@ internal sealed class EncounterModel
             material.AlbedoColor = Colors.White;
             material.AlbedoTexture = GD.Load<Texture2D>("res://data/coat.png");
             if (material.AlbedoTexture == null) throw new System.IO.InvalidDataException($"Missing coat texture for {kind}");
-            if (kind is Encounter.Beaver or Encounter.Moose)
+            if (kind is Encounter.Beaver or Encounter.Moose or Encounter.Eagle)
             {
-                var shader = GD.Load<Shader>($"res://{kind}.gdshader")
+                var shader = (kind == Encounter.Eagle ? eagleShader : null) ?? GD.Load<Shader>($"res://{kind}.gdshader")
                     ?? throw new System.IO.InvalidDataException($"Missing {kind} shader");
                 coat = new ShaderMaterial { Shader = shader };
                 coat.SetShaderParameter("coat", material.AlbedoTexture);
-                var mask = kind == Encounter.Beaver ? "beaver-fur.svg" : "moose-fur.svg";
-                var fur = GD.Load<Texture2D>($"res://data/{mask}")
-                    ?? throw new System.IO.InvalidDataException($"Include {mask} in the game data");
-                coat.SetShaderParameter("fur", fur);
+                if (kind != Encounter.Eagle)
+                {
+                    var mask = kind == Encounter.Beaver ? "beaver-fur.svg" : "moose-fur.svg";
+                    var fur = GD.Load<Texture2D>($"res://data/{mask}")
+                        ?? throw new System.IO.InvalidDataException($"Include {mask} in the game data");
+                    coat.SetShaderParameter("fur", fur);
+                }
                 skin.MaterialOverride = coat;
             }
             if (kind == Encounter.Shadow)
@@ -138,12 +155,13 @@ internal sealed class EncounterModel
                 using var arrays = skin.Mesh.SurfaceGetArrays(0);
                 if (arrays[(int)Mesh.ArrayType.Color].AsColorArray().Length != arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length)
                     throw new System.IO.InvalidDataException($"Missing coat pigment on {kind}");
-                if (kind is Encounter.Beaver or Encounter.Moose)
+                if (kind is Encounter.Beaver or Encounter.Moose or Encounter.Eagle)
                 {
                     var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
-                    if (!System.Array.Exists(uv, p => p.Y < .5f && p.X < .5f) ||
-                        !System.Array.Exists(uv, p => p.Y < .5f && p.X > .5f))
-                        throw new System.IO.InvalidDataException($"Rebuild {kind}.glb with coat tile 2 and detail tile 3");
+                    if (!System.Array.Exists(uv, p => p.Y < .5f && p.X < .5f))
+                        throw new System.IO.InvalidDataException($"Rebuild {kind}.glb with coat tile 2");
+                    if (kind != Encounter.Eagle && !System.Array.Exists(uv, p => p.Y < .5f && p.X > .5f))
+                        throw new System.IO.InvalidDataException($"Rebuild {kind}.glb with detail tile 3");
                 }
                 for (int i = 0; i < model.skeleton.GetBoneCount(); i++)
                     if (!model.skeleton.GetBoneRest(i).Basis.IsEqualApprox(Basis.Identity))
@@ -188,7 +206,23 @@ internal sealed class EncounterModel
         return skeleton.ToGlobal(skeleton.GetBoneGlobalPose(detail).Origin);
     }
 
-    public void Wing(int side, float beat, float bend) { Rotate(wings[side], new(0, 0, beat)); Rotate(wrists[side], new(0, 0, bend)); }
+    public void Eagle(EagleMotion pose, float cloud)
+    {
+        coat!.SetShaderParameter("cloud_cover", cloud);
+        Head(new(pose.HeadPitch, 0, 0));
+        Tail(new(pose.TailPitch, 0, 0));
+        skeleton.SetBonePoseScale(tail, new(pose.Fan, 1, 1));
+        Rotate(legs, new(pose.Legs, 0, 0));
+        Rotate(grip, new(pose.Open, 0, 0));
+        Detail(pose.Carrying, pose.FishPitch);
+        for (int i = 0; i < 2; i++)
+        {
+            int sign = Sides[i];
+            Rotate(wings[i], new(0, 0, sign * pose.Shoulder));
+            Rotate(wrists[i], new(0, -sign * pose.Sweep, sign * pose.Wrist));
+        }
+    }
+
     public void Scull(float beat)
     {
         shadow!.SetShaderParameter("beat", beat);
