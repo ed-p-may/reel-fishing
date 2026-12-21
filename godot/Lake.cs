@@ -11,13 +11,15 @@ public readonly record struct Dock(double X, double Z, double Yaw)
     public (double X, double Z) Offset(double along, double side = 0) =>
         (X + Sin * along + Cos * side, Z - Cos * along + Sin * side);
 
-    public bool Contains(double x, double z)
+    public bool Contains(double x, double z) => Contains(x, z, 0);
+
+    internal bool Contains(double x, double z, double margin)
     {
         double u = x - X, v = z - Z;
-        if (Math.Abs(u) > 12 || Math.Abs(v) > 12) return false;
+        if (Math.Abs(u) > 12 + margin || Math.Abs(v) > 12 + margin) return false;
         double sin = Sin, cos = Cos;
         double along = u * sin - v * cos;
-        return along >= -3 && along <= 11 && Math.Abs(v * sin + u * cos) < 1.32;
+        return along >= -3 - margin && along <= 11 + margin && Math.Abs(v * sin + u * cos) < 1.32 + margin;
     }
 }
 

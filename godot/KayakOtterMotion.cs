@@ -15,7 +15,7 @@ internal readonly record struct KayakOtterMotion(float Advance, float Drift, flo
         return u * u * (3 - 2 * u);
     }
 
-    internal static KayakOtterMotion At(float age, float exit)
+    internal static KayakOtterMotion At(float age, float exit, float escape = 0)
     {
         float t = age + exit;
         float rise = Ease(.05f, .95f, age);
@@ -36,6 +36,9 @@ internal readonly record struct KayakOtterMotion(float Advance, float Drift, flo
         float height = -.395f + .295f * rise + .005f * Sin(t * 4.4f) + .009f * peer;
         height += .008f * lift + (.025f * duck - .43f * Ease(.19f, .87f, exit)) * rise;
         height -= .11f * dive * (1 - rise);
+        // Clear the keel before the turning bow reaches the sighting. Keep the
+        // leisurely tail roll when the paddler stays put.
+        height += (-.78f - height) * Ease(0, .28f, escape);
         float pitch = (.16f - .094f * lift + .016f * Cos(beat) * effort) * (1 - dive)
             - .55f * Ease(.06f, .48f, exit) + .41f * glide;
         float neck = (-.10f + .327f * lift - .12f * settle + .05f * peer) * (1 - duck)

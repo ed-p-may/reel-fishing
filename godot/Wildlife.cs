@@ -179,7 +179,7 @@ internal sealed class Wildlife
 
     private void Otter(float age, float exit, float cloud)
     {
-        var pose = KayakOtterMotion.At(age, exit);
+        var pose = KayakOtterMotion.At(age, exit, visit.OtterEscape);
         var head = otter.Pose(start, visit.Side, pose, cloud);
         Ripple(head, head.Y < -.035f);
         view.OtterContact(new(head.X, head.Z, SmoothStep(-.08f, .012f, head.Y)));

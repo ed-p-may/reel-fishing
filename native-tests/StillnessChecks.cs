@@ -383,6 +383,31 @@ internal static class StillnessChecks
         Check(visit.Kind == Guest.Otter && visit.Side == -1, "Reserve the full otter lane on the clear side");
         (neighbor.X, neighbor.Z) = saved;
 
+        // The right approach runs parallel to the outer row of piles at dock 3.
+        Board("Kayak", -420.018400, -189.233296, 3.984248);
+        visit = new(new Rolls());
+        Wait(14, rod: false);
+        Check(visit.Kind == Guest.Otter && visit.Side == -1, "Keep the otter's flank clear of submerged piles");
+
+        foreach (int hz in new[] { 30, 60, 144 })
+        foreach (int side in new[] { -1, 1 })
+        {
+            Board("Kayak", 0, 0, 0);
+            visit = new(new Rolls(0, side < 0 ? 1 : 0));
+            Wait(15.6, rod: false);
+            Check(visit.Kind == Guest.Otter && visit.Side == side, "Otter watching beside the bow");
+            for (int frame = 1; frame <= hz / 2; frame++)
+            {
+                boat.Tick(1d / hz, 1, side, true, 7);
+                visit.Tick(1f / hz, lake, maps, player, boat, cast, 7, .7, clear, false, false, true);
+                var bow = FleetNavigation.Offset(boat.X, boat.Z, boat.Yaw, boat.Spec.Length / 2);
+                double gap = double.Hypot(bow.X - side * KayakOtterMotion.Side, bow.Z + KayakOtterMotion.Bow);
+                var swim = KayakOtterMotion.At(visit.Age, visit.Exit, visit.OtterEscape);
+                if (gap < .7) Check(swim.Height < -.65f, "Submerge before a boosted turn reaches the otter");
+            }
+            Check(boat.Speed > 4, "Exercise the moving kayak at boost speed");
+        }
+
         Board("Row", -436, -740, 1.855);
         visit = new(new Rolls());
         Wait(14, rod: false);
