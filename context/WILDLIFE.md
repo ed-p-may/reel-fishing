@@ -130,7 +130,7 @@ The **pier turtle was approved on 20 December 2026** after six passes against **
 
 ### Kayak otter
 
-**A · Silver Throat** was selected on 20 December 2026. The implementation is in review. Open `_private/graphics-review/kayak-otter-20261220/goal-08.html` for the goal beside the Metal frame at 2.60 seconds. The silent `silver-throat-motion.mp4` compares both visits at full speed and repeats the rise and dive at quarter speed.
+The **kayak otter was approved on 20 December 2026** after seven refinement passes against **A · Silver Throat** and a final capture from the exported game. Open `_private/graphics-review/kayak-otter-20261220/goal-08.html` for the goal beside the Metal frame at 2.60 seconds. The silent `silver-throat-motion.mp4` compares both visits at full speed and repeats the rise and dive at quarter speed.
 
 - Follow the cream throat up to the pointed cheek and check the brow glint as the head turns. Inspect the mouth from straight ahead and the waterline from the opposite bank. At the player camera, look for the pale muzzle and a small wake that settles as the otter watches.
 - In [Sarah Stierch’s Noyo Harbor footage](https://commons.wikimedia.org/wiki/File:Lontra_canadensis_-_August_2024_-_Sarah_Stierch.webm) at 0:11.5–0:18.5, watch the low glide, small lift and short turns. In the [Seedskadee refuge dive](https://commons.wikimedia.org/wiki/File:Northern_river_otter_at_Seedskadee_National_Wildlife_Refuge_%2825955339017%29.webm) at 0:17.5–0:18.5, the nose disappears first, then the back rolls over and the tail slips under. The hidden kicks are inferred. The pause and glance fit the existing five-second visit.
@@ -138,9 +138,9 @@ The **pier turtle was approved on 20 December 2026** after six passes against **
 
 ## Remaining wildlife
 
-The six ordinary lake animals, Canada goose, raccoon, chickadee and pier turtle have approved studies. After the kayak otter review, the remaining [stillness visitors](../godot/Stillness.cs) in [Wildlife.blend](../assets/Wildlife.blend) are the school of minnows, monarch and dragonfly. The pier turtle and kayak otter have separate models from the underwater snapper and dock otter. The rubber duck is a prop.
+The six ordinary lake animals, Canada goose, raccoon, chickadee, pier turtle and kayak otter have approved studies. The remaining [stillness visitors](../godot/Stillness.cs) in [Wildlife.blend](../assets/Wildlife.blend) are the school of minnows, monarch and dragonfly. The pier turtle and kayak otter have separate models from the underwater snapper and dock otter. The rubber duck is a prop.
 
-For the next visitor, follow [the stillness visit checks](ARCHITECTURE.md#stillness-visits) and capture the perch or point of contact as it moves. The [generator](../tools/wildlife.py) rebuilds the whole set, so compare the other six visitors before replacing the shared export.
+Start with the school of minnows. Follow the [stillness visit checks](ARCHITECTURE.md#stillness-visits) and check the school as a group from the player camera and underwater. The [generator](../tools/wildlife.py) rebuilds the whole set, so compare the other six visitors before replacing the shared export.
 
 ## Worked example
 
