@@ -1,6 +1,6 @@
 # Active work
 
-- DATE: 2026-12-15
+- DATE: 2026-12-21
 - STATUS: Merged to main
 - AUTHOR: Codex, Claude
 - ISSUE: #11
@@ -16,4 +16,8 @@
 | Unmarked lakebed finds | Merged to main | [#41](https://github.com/ed-p-may/reel-fishing/issues/41), [#40](https://github.com/ed-p-may/reel-fishing/issues/40), [#39](https://github.com/ed-p-may/reel-fishing/issues/39) | [Underwater discoveries](../context/ARCHITECTURE.md#underwater-discoveries) |
 | Make fish catchable and lively | Merged to main | none | [catchable-fish](archive/catchable-fish.md) |
 
-The [Godot game](../context/README.md) is on `main`. See the [migration archive](archive/godot-port/STATUS.md#phase-11-results) for historical checks. The [delivery test on Lincoln’s Mac](../context/TECH-STACK.md#delivery-and-recovery) is deferred until the device and transfer route are known.
+The [Godot game](../context/README.md) is on `main`. See the [migration archive](archive/godot-port/STATUS.md#phase-11-results) for historical checks.
+
+## Mac delivery · December 21, 2026
+
+All 14 wildlife studies are approved. Apple notarized 0.12.0 build 13. Gatekeeper accepted the signed DMG and the installed app. The installed game loaded offline on the M1 Max and read the existing catch log. Both signed-out downloads from the printed pass matched the archived DMG byte for byte. The [delivery test on Lincoln’s Mac](../context/TECH-STACK.md#delivery-and-recovery) remains open.

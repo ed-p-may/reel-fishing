@@ -130,6 +130,7 @@ internal sealed class Stillness
         Guest.Raccoon => 2.4f,
         Guest.Minnow => MinnowMotion.Departure,
         Guest.Monarch => MonarchMotion.Departure,
+        Guest.Dragonfly => DragonflyMotion.Departure,
         Guest.Otter => KayakOtterMotion.Duration,
         _ => 1.45f
     };

@@ -2,6 +2,8 @@ config_version=5
 
 [application]
 config/name="Reel Fishing"
+config/version="0.12.0"
+config/icon="res://reel_fishing.png"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Reel Fishing"
