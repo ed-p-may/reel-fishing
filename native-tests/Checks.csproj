@@ -19,6 +19,7 @@
     <Compile Include="../godot/DeepPass.cs" />
     <Compile Include="../godot/Stillness.cs" />
     <Compile Include="../godot/MinnowMotion.cs" />
+    <Compile Include="../godot/MonarchMotion.cs" />
     <Compile Include="../godot/Encounters.cs" />
     <Compile Include="../godot/BeaverMotion.cs" />
     <Compile Include="../godot/BearMotion.cs" />

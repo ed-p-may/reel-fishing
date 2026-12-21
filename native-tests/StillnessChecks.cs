@@ -5,6 +5,69 @@ using System.Numerics;
 
 internal static class StillnessChecks
 {
+    private static void CheckRearFeet(MonarchMotion p)
+    {
+        // Mirror both sides into the right wing frame. Millimetres from the
+        // leg pivot to each rear toe centre in tools/monarch.py, then Z, X
+        // rotations in Godot order and translation to the wing pivot.
+        foreach (float toeY in new[] { -6.08f, -6.85f })
+        {
+            var toe = Vector3.Transform(new Vector3(4.5f, toeY, 12),
+                Matrix4x4.CreateRotationZ(p.LegRoll) * Matrix4x4.CreateRotationX(p.LegPitch));
+            var local = Vector3.Transform(toe - new Vector3(1, 2, 0), Matrix4x4.CreateRotationZ(-p.Wing));
+            float membrane = -p.Flex * local.X * local.X / 57;
+            if (local.X > 0 && membrane - local.Y < .8f)
+                throw new InvalidDataException("Keep tucked monarch toes below the flexing hindwings");
+        }
+    }
+
+    private static void MonarchVisit()
+    {
+        var goal = MonarchMotion.At(2.95f, 0);
+        if (goal.Wing is < .53f or > .64f || MonarchMotion.At(3.6f, 0).Wing > .25f ||
+            MonarchMotion.At(4.7f, 0).Wing < 1.3f || MonarchMotion.At(5.35f, 0).Wing > .94f)
+            throw new InvalidDataException("Check Milkweed opening, bask, fold and short fan");
+
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            int beats = 0;
+            for (int f = 0; f <= 7 * hz; f++)
+            {
+                float age = f / (float)hz;
+                var p = MonarchMotion.At(age, 0);
+                CheckRearFeet(p);
+                if (age < 1.25f && p.Wing < .48f && MonarchMotion.At(age + 1f / hz, 0).Wing >= .48f)
+                    beats++;
+                if (age < MonarchMotion.Contact)
+                {
+                    if (p.Height < 0 || (age > 1.54f && p.Tuck > 0))
+                        throw new InvalidDataException("Extend monarch feet before brim contact");
+                }
+                else if (p.Across != 0 || p.Forward != 0 || p.Height != 0 || p.Tuck != 0 ||
+                    p.Pitch != 0 || p.Bank != 0 || p.Yaw != 0 || p.Flex != 0)
+                    throw new InvalidDataException("Keep the perched monarch in the moving brim frame");
+            }
+            if (beats is < 8 or > 12) throw new InvalidDataException("Check approach wingbeat timing");
+
+            foreach (float age in new[] { .45f, 1.48f, 1.6f, 2.95f, 3.55f, 5.2f, 7 })
+            {
+                var prior = MonarchMotion.At(age, 0);
+                for (int f = 1; f <= Math.Ceiling(hz * MonarchMotion.Departure); f++)
+                {
+                    var next = MonarchMotion.At(age, f / (float)hz);
+                    CheckRearFeet(next);
+                    if (next.Height <= 0 || next.Forward < 0 || next.Coverage > prior.Coverage ||
+                        next.Wing is < -.45f or > 1.41f || Math.Abs(next.Wing - prior.Wing) * hz > 70 ||
+                        (f > .18f * hz && next.Tuck < .99f))
+                        throw new InvalidDataException($"Check monarch lift and stroke at {age} + {f}/{hz}");
+                    prior = next;
+                }
+                if (prior.Coverage != 0 || prior.Forward < 2 || prior.Height < .9f)
+                    throw new InvalidDataException("Complete monarch departure before the visit ends");
+            }
+        }
+    }
+
     private static void MinnowVisit()
     {
         var school = new MinnowMotion[MinnowMotion.Count];
@@ -339,6 +402,7 @@ internal static class StillnessChecks
         ChickadeeVisit();
         PierTurtleVisit();
         KayakOtterVisit();
+        MonarchVisit();
         MinnowVisit();
         var maps = new WaterMaps(lake);
         var cast = new Casting(lake);

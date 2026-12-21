@@ -12,6 +12,7 @@ internal sealed class Wildlife
     private readonly Dictionary<Guest, Node3D> models = [];
     private readonly Dictionary<string, Node3D> joints = [];
     private static readonly StringName Swim = "swim";
+    private readonly ShaderMaterial wings = new();
     private readonly ShaderMaterial scales = new();
     private readonly MeshInstance3D[] bodies = new MeshInstance3D[MinnowMotion.Count];
     private readonly Node3D[] minnows = new Node3D[MinnowMotion.Count];
@@ -57,6 +58,13 @@ internal sealed class Wildlife
         chickadee = new ChickadeeRig(models[Guest.Chickadee]);
         otter = new KayakOtterRig(models[Guest.Otter]);
         turtle = new PierTurtleRig(models[Guest.Turtle]);
+        wings.Shader = GD.Load<Shader>("res://Monarch.gdshader");
+        wings.SetShaderParameter("cells", GD.Load<Texture2D>("res://data/monarch.svg"));
+        foreach (MeshInstance3D part in models[Guest.Monarch].FindChildren("*", "MeshInstance3D", true, false))
+        {
+            part.MaterialOverride = wings;
+            part.ExtraCullMargin = .012f;
+        }
         scales.Shader = GD.Load<Shader>("res://Minnow.gdshader");
         minnows[0] = models[Guest.Minnow];
         for (int i = 1; i < minnows.Length; i++)
@@ -123,8 +131,10 @@ internal sealed class Wildlife
         switch (active)
         {
             case Guest.Monarch:
+                Monarch(angler, age, visit.Exit, (float)weather.Cloud);
+                break;
             case Guest.Dragonfly:
-                Perch(angler, age, exit);
+                Dragonfly(angler, age, exit);
                 break;
             case Guest.Chickadee:
                 chickadee.Pose(visit, row.Hull, (float)weather.Cloud);
@@ -147,20 +157,48 @@ internal sealed class Wildlife
 
     private Node3D Part(string name) => joints[name];
 
-    private void Perch(Angler angler, float t, float exit)
+    private void Monarch(Angler angler, float age, float exit, float cloud)
     {
-        bool butterfly = active == Guest.Monarch;
+        var pose = MonarchMotion.At(age, exit);
+        if (!departing)
+        {
+            var brim = angler.BrimPerch.RotatedLocal(Vector3.Up, -.54f);
+            var offset = new Vector3(pose.Across, pose.Height, -pose.Forward);
+            var attitude = Basis.FromEuler(new(pose.Pitch, pose.Yaw, pose.Bank));
+            animal.GlobalTransform = brim * new Transform3D(attitude, offset);
+        }
+        else
+        {
+            // Retain the last world pose even when the hat is removed in flight.
+            var course = start.Basis.Rotated(Vector3.Up, -.54f);
+            var lift = course * new Vector3(pose.Across, pose.Height, -pose.Forward);
+            var attitude = course * Basis.FromEuler(new(pose.Pitch, pose.Yaw, pose.Bank));
+            animal.GlobalTransform = new(takeoff.Basis.Slerp(attitude, SmoothStep(0, .24f, exit)),
+                takeoff.Origin + lift);
+        }
+        Part("MonarchLeft").Rotation = new(0, 0, -pose.Wing);
+        Part("MonarchRight").Rotation = new(0, 0, pose.Wing);
+        Part("MonarchLegL").Rotation = new(pose.LegPitch, 0, -pose.LegRoll);
+        Part("MonarchLegR").Rotation = new(pose.LegPitch, 0, pose.LegRoll);
+        Part("MonarchFeelL").Rotation = new(.45f * pose.LeftFeel, pose.LeftFeel, 0);
+        Part("MonarchFeelR").Rotation = new(.45f * pose.RightFeel, pose.RightFeel, 0);
+        wings.SetShaderParameter("cloud_cover", cloud);
+        wings.SetShaderParameter("flex", pose.Flex);
+        wings.SetShaderParameter("coverage", pose.Coverage);
+    }
+
+    private void Dragonfly(Angler angler, float t, float exit)
+    {
         float approach = 1 - SmoothStep(0, 1.6f, t);
         float flight = Max(SmoothStep(0, .12f, approach), SmoothStep(0, .06f, exit));
         float clock = t + visit.Exit;
         if (!departing)
         {
-            var anchor = butterfly ? angler.BrimPerch : angler.GuidePerch;
+            var anchor = angler.GuidePerch;
             float hover = .5f + .5f * Sin(14 * t);
             var offset = approach * new Vector3(.51f, .36f, -.48f) + flight * new Vector3(.038f * Sin(12 * t), .037f * hover, 0);
-            if (!butterfly) offset.Y += .065f * (1 - SmoothStep(1.25f, 1.75f, t));
-            animal.GlobalTransform = anchor.TranslatedLocal(offset).RotatedLocal(Vector3.Up,
-                butterfly ? -.54f : -1.12f);
+            offset.Y += .065f * (1 - SmoothStep(1.25f, 1.75f, t));
+            animal.GlobalTransform = anchor.TranslatedLocal(offset).RotatedLocal(Vector3.Up, -1.12f);
         }
         else
         {
@@ -170,14 +208,11 @@ internal sealed class Wildlife
             animal.GlobalTransform = takeoff.InterpolateWith(new(Basis.LookingAt(outwards), takeoff.Origin),
                 SmoothStep(0, .25f, exit)).Translated(escape);
         }
-        string prefix = active.ToString();
-        float flap = butterfly ? Sin(34 * clock) : Sin(76 * clock);
-        float spread = butterfly ? 1.37f - 1.23f * Sin(Pi * Clamp((t - 2) / 3.8f, 0, 1)) : .1f;
-        float angle = Lerp(spread, .35f + .84f * flap, flight);
-        Part(prefix + "Left").Rotation = new(0, 0, -angle);
-        Part(prefix + "Right").Rotation = new(0, 0, angle);
-        Part(prefix + "LegL").Rotation = new(0, 0, -.74f * flight);
-        Part(prefix + "LegR").Rotation = new(0, 0, .74f * flight);
+        float angle = Lerp(.1f, .35f + .84f * Sin(76 * clock), flight);
+        Part("DragonflyLeft").Rotation = new(0, 0, -angle);
+        Part("DragonflyRight").Rotation = new(0, 0, angle);
+        Part("DragonflyLegL").Rotation = new(0, 0, -.74f * flight);
+        Part("DragonflyLegR").Rotation = new(0, 0, .74f * flight);
         animal.Scale = Vector3.One * (1 - SmoothStep(.74f, 1, exit));
     }
 

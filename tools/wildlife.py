@@ -11,10 +11,11 @@ from blender_parts import ball, group, mesh, path, rod  # noqa: E402
 from chickadee import chickadee  # noqa: E402
 from kayak_otter import kayak_otter  # noqa: E402
 from minnow import minnow  # noqa: E402
+from monarch import monarch  # noqa: E402
 from pier_turtle import pier_turtle  # noqa: E402
 from raccoon import raccoon  # noqa: E402
 
-INK, CREAM = "16151b", "fff0cb"
+INK = "16151b"
 joints = []
 
 
@@ -27,17 +28,17 @@ def leaf(color, points, z, name="Feather"):
     mesh(name, color, [(x, y, z) for x, y in points], [tuple(range(len(points)))])
 
 
-def insect(monarch):
-    kind = "Monarch" if monarch else "Dragonfly"
+def dragonfly():
+    kind = "Dragonfly"
     joint(kind)
     blue = "1a9fe9"
     ball(INK, 0, 0.001, 0.008, 0.003, 0.014, 0.003, "Thorax", 14)
     for i in range(8):
-        r = (0.0024 if monarch else 0.0018) * (1 - i * 0.052)
+        r = 0.0018 * (1 - i * 0.052)
         ball(
-            INK if monarch or i == 7 else blue,
+            INK if i == 7 else blue,
             0,
-            -0.007 - i * (0.002 if monarch else 0.005),
+            -0.007 - i * 0.005,
             0.009 + i * 0.0007,
             r,
             0.0026,
@@ -45,11 +46,8 @@ def insect(monarch):
             "Abdomen",
         )
     for s in (-1, 1):
-        ball(INK if monarch else "148b9c", s * 0.0021, 0.012, 0.009, 0.0026, 0.003, 0.003, "Eye")
-        if monarch:
-            path(INK, [(0, 0.012, 0.01), (s * 0.004, 0.019, 0.015), (s * 0.008, 0.023, 0.017)], 0.00042)
-        else:
-            rod(blue, (s * 0.0027, -0.004, 0.008), (s * 0.0027, 0.008, 0.008), 0.0009)
+        ball("148b9c", s * 0.0021, 0.012, 0.009, 0.0026, 0.003, 0.003, "Eye")
+        rod(blue, (s * 0.0027, -0.004, 0.008), (s * 0.0027, 0.008, 0.008), 0.0009)
     for s in (-1, 1):
         joint(kind + ("LegL" if s < 0 else "LegR"), (0, 0.003, 0.008))
         for i in (-1, 0, 1):
@@ -60,36 +58,16 @@ def insect(monarch):
             )
         joint(kind + ("Left" if s < 0 else "Right"), (s * 0.002, 0, 0.01))
         for front in (False, True):
-            if monarch:
-                outline = (
-                    [(2, 3), (20, 23), (42, 32), (56, 33), (59, 28), (55, 16), (44, 3), (27, -4), (3, -6)]
-                    if front
-                    else [(2, 1), (31, 1), (44, -6), (44, -14), (39, -22), (27, -26), (17, -23), (3, -8)]
-                )
-            else:
-                outline = [(2, 4), (28, 12), (43, 13), (47, 10), (35, 6), (3, 0)]
-                if not front:
-                    outline = [(x, -y + 1) for x, y in outline]
+            outline = [(2, 4), (28, 12), (43, 13), (47, 10), (35, 6), (3, 0)]
+            if not front:
+                outline = [(x, -y + 1) for x, y in outline]
             points = [(x * s * 0.001, y * 0.001) for x, y in outline]
             z = 0.0108 if front else 0.0101
-            leaf(INK if monarch else "94c6d2", points, z, "Wing")
-            center = Vector((s * 0.019, 0.006 if front else -0.007))
+            leaf("94c6d2", points, z, "Wing")
             for i, (a, b) in enumerate(zip(points, points[1:])):
-                if monarch:
-                    inset = 0.78 if 1 < i < 6 else 0.91
-                    patch = [center.lerp(Vector(p), inset) for p in (a, b)]
-                    for dz in [-0.00012, 0.00012]:
-                        leaf("ff8616" if i % 2 else "f76b09", [center, *patch], z + dz, "Wing cell")
-                    if 1 <= i <= 6:
-                        x, y = center.lerp((Vector(a) + Vector(b)) * 0.5, 0.92)
-                        ball(CREAM, x, y, z, 0.0012, 0.0012, 0.00024, "Spot", 6)
-                else:
-                    rod("24485d", (*a, z), (*b, z), 0.0004, 6)
-                    if i in (1, 2, 3):
-                        rod("508894", (*points[0], z), (*b, z), 0.00022, 6)
-            if monarch:
-                for x, y in points[1:-1]:
-                    rod(INK, (*center, z), (x, y, z), 0.00062, 6)
+                rod("24485d", (*a, z), (*b, z), 0.0004, 6)
+                if i in (1, 2, 3):
+                    rod("508894", (*points[0], z), (*b, z), 0.00022, 6)
 
 
 def export():
@@ -149,12 +127,12 @@ def export():
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
-    insect(True)
+    monarch(joint)
     joint("Raccoon")
     joint("Otter")
     joint("Minnow")
     minnow()
     joint("Chickadee")
-    insect(False)
+    dragonfly()
     joint("Turtle")
     export()
