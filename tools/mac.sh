@@ -110,7 +110,7 @@ cp godot/reel_fishing.png "$pack/"
 sed '/^run\/main_scene=/d' godot/project.godot > "$pack/project.godot"
 godot --headless --path "$pack" --import 2>&1 | tee "$work/pack-import.log"
 if grep -q "ERROR:" "$work/pack-import.log"; then exit 1; fi
-cp godot/{project.godot,export_presets.cfg,Bowl.tscn,Angler.gdshader,Eagle.gdshader,Goose.gdshader,Minnow.gdshader,Monarch.gdshader,Moose.gdshader,Beaver.gdshader,Otter.gdshader,Bears.gdshader,Snapper.gdshader,Raccoon.gdshader,Chickadee.gdshader,PierTurtle.gdshader,PierContact.gdshader,Relief.gdshader,Shore.gdshader,Sky.gdshader,Fireflies.gdshader,Water.gdshader,Dive.gdshader,GreatWhite.gdshader,Crests.gdshader,Timber.gdshader,BassShadow.gdshader,Shower.gdshader,Fish.gdshader,Marine.gdshader,Relic.gdshader,Weeds.gdshader,Bubbles.gdshader,LakeLight.gdshaderinc} "$pack/"
+cp godot/{project.godot,export_presets.cfg,Bowl.tscn,Angler.gdshader,Eagle.gdshader,Goose.gdshader,Minnow.gdshader,Monarch.gdshader,Dragonfly.gdshader,DragonflyWing.gdshader,Moose.gdshader,Beaver.gdshader,Otter.gdshader,Bears.gdshader,Snapper.gdshader,Raccoon.gdshader,Chickadee.gdshader,PierTurtle.gdshader,PierContact.gdshader,Relief.gdshader,Shore.gdshader,Sky.gdshader,Fireflies.gdshader,Water.gdshader,Dive.gdshader,GreatWhite.gdshader,Crests.gdshader,Timber.gdshader,BassShadow.gdshader,Shower.gdshader,Fish.gdshader,Marine.gdshader,Relic.gdshader,Weeds.gdshader,Bubbles.gdshader,LakeLight.gdshaderinc} "$pack/"
 for f in godot/*.cs; do echo > "$pack/${f##*/}"; done
 printf '\n[editor]\nexport/convert_text_resources_to_binary=false\n' >> "$pack/project.godot"
 printf '\ncustom_template/release="%s"\n' "$template" >> "$pack/export_presets.cfg"

@@ -21,6 +21,62 @@ internal static class StillnessChecks
         }
     }
 
+    private static void DragonflyVisit()
+    {
+        var goal = DragonflyMotion.At(3.2f, 0);
+        if (goal.Fore != .1f || goal.Hind != .1f || goal.Look != 0 || goal.Tail != 0 ||
+            DragonflyMotion.At(2.4f, 0).Look < .3f || DragonflyMotion.At(4, 0).Look > -.3f)
+            throw new InvalidDataException("Check the Pond Blue pose and both head turns");
+
+        // Sample the stroke above its Nyquist rate, separately from game ticks.
+        int beats = 0;
+        float hover = 0, launch = 0;
+        for (int f = 0; f < 240; f++)
+        {
+            float t = f / 240f;
+            var p = DragonflyMotion.At(t, 0);
+            if (p.Fore < .24f && DragonflyMotion.At(t + 1f / 240, 0).Fore >= .24f) beats++;
+            if (t >= .7f) hover = Math.Max(hover, Math.Abs(p.Fore - p.Hind));
+            if (t is >= .06f and < .12f)
+            {
+                var q = DragonflyMotion.At(7, t);
+                launch = Math.Max(launch, Math.Abs(q.Fore - q.Hind));
+            }
+        }
+        if (beats is < 24 or > 28 || hover < 1.25f || launch > .22f)
+            throw new InvalidDataException("Separate the wing pairs in hover and synchronize them for lift");
+
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            for (int i = 0; i < 7 * hz; i++)
+            {
+                float t = i / (float)hz;
+                var p = DragonflyMotion.At(t, 0);
+                if (p.Height < 0 || (t >= 1.53f && p.Tuck != 0))
+                    throw new InvalidDataException("Reach with all six feet before contact");
+                if (t >= DragonflyMotion.Contact &&
+                    (p.Height != 0 || p.Forward != 0 || p.Across != 0 || p.Yaw != 0 ||
+                     p.Pitch != 0 || p.Bank != 0 || p.Flight != 0 || p.Coverage != 1))
+                    throw new InvalidDataException("Keep the perched dragonfly in the moving rod frame");
+            }
+            foreach (float age in new[] { .5f, 1.39f, 1.59f, 1.65f, 2.3f, 3.2f, 4.76f, 7 })
+            {
+                var prev = DragonflyMotion.At(age, 0);
+                for (int i = 1; i <= Math.Ceiling(hz * DragonflyMotion.Departure); i++)
+                {
+                    float exit = i / (float)hz;
+                    var p = DragonflyMotion.At(age, exit);
+                    if (p.Height < 0 || p.Forward < 0 || p.Coverage > prev.Coverage ||
+                        (exit > .14f && p.Tuck != 1) || (exit < .04f && age >= 1.65f && p.Tuck != 0))
+                        throw new InvalidDataException($"Check dragonfly release at {age} + {exit}");
+                    prev = p;
+                }
+                if (prev.Coverage != 0 || prev.Forward < 3 || prev.Height < 1)
+                    throw new InvalidDataException("Complete the dragonfly escape before hiding the mesh");
+            }
+        }
+    }
+
     private static void MonarchVisit()
     {
         var goal = MonarchMotion.At(2.95f, 0);
@@ -403,6 +459,7 @@ internal static class StillnessChecks
         PierTurtleVisit();
         KayakOtterVisit();
         MonarchVisit();
+        DragonflyVisit();
         MinnowVisit();
         var maps = new WaterMaps(lake);
         var cast = new Casting(lake);
