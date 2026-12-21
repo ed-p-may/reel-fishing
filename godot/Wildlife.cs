@@ -11,9 +11,10 @@ internal sealed class Wildlife
     public bool Finished => visit.Finished;
     private readonly Dictionary<Guest, Node3D> models = [];
     private readonly Dictionary<string, Node3D> joints = [];
-    private const int SchoolSize = 11;
-    private readonly Node3D[] tails = new Node3D[SchoolSize];
-    private readonly Node3D[] minnows = new Node3D[SchoolSize];
+    private static readonly StringName Swim = "swim";
+    private readonly ShaderMaterial scales = new();
+    private readonly MeshInstance3D[] bodies = new MeshInstance3D[MinnowMotion.Count];
+    private readonly Node3D[] minnows = new Node3D[MinnowMotion.Count];
     private readonly Lake lake;
     private readonly LakeView view;
     private readonly RaccoonRig raccoon;
@@ -55,6 +56,7 @@ internal sealed class Wildlife
         chickadee = new ChickadeeRig(models[Guest.Chickadee]);
         otter = new KayakOtterRig(models[Guest.Otter]);
         turtle = new PierTurtleRig(models[Guest.Turtle]);
+        scales.Shader = GD.Load<Shader>("res://Minnow.gdshader");
         minnows[0] = models[Guest.Minnow];
         for (int i = 1; i < minnows.Length; i++)
         {
@@ -62,7 +64,11 @@ internal sealed class Wildlife
             library.AddChild(minnows[i]);
         }
         for (int i = 0; i < minnows.Length; i++)
-            tails[i] = minnows[i].GetNode<Node3D>("MinnowTail");
+        {
+            bodies[i] = minnows[i].GetNode<MeshInstance3D>("MinnowMesh");
+            bodies[i].MaterialOverride = scales;
+            bodies[i].ExtraCullMargin = .03f;
+        }
         scene.AddChild(library);
     }
 
@@ -126,7 +132,10 @@ internal sealed class Wildlife
                 raccoon.Pose(lake, start, row.Hull, age, visit.Exit, (float)weather.Cloud);
                 break;
             case Guest.Otter: Otter(age, visit.Exit, (float)weather.Cloud); break;
-            case Guest.Minnow: School(player, age, exit); break;
+            case Guest.Minnow:
+                scales.SetShaderParameter("cloud_cover", (float)weather.Cloud);
+                School(player, age, visit.Exit);
+                break;
             case Guest.Turtle:
                 var pose = PierTurtleMotion.At(age, visit.Exit);
                 var point = turtle.Pose(lake.Docks[0], pose, (float)weather.Cloud);
@@ -188,29 +197,26 @@ internal sealed class Wildlife
         view.AnimalWakes(course, wakes);
     }
 
-    private void School(Walker player, float t, float exit)
+    private void School(Walker player, float age, float exit)
     {
+        var boots = new Vector3((float)player.X, 0, (float)player.Z);
         for (int i = 0; i < minnows.Length; i++)
         {
-            var fish = minnows[i];
-            float phase = i * 2.4f, speed = i % 3 == 0 ? -.76f : .63f;
-            float arrival = SmoothStep(0, 2.7f, t - i * .09f);
-            float angle = phase + t * speed + .16f * Sin(phase + t * 2);
-            float radius = .43f + .16f * (1 + Sin(phase + t * 1.95f)) + (1 - arrival) * .25f;
-            float scatter = exit * (.93f + .35f * Cos(phase));
-            var radial = new Vector3(Cos(angle), 0, Sin(angle));
-            var tangent = new Vector3(-radial.Z, 0, radial.X) * Sign(speed);
-            var direction = tangent.Lerp(radial, SmoothStep(0, .18f, exit)).Normalized();
-            var p = start.Origin + radial * (radius + scatter);
-            var boots = new Vector3((float)player.X, 0, (float)player.Z);
-            if (p.DistanceTo(boots) < .41f) p = boots + (p - boots).Normalized() * .41f;
+            var pose = MinnowMotion.At(i, age, exit);
+            var p = start.Origin + new Vector3(pose.Offset.X, 0, pose.Offset.Y);
+            var forward = new Vector3(pose.Heading.X, 0, pose.Heading.Y);
+            // A step can overtake a departing fish. Fade before the boot or bank
+            // reaches it, without shrinking the fish or snapping it to a new path.
+            float clearance = SmoothStep(.32f, .41f, boots.DistanceTo(p));
             float bed = (float)lake.Grade(p.X, p.Z);
-            p.Y = Max(bed + .04f, -.08f + .016f * Sin(phase + t * 3));
-            float size = arrival * (1 - SmoothStep(.42f, 1, exit)) * SmoothStep(.04f, .11f, -bed);
-            fish.Visible = size > .01f;
+            float coverage = pose.Coverage * clearance * SmoothStep(.085f, .14f, -bed);
+            var fish = minnows[i];
+            fish.Visible = coverage > .001f;
             if (!fish.Visible) continue;
-            fish.GlobalTransform = new(Basis.LookingAt(direction).Scaled(Vector3.One * size), p);
-            tails[i].Rotation = new(0, .45f * Sin(phase + 18 * t + 39 * visit.Exit), 0);
+            p.Y = Max(bed + .044f, pose.Height);
+            var tilt = Basis.FromEuler(new Vector3(pose.Pitch, 0, pose.Bank));
+            fish.GlobalTransform = new(Basis.LookingAt(forward) * tilt, p);
+            bodies[i].SetInstanceShaderParameter(Swim, new Vector4(pose.Phase, pose.Amplitude, pose.Bend, coverage));
         }
     }
 }
