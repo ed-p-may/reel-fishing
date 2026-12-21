@@ -15,6 +15,7 @@ internal sealed class Wildlife
     private readonly ShaderMaterial scales = new();
     private readonly MeshInstance3D[] bodies = new MeshInstance3D[MinnowMotion.Count];
     private readonly Node3D[] minnows = new Node3D[MinnowMotion.Count];
+    private readonly float[] visibleFraction = new float[MinnowMotion.Count];
     private readonly Lake lake;
     private readonly LakeView view;
     private readonly RaccoonRig raccoon;
@@ -134,7 +135,7 @@ internal sealed class Wildlife
             case Guest.Otter: Otter(age, visit.Exit, (float)weather.Cloud); break;
             case Guest.Minnow:
                 scales.SetShaderParameter("cloud_cover", (float)weather.Cloud);
-                School(player, age, visit.Exit);
+                School(player, angler, age, visit.Exit);
                 break;
             case Guest.Turtle:
                 var pose = PierTurtleMotion.At(age, visit.Exit);
@@ -197,23 +198,30 @@ internal sealed class Wildlife
         view.AnimalWakes(course, wakes);
     }
 
-    private void School(Walker player, float age, float exit)
+    private void School(Walker player, Angler angler, float age, float exit)
     {
-        var boots = new Vector3((float)player.X, 0, (float)player.Z);
+        var center = new Vector3((float)player.X, 0, (float)player.Z);
+        var left = angler.Boot(true);
+        var right = angler.Boot(false);
         for (int i = 0; i < minnows.Length; i++)
         {
             var pose = MinnowMotion.At(i, age, exit);
             var p = start.Origin + new Vector3(pose.Offset.X, 0, pose.Offset.Y);
             var forward = new Vector3(pose.Heading.X, 0, pose.Heading.Y);
-            // A step can overtake a departing fish. Fade before the boot or bank
-            // reaches it, without shrinking the fish or snapping it to a new path.
-            float clearance = SmoothStep(.32f, .41f, boots.DistanceTo(p));
             float bed = (float)lake.Grade(p.X, p.Z);
-            float coverage = pose.Coverage * clearance * SmoothStep(.085f, .14f, -bed);
+            float coverage = pose.Coverage * SmoothStep(.085f, .14f, -bed);
+            float distance = center.DistanceTo(p);
+            p.Y = Max(bed + .044f, pose.Height);
+            if (exit > 0)
+            {
+                float boot = Min(Min(p.DistanceTo(left.Ankle), p.DistanceTo(left.Ball)),
+                    Min(p.DistanceTo(right.Ankle), p.DistanceTo(right.Ball)));
+                coverage = Min(coverage, MinnowMotion.DepartingCoverage(visibleFraction[i], distance, boot));
+            }
+            visibleFraction[i] = coverage;
             var fish = minnows[i];
             fish.Visible = coverage > .001f;
             if (!fish.Visible) continue;
-            p.Y = Max(bed + .044f, pose.Height);
             var tilt = Basis.FromEuler(new Vector3(pose.Pitch, 0, pose.Bank));
             fish.GlobalTransform = new(Basis.LookingAt(forward) * tilt, p);
             bodies[i].SetInstanceShaderParameter(Swim, new Vector4(pose.Phase, pose.Amplitude, pose.Bend, coverage));

@@ -24,6 +24,11 @@ internal readonly record struct MinnowMotion(Vector2 Offset, Vector2 Heading, fl
         return t * t * (3 - 2 * t);
     }
 
+    // Once a foot or bank hides a departing fish, a pause in the step
+    // must not reveal it again. The toe extends 103 mm past the ball joint.
+    internal static float DepartingCoverage(float prior, float centerDistance, float bootDistance) =>
+        Min(prior, Min(Ease((centerDistance - .32f) / .09f), Ease((bootDistance - .19f) / .09f)));
+
     private static float Turn(Vector2 a, Vector2 b) =>
         Atan2(a.X * b.Y - a.Y * b.X, Vector2.Dot(a, b));
 

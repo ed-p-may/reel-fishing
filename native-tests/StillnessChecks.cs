@@ -39,6 +39,25 @@ internal static class StillnessChecks
                         throw new InvalidDataException($"Check minnow {i} heading, stroke and arrival at {t}");
                 }
             }
+            // A brief step west overtakes fish 3. It swims back out of
+            // the exclusion radius before the scheduled fade finishes.
+            float prior = 1;
+            for (int f = 1; f <= .6f * hz; f++)
+            {
+                float t = f / (float)hz;
+                var offset = MinnowMotion.At(3, 5.2f, t).Offset;
+                var player = new Vector2(-Math.Min(t, .25f) * 1.25f, 0);
+                float gap = Vector2.Distance(offset, player);
+                float next = MinnowMotion.DepartingCoverage(prior, gap, 1);
+                if (next > prior || (t >= .3f && next > 0))
+                    throw new InvalidDataException("Keep a hidden minnow hidden after the wader stops");
+                prior = next;
+            }
+            if (MinnowMotion.DepartingCoverage(1, .371f, .004f) != 0 ||
+                MinnowMotion.DepartingCoverage(1, .48f, .16f) != 0 ||
+                MinnowMotion.DepartingCoverage(1, .48f, .32f) != 1)
+                throw new InvalidDataException("Check ankle and toe reach during a wading stride");
+
             foreach (float age in new[] { .18f, .9f, 2.7f, 4.25f, 5.2f, 7 })
             {
                 for (int f = 0; f <= MinnowMotion.Departure * hz; f++)
