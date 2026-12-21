@@ -139,7 +139,7 @@ The **kayak otter was approved on 20 December 2026** after seven refinement pass
 
 ### School of minnows
 
-**A · Silverleaf** was selected on 20 December 2026. The implementation is in review. Open `_private/graphics-review/minnows-20261220/goal-06.html` for the original goal beside the exported Metal frame at 5.20 seconds. The silent `silverleaf-motion.mp4` compares the entire visit at normal speed, then replays the flank turn and scatter at quarter speed.
+The **school of minnows was approved on 20 December 2026** after five refinement passes against **A · Silverleaf** and a final capture from the exported game. Open `_private/graphics-review/minnows-20261220/goal-06.html` for the original goal beside the exported Metal frame at 5.20 seconds. The silent `silverleaf-motion.mp4` compares the entire visit at normal speed, then replays the flank turn and scatter at quarter speed.
 
 - Keep the 96 mm profile, olive back, narrow green stripe, silver belly and straw-colored fork. The [mesh](../tools/minnow.py) uses separate UV ranges for the flank and fin rays. The eyes keep their vertex colors. All eleven fish share one mesh and material. Check that the flash travels with the bank as the light changes and the dorsal line stays visible from above.
 - Study the short strokes, glides and flank turn in [juvenile bleak in the Drina](https://commons.wikimedia.org/wiki/File:A_school_of_juvenile_common_bleak_%28Alburnus_alburnus%29_swimming_in_shallow_water_of_the_Drina_river.webm) at 0.20–1.40 and 17.60–19.60 seconds. Use [Tunstrøm et al.’s golden shiners](https://commons.wikimedia.org/wiki/File:Collective-States-Multistability-and-Transitional-Behavior-in-Schooling-Fish-pcbi.1002915.s014.ogv) at 6.9–7.7 seconds for spacing and changes of heading only. That clip runs at 16×. The tailbeat rates and escape timing are inferred.
@@ -147,9 +147,9 @@ The **kayak otter was approved on 20 December 2026** after seven refinement pass
 
 ## Remaining wildlife
 
-The six ordinary lake animals, Canada goose, raccoon, chickadee, pier turtle and kayak otter have approved studies. After the minnow review, the [stillness visitors](../godot/Stillness.cs) left in [Wildlife.blend](../assets/Wildlife.blend) are the monarch and dragonfly. The pier turtle and kayak otter have separate models from the underwater snapper and dock otter. The rubber duck is a prop.
+The six ordinary lake animals, Canada goose, raccoon, chickadee, pier turtle, kayak otter and school of minnows have approved studies. The [stillness visitors](../godot/Stillness.cs) left in [Wildlife.blend](../assets/Wildlife.blend) are the monarch and dragonfly. The pier turtle and kayak otter have separate models from the underwater snapper and dock otter. The rubber duck is a prop.
 
-For the insects, follow the [stillness visit checks](ARCHITECTURE.md#stillness-visits) and inspect the feet against the moving perch. The [generator](../tools/wildlife.py) rebuilds the whole set, so compare the other six visitors before replacing the shared export.
+Start with the monarch on Lincoln’s cap, then the dragonfly on the rod. Follow the [stillness visit checks](ARCHITECTURE.md#stillness-visits) and inspect the feet against the moving perch. The [generator](../tools/wildlife.py) rebuilds the whole set, so compare the other six visitors before replacing the shared export.
 
 ## Worked example
 
