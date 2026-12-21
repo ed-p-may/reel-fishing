@@ -178,8 +178,8 @@ internal sealed class Wildlife
         }
         Part("MonarchLeft").Rotation = new(0, 0, -pose.Wing);
         Part("MonarchRight").Rotation = new(0, 0, pose.Wing);
-        Part("MonarchLegL").Rotation = new(-.62f * pose.Tuck, 0, -.38f * pose.Tuck);
-        Part("MonarchLegR").Rotation = new(-.62f * pose.Tuck, 0, .38f * pose.Tuck);
+        Part("MonarchLegL").Rotation = new(pose.LegPitch, 0, -pose.LegRoll);
+        Part("MonarchLegR").Rotation = new(pose.LegPitch, 0, pose.LegRoll);
         Part("MonarchFeelL").Rotation = new(.45f * pose.LeftFeel, pose.LeftFeel, 0);
         Part("MonarchFeelR").Rotation = new(.45f * pose.RightFeel, pose.RightFeel, 0);
         wings.SetShaderParameter("cloud_cover", cloud);

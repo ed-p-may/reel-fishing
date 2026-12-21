@@ -8,6 +8,10 @@ internal readonly record struct MonarchMotion(float Across, float Height, float 
 {
     internal const float Contact = 1.6f, Departure = 1.45f;
 
+    // The long rear toes must stay below the hindwings at the bottom of a stroke.
+    internal float LegPitch => -.16f * Tuck;
+    internal float LegRoll => .38f * Tuck;
+
     private static float Ease(float start, float end, float t)
     {
         float u = System.Math.Clamp((t - start) / (end - start), 0, 1);

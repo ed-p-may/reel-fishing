@@ -5,6 +5,22 @@ using System.Numerics;
 
 internal static class StillnessChecks
 {
+    private static void CheckRearFeet(MonarchMotion p)
+    {
+        // Mirror both sides into the right wing frame. Millimetres from the
+        // leg pivot to each rear toe centre in tools/monarch.py, then Z, X
+        // rotations in Godot order and translation to the wing pivot.
+        foreach (float toeY in new[] { -6.08f, -6.85f })
+        {
+            var toe = Vector3.Transform(new Vector3(4.5f, toeY, 12),
+                Matrix4x4.CreateRotationZ(p.LegRoll) * Matrix4x4.CreateRotationX(p.LegPitch));
+            var local = Vector3.Transform(toe - new Vector3(1, 2, 0), Matrix4x4.CreateRotationZ(-p.Wing));
+            float membrane = -p.Flex * local.X * local.X / 57;
+            if (local.X > 0 && membrane - local.Y < .8f)
+                throw new InvalidDataException("Keep tucked monarch toes below the flexing hindwings");
+        }
+    }
+
     private static void MonarchVisit()
     {
         var goal = MonarchMotion.At(2.95f, 0);
@@ -19,6 +35,7 @@ internal static class StillnessChecks
             {
                 float age = f / (float)hz;
                 var p = MonarchMotion.At(age, 0);
+                CheckRearFeet(p);
                 if (age < 1.25f && p.Wing < .48f && MonarchMotion.At(age + 1f / hz, 0).Wing >= .48f)
                     beats++;
                 if (age < MonarchMotion.Contact)
@@ -38,6 +55,7 @@ internal static class StillnessChecks
                 for (int f = 1; f <= Math.Ceiling(hz * MonarchMotion.Departure); f++)
                 {
                     var next = MonarchMotion.At(age, f / (float)hz);
+                    CheckRearFeet(next);
                     if (next.Height <= 0 || next.Forward < 0 || next.Coverage > prior.Coverage ||
                         next.Wing is < -.45f or > 1.41f || Math.Abs(next.Wing - prior.Wing) * hz > 70 ||
                         (f > .18f * hz && next.Tuck < .99f))
