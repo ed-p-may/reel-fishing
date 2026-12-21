@@ -27,10 +27,11 @@ Use the script for releases. It publishes the C# assembly with the pinned SDK, i
 | [`./Play.command`](../Play.command) or `tools/mac.sh run` | Build current C# and launch the [third-person scene](../godot/Bowl.cs) directly in Godot. Double-click the same launcher in Finder. |
 | `tools/mac.sh export` | Stage and test inputs, include the reader JSON and illustrations, publish self-contained arm64, package, ad hoc sign, verify and check the lake, guide and sound bank headlessly before replacing `dist/Reel Fishing.app`. |
 | `tools/mac.sh package` | Build and verify the same app, create an arm64 ZIP and SHA-256 sidecar in `dist/`, extract, verify the signature and compare the contents. Keep the existing `dist/Reel Fishing.app` in place. |
+| `tools/mac.sh release` | Build from source and [submit a signed DMG to Apple](#delivery-and-recovery). Requires the export tools, Xcode, a Developer ID Application identity and a Keychain profile. Leaves the local app in place. |
 
 The first `run` performs a full import. Later runs compare the data, seasonal survey inputs and editor cache against `godot/.godot/play-inputs`. A match skips staging and the test suite. Run `tools/mac.sh import` to force a refresh. Keep the input list in [mac.sh](../tools/mac.sh) current when adding dependencies to the seasonal survey. The launcher shares the app’s save folder and leaves the exported app alone.
 
-Both release commands stage data in a temporary project. Only `import` and `run` replace the editor’s staged data and regenerate its import files. The app’s `Contents/Resources/` includes [game notices](../godot/Notices.txt), sound and texture credits, [Godot notices](../tools/mac-notices.gd) and .NET license files. In `dist/` run `shasum -a 256 -c "Reel Fishing VERSION-arm64.zip.sha256"` using the version in the generated filename. Each clean build can generate different scene node IDs, so verify the checksum supplied with that build.
+All three packaging commands stage data in a temporary project. Only `import` and `run` replace the editor’s staged data and regenerate its import files. The app’s `Contents/Resources/` includes [game notices](../godot/Notices.txt), sound and texture credits, [Godot notices](../tools/mac-notices.gd) and .NET license files. In `dist/` run `shasum -a 256 -c "Reel Fishing VERSION-arm64.zip.sha256"` using the version in the generated filename. Each clean build can generate different scene node IDs, so verify the checksum supplied with that build.
 
 [Lake.cs](../godot/Lake.cs) owns the survey and grades. [Terrain.cs](../godot/Terrain.cs) builds the indexed mesh and provides camera clearance. Keep water depth on the 2 m survey. [WaterMaps.cs](../godot/WaterMaps.cs) derives both depth channels and a monthly 600 × 600 plant map from those inputs. See [water and sky rendering](ARCHITECTURE.md#rendering-water-and-sky) for rendering and time.
 
@@ -70,6 +71,31 @@ Use the [native coverage table and play checks](../native-tests/README.md) and t
 
 ## Delivery and recovery
 
-The app targets arm64 and declares macOS 13 as its minimum. The M1 Max test uses a local ad hoc signature. Gatekeeper rejected that signature in a distribution assessment. Before delivery, confirm Lincoln’s chip, OS and transfer route. Test first launch on his Mac with normal security settings and no development tools. Check Finder and Dock launch, trackpad, sound, sleep and wake, offline play, an outing, saving and an update. No Apple submission is authorized.
+Use the signed DMG for USB and download. The app targets arm64 and declares macOS 13 as its minimum. Local exports and ZIPs retain ad hoc signatures.
+
+### One-time setup
+
+1. Install Xcode and the Developer ID Application certificate with its private key. Run `security find-identity -v -p codesigning` and select the intended 40-character fingerprint with `git config --local reelfishing.signingIdentity FINGERPRINT`.
+2. To use an existing notarytool Keychain profile for that team, run `git config --local reelfishing.notaryProfile PROFILE`. Otherwise create the default profile with `xcrun notarytool store-credentials reel-fishing --apple-id YOUR_EMAIL --team-id YOUR_TEAM_ID`. Enter the app-specific password only at the hidden prompt. Check access with `xcrun notarytool history --keychain-profile PROFILE`.
+
+### Make a release
+
+Increment `application/version` in [export_presets.cfg](../godot/export_presets.cfg) for each build. When the displayed version changes, keep `application/short_version` and `config/version` in [project.godot](../godot/project.godot) in sync. The project and preset share [the 1024 px icon](../godot/reel_fishing.png).
+
+With authorization to submit the game to Apple, choose one command from the repository root.
+
+```sh
+# Build from source
+tools/mac.sh release
+
+# Or sign a copy of the exact local export already tested
+tools/release.sh "dist/Reel Fishing.app"
+```
+
+[The release script](../tools/release.sh) signs the native .NET libraries and helper under Resources first, then signs the host with the hardened runtime and JIT entitlement. It checks startup before submitting the signed DMG for [Apple notarization](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow). After acceptance it staples the ticket, checks Gatekeeper on the image and a copied app, and [loads the game](../tools/check-mac-app.sh) after ejecting the image. It prints the SHA-256 checksum and keeps the DMG in `dist/releases/` without overwriting earlier releases. If a submission fails, inspect `xcrun notarytool log SUBMISSION_ID --keychain-profile PROFILE`.
+
+### Delivery check
+
+Share only the verified DMG with permission. Compare a signed-out download byte for byte with the release. Test first launch on Lincoln’s Mac with normal security settings and no development tools. Check Finder and Dock launch, trackpad, sound, sleep and wake, offline play, an outing, saving and an update.
 
 Quit the game before replacing it. Keep the working app and a private copy of `~/Library/Application Support/Reel Fishing/catches.json` if present. Check the oldest and newest catches after relaunch. If necessary preserve the new save separately, restore the previous app and its compatible save, then reopen the log. Weather data is disposable.

@@ -16,8 +16,8 @@ fi
 case "${1:-}" in
   ecology|catches) exec dotnet run -c Release --project native-tests -- "$@" ;;
   test) exec dotnet run --project native-tests ;;
-  import|run|export|package) ;;
-  *) echo "Usage: tools/mac.sh {import|test|run|export|package|ecology|catches}" >&2; exit 2 ;;
+  import|run|export|package|release) ;;
+  *) echo "Usage: tools/mac.sh {import|test|run|export|package|release|ecology|catches}" >&2; exit 2 ;;
 esac
 
 inputs=(
@@ -106,6 +106,7 @@ mkdir "$pack"
 mv "$work/data" "$pack/data"
 mkdir "$pack/reader"
 cp godot/reader/{articles.json,bowl.webp,strike.webp,weather.webp} "$pack/reader/"
+cp godot/reel_fishing.png "$pack/"
 sed '/^run\/main_scene=/d' godot/project.godot > "$pack/project.godot"
 godot --headless --path "$pack" --import 2>&1 | tee "$work/pack-import.log"
 if grep -q "ERROR:" "$work/pack-import.log"; then exit 1; fi
@@ -141,19 +142,11 @@ for file in ReelFishing.dll ReelFishing.runtimeconfig.json GodotSharp.dll astron
 done
 codesign --force --deep --sign - "$work/$app"
 codesign --verify --deep --strict "$work/$app"
-# Exercise the actual release template and its managed entry point without
-# access to the developer's SDK path. Godot sometimes logs errors and exits 0.
-mkdir "$work/home"
-if ! env -i HOME="$work/home" PATH=/usr/bin:/bin "$work/$app/Contents/MacOS/Reel Fishing" \
-    --headless --verbose --quit-after 120 > "$work/launch.log" 2>&1 ||
-    grep -q 'ERROR:' "$work/launch.log" || ! grep -q '^Terrain ready:' "$work/launch.log" ||
-    ! grep -q "^Encounter rigs ready" "$work/launch.log" ||
-    ! grep -q "^Sound bank ready" "$work/launch.log" || ! grep -q "^Field guide ready" "$work/launch.log"; then
-  cat "$work/launch.log" >&2
-  echo "The exported app failed to load the lake. Previous app preserved." >&2
-  exit 1
+tools/check-mac-app.sh "$work/$app"
+if [[ "$1" == release ]]; then
+  tools/release.sh "$work/$app"
+  exit 0
 fi
-grep '^Terrain ready:' "$work/launch.log"
 if [[ "$1" == package ]]; then
   # Verify the actual extracted copy before publishing the local archive.
   version=$(plutil -extract CFBundleShortVersionString raw "$work/$app/Contents/Info.plist")

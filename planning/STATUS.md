@@ -16,4 +16,8 @@
 | Unmarked lakebed finds | Merged to main | [#41](https://github.com/ed-p-may/reel-fishing/issues/41), [#40](https://github.com/ed-p-may/reel-fishing/issues/40), [#39](https://github.com/ed-p-may/reel-fishing/issues/39) | [Underwater discoveries](../context/ARCHITECTURE.md#underwater-discoveries) |
 | Make fish catchable and lively | Merged to main | none | [catchable-fish](archive/catchable-fish.md) |
 
-The [Godot game](../context/README.md) is on `main`. See the [migration archive](archive/godot-port/STATUS.md#phase-11-results) for historical checks. The [delivery test on Lincoln’s Mac](../context/TECH-STACK.md#delivery-and-recovery) is deferred until the device and transfer route are known.
+The [Godot game](../context/README.md) is on `main`. See the [migration archive](archive/godot-port/STATUS.md#phase-11-results) for historical checks.
+
+## Mac delivery · December 19, 2026
+
+Apple notarized 0.11.0 build 12. The signed DMG in `dist/releases/` is available by download and ready to copy to USB. Both signed-out downloads matched the local image. Gatekeeper accepted the image and the installed app. The M1 Max ran the game on Metal online and offline. The [delivery test on Lincoln’s Mac](../context/TECH-STACK.md#delivery-and-recovery) remains open.

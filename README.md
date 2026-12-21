@@ -1,6 +1,8 @@
 # Reel Fishing · Stockbridge Bowl
 
-Double-click **Reel Fishing.app**. Start at the public dock on Stockbridge Bowl. You can play offline. The lake follows Eastern time and uses current weather when available. Press **?** for controls or **Command + Q** to quit.
+On an Apple Silicon Mac running macOS 13 or later, open the **Reel Fishing** disk image, drag **Reel Fishing** into **Applications** and eject the image. Open the game from Applications.
+
+Start at the public dock on Stockbridge Bowl. You can play offline. The lake follows Eastern time and uses current weather when available. Press **?** for controls or **Command + Q** to quit.
 
 For a local ZIP or a fresh checkout, see [Development](#development). Reel Fishing uses Godot 4.8, C# and .NET 10 on Apple Silicon. The [project map](context/README.md) covers the simulation, art and build process.
 
@@ -137,6 +139,8 @@ Lure tips draw on [MassWildlife trout tips](https://www.mass.gov/info-details/tr
 **Local Mac ZIP.** Quit Reel Fishing, double-click the ZIP in Finder and open the extracted `Reel Fishing.app`. Keep the previous app until you’ve checked your catches. Before an update, copy `~/Library/Application Support/Reel Fishing/catches.json` somewhere safe if it exists. This ad hoc build is for testing on the development Mac. It has no Developer ID signature or Apple notarization. If macOS blocks it, leave the security settings intact and check the signing and transfer route.
 
 **Build from source.** Follow the [Mac build instructions](context/TECH-STACK.md#mac-build). Run `tools/mac.sh export` from the project root, then double-click `dist/Reel Fishing.app`. Run `tools/mac.sh package` to make a local ZIP. Both include the runtime, reader and sound bank.
+
+**USB or download.** Use the signed, notarized DMG in `dist/releases/`. See [release setup and verification](context/TECH-STACK.md#delivery-and-recovery) before running `tools/mac.sh release`. This command submits the build to Apple. Sharing the resulting file is a separate step.
 
 ### Editing sound
 
