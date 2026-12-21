@@ -148,7 +148,7 @@ The **school of minnows was approved on 20 December 2026** after five refinement
 
 ### Monarch butterfly
 
-**A · Milkweed** is the selected goal. The game version is in review. Open `_private/graphics-review/monarch-20261220/goal-05.html` for the same view at 2.95 seconds. The silent `milkweed-motion.mp4` shows the original and revised visits together, then repeats the landing and lift at quarter speed.
+The **monarch butterfly was approved on 21 December 2026** after four refinement passes against **A · Milkweed** and a final capture from the exported game. Open `_private/graphics-review/monarch-20261220/goal-05.html` for the same view at 2.95 seconds. The silent `milkweed-motion.mp4` shows the original and revised visits together, then repeats the landing and lift at quarter speed.
 
 - Keep broad orange cells, tapered dark veins and a broken cream border. Check the overlapping forewings and rounded hindwings from both sides. The two halves of the [drawing](../data/monarch.svg) follow the outlines in [monarch.py](../tools/monarch.py). Leave the body UVs at zero so the shader keeps the vertex colors and bends only the wings.
 - In [Monarchs flying and sipping](https://commons.wikimedia.org/wiki/File:Monarchs_flying_and_sipping.webm), watch the changes of direction around 1:22–1:25 and the short double fan at 2:04.6–2:06.4 at file speed. Compare the still upright wings in the [US Fish and Wildlife Service clip](https://commons.wikimedia.org/wiki/File:Monarch_%28Danaus_plexippus%29.webm) at 0:00–0:04 with the opening and fold in [quarter-speed footage](https://commons.wikimedia.org/wiki/File:Monarch.webm) around 0:58–1:01. The flight rate, toe timing and length of the bask are inferred for the seven-second visit.
@@ -156,7 +156,7 @@ The **school of minnows was approved on 20 December 2026** after five refinement
 
 ## Remaining wildlife
 
-The six ordinary lake animals, Canada goose, raccoon, chickadee, pier turtle, kayak otter and school of minnows have approved studies. The dragonfly on the rod is the last [stillness visitor](../godot/Stillness.cs) awaiting a goal study. The pier turtle and kayak otter have separate models from the underwater snapper and dock otter. The rubber duck is a prop.
+The six ordinary lake animals, Canada goose, raccoon, chickadee, pier turtle, kayak otter, school of minnows and monarch butterfly have approved studies. The dragonfly on the rod is the last [stillness visitor](../godot/Stillness.cs) awaiting a goal study. The pier turtle and kayak otter have separate models from the underwater snapper and dock otter. The rubber duck is a prop.
 
 Follow the [stillness visit checks](ARCHITECTURE.md#stillness-visits) and inspect the feet against the moving perch. The [generator](../tools/wildlife.py) rebuilds the whole set, so compare the other six visitors before replacing the shared export.
 
