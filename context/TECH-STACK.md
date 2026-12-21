@@ -96,6 +96,8 @@ tools/release.sh "dist/Reel Fishing.app"
 
 ### Delivery check
 
+The printed pass and QR code share the Dropbox file `dist/releases/Reel Fishing.dmg`. Keep each numbered DMG as a separate archive. For an authorized update, back up the live file and replace its contents in place so the shared file ID survives. Verify both URLs from `_private/gift/Reel-Fishing-Download-Links.txt` without signing in. The old version number in the URLs stays the same.
+
 Share only the verified DMG with permission. Compare a signed-out download byte for byte with the release. Test first launch on Lincoln’s Mac with normal security settings and no development tools. Check Finder and Dock launch, trackpad, sound, sleep and wake, offline play, an outing, saving and an update.
 
 Quit the game before replacing it. Keep the working app and a private copy of `~/Library/Application Support/Reel Fishing/catches.json` if present. Check the oldest and newest catches after relaunch. If necessary preserve the new save separately, restore the previous app and its compatible save, then reopen the log. Weather data is disposable.

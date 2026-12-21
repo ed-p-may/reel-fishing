@@ -9,7 +9,8 @@ float line_at(float d, float width, float aa) {
 }
 
 void fragment() {
-    // UV.x runs out to the tip, y from the trailing to the leading edge.
+    // glTF flips Blender V. UV.y runs from leading to trailing edge.
+    // Keep the dark spot on the rear edge as in the approved Pond Blue frame.
     float x = UV.x;
     float y = UV.y;
     float aa = clamp(fwidth(y)*.67,.003,.25);

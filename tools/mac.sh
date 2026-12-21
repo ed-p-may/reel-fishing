@@ -20,6 +20,17 @@ case "${1:-}" in
   *) echo "Usage: tools/mac.sh {import|test|run|export|package|release|ecology|catches}" >&2; exit 2 ;;
 esac
 
+# Keep the editor and the signed Mac bundle on the same icon and version.
+for key in version icon; do
+  value=$(sed -n "s|^config/$key=||p" godot/project.godot)
+  preset=$key
+  if [[ "$key" == version ]]; then preset=short_version; fi
+  if [[ -z "$value" ]] || ! grep -Fxq "application/$preset=$value" godot/export_presets.cfg; then
+    echo "Set application/$preset in godot/export_presets.cfg to match config/$key in godot/project.godot." >&2
+    exit 1
+  fi
+done
+
 inputs=(
   data/{shore,bowl,hills,cover,sentinel}.bin data/gis.json
   data/{lincoln,angling,boats,relics,wildlife}.glb data/raccoon.svg data/chickadee.svg data/pier-turtle.svg data/monarch.svg data/sounds.{json,mp3} data/{breeze,waterline,hull}.ogg

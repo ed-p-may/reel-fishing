@@ -1,6 +1,6 @@
 # Active work
 
-- DATE: 2026-12-15
+- DATE: 2026-12-21
 - STATUS: Merged to main
 - AUTHOR: Codex, Claude
 - ISSUE: #11
@@ -18,6 +18,6 @@
 
 The [Godot game](../context/README.md) is on `main`. See the [migration archive](archive/godot-port/STATUS.md#phase-11-results) for historical checks.
 
-## Mac delivery · December 19, 2026
+## Mac delivery · December 21, 2026
 
-Apple notarized 0.11.0 build 12. The signed DMG in `dist/releases/` is available by download and ready to copy to USB. Both signed-out downloads matched the local image. Gatekeeper accepted the image and the installed app. The M1 Max ran the game on Metal online and offline. The [delivery test on Lincoln’s Mac](../context/TECH-STACK.md#delivery-and-recovery) remains open.
+All 14 wildlife studies are approved. Apple notarized 0.12.0 build 13. Gatekeeper accepted the signed DMG and the installed app. The installed game loaded offline on the M1 Max and read the existing catch log. Both signed-out downloads from the printed pass matched the archived DMG byte for byte. The [delivery test on Lincoln’s Mac](../context/TECH-STACK.md#delivery-and-recovery) remains open.

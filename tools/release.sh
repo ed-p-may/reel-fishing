@@ -5,24 +5,6 @@ die() { echo "$*" >&2; exit 1; }
 [[ $# == 1 && -d "$1/Contents" ]] || die "Usage: tools/release.sh 'dist/Reel Fishing.app'"
 source_app=$(cd "$1" && pwd)
 cd "$(dirname "$0")/.."
-plist="$source_app/Contents/Info.plist"
-bundle=$(plutil -extract CFBundleIdentifier raw "$plist")
-version=$(plutil -extract CFBundleShortVersionString raw "$plist")
-build=$(plutil -extract CFBundleVersion raw "$plist")
-[[ "$bundle" == com.bldgtyp.reelfishing ]] || die "Unexpected bundle ID: $bundle"
-[[ "$version" =~ ^[0-9]+(\.[0-9]+)*$ && "$build" =~ ^[0-9]+$ ]] || die "Invalid version or build."
-name="Reel Fishing $version ($build).dmg"
-dest="$PWD/dist/releases/$name"
-[[ ! -e "$dest" ]] || die "Already released: $dest. Increment the build number for a new release."
-identity=$(git config --local --get reelfishing.signingIdentity || true)
-profile=$(git config --local --get reelfishing.notaryProfile || echo reel-fishing)
-[[ "$identity" =~ ^[0-9A-Fa-f]{40}$ ]] || die "Set reelfishing.signingIdentity. See context/TECH-STACK.md."
-security find-identity -v -p codesigning | awk -v id="$identity" '
-  toupper($2) == toupper(id) && /"Developer ID Application: / {found=1}
-  END {exit !found}' || die "Configured Developer ID Application identity is unavailable."
-codesign --verify --deep --strict "$source_app"
-lipo -verify_arch arm64 "$source_app/Contents/MacOS/Reel Fishing"
-xcrun notarytool history --keychain-profile "$profile" --output-format json >/dev/null
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/reel-release.XXXXXX")
 mount="$work/mounted"
@@ -38,6 +20,25 @@ trap cleanup EXIT
 mkdir "$work/image"
 app="$work/image/Reel Fishing.app"
 ditto --noextattr --noqtn "$source_app" "$app"
+codesign --verify --deep --strict "$app"
+lipo -verify_arch arm64 "$app/Contents/MacOS/Reel Fishing"
+plist="$app/Contents/Info.plist"
+bundle=$(plutil -extract CFBundleIdentifier raw "$plist")
+version=$(plutil -extract CFBundleShortVersionString raw "$plist")
+build=$(plutil -extract CFBundleVersion raw "$plist")
+[[ "$bundle" == com.bldgtyp.reelfishing ]] || die "Unexpected bundle ID: $bundle"
+[[ "$version" =~ ^[0-9]+(\.[0-9]+)*$ && "$build" =~ ^[0-9]+$ ]] || die "Invalid version or build."
+name="Reel Fishing $version ($build).dmg"
+dest="$PWD/dist/releases/$name"
+[[ ! -e "$dest" ]] || die "Already released: $dest. Increment the build number for a new release."
+identity=$(git config --local --get reelfishing.signingIdentity || true)
+profile=$(git config --local --get reelfishing.notaryProfile || echo reel-fishing)
+[[ "$identity" =~ ^[0-9A-Fa-f]{40}$ ]] || die "Set reelfishing.signingIdentity. See context/TECH-STACK.md."
+security find-identity -v -p codesigning | awk -v id="$identity" '
+  toupper($2) == toupper(id) && /"Developer ID Application: / {found=1}
+  END {exit !found}' || die "Configured Developer ID Application identity is unavailable."
+xcrun notarytool history --keychain-profile "$profile" --output-format json >/dev/null
+
 echo "Signing Reel Fishing $version, build $build"
 # .NET ships native code under Resources, outside the usual nested-code locations.
 runtime="$app/Contents/Resources/data_ReelFishing_macos_arm64"
