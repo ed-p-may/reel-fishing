@@ -440,6 +440,13 @@ public sealed partial class Angler
     internal bool CapVisible => parts["Cap_Summer"].IsVisibleInTree();
     internal bool RodVisible => tackle.Rod.IsVisibleInTree();
     internal Transform3D GuidePerch => tackle.GuidePerch;
+    internal (Vector3 Ankle, Vector3 Ball) Boot(bool left)
+    {
+        var world = model.GlobalTransform;
+        return (world * poseGlobal[bones[left ? "foot_l" : "foot_r"]].Origin,
+            world * poseGlobal[bones[left ? "ball_l" : "ball_r"]].Origin);
+    }
+
     internal Transform3D BrimPerch
     {
         get

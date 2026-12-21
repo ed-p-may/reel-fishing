@@ -1,9 +1,79 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 
 internal static class StillnessChecks
 {
+    private static void MinnowVisit()
+    {
+        var school = new MinnowMotion[MinnowMotion.Count];
+        void Sample(float age, float exit)
+        {
+            for (int i = 0; i < school.Length; i++)
+            {
+                var p = school[i] = MinnowMotion.At(i, age, exit);
+                if (!float.IsFinite(p.Heading.X + p.Heading.Y + p.Bank + p.Phase + p.Bend) ||
+                    Math.Abs(p.Heading.Length() - 1) > .001f || p.Height is < -.15f or > -.045f ||
+                    p.Offset.Length() < .41f || p.Coverage is < 0 or > 1)
+                    throw new InvalidDataException($"Minnow {i} lost direction, depth or boot clearance at {age} + {exit}");
+                if (p.Coverage == 0) continue;
+                for (int j = 0; j < i; j++)
+                    if (school[j].Coverage > 0 && Vector2.Distance(p.Offset, school[j].Offset) < .115f)
+                        throw new InvalidDataException($"Minnows {i} and {j} pass too close at {age} + {exit}");
+            }
+        }
+
+        foreach (int hz in new[] { 30, 60, 144 })
+        {
+            for (int f = 0; f <= 7 * hz; f++)
+            {
+                float t = f / (float)hz;
+                Sample(t, 0);
+                for (int i = 0; i < school.Length; i++)
+                {
+                    var next = MinnowMotion.At(i, t + 1f / hz, 0);
+                    var step = next.Offset - school[i].Offset;
+                    if (Vector2.Dot(Vector2.Normalize(step), school[i].Heading) < .98f ||
+                        next.Phase <= school[i].Phase || (t >= 1 && school[i].Coverage < 1))
+                        throw new InvalidDataException($"Check minnow {i} heading, stroke and arrival at {t}");
+                }
+            }
+            // A brief step west overtakes fish 3. It swims back out of
+            // the exclusion radius before the scheduled fade finishes.
+            float prior = 1;
+            for (int f = 1; f <= .6f * hz; f++)
+            {
+                float t = f / (float)hz;
+                var offset = MinnowMotion.At(3, 5.2f, t).Offset;
+                var player = new Vector2(-Math.Min(t, .25f) * 1.25f, 0);
+                float gap = Vector2.Distance(offset, player);
+                float next = MinnowMotion.DepartingCoverage(prior, gap, 1);
+                if (next > prior || (t >= .3f && next > 0))
+                    throw new InvalidDataException("Keep a hidden minnow hidden after the wader stops");
+                prior = next;
+            }
+            if (MinnowMotion.DepartingCoverage(1, .371f, .004f) != 0 ||
+                MinnowMotion.DepartingCoverage(1, .48f, .16f) != 0 ||
+                MinnowMotion.DepartingCoverage(1, .48f, .32f) != 1)
+                throw new InvalidDataException("Check ankle and toe reach during a wading stride");
+
+            foreach (float age in new[] { .18f, .9f, 2.7f, 4.25f, 5.2f, 7 })
+            {
+                for (int f = 0; f <= MinnowMotion.Departure * hz; f++)
+                {
+                    float exit = f / (float)hz;
+                    Sample(age, exit);
+                    if (exit > .25f && school.Any(p => Vector2.Dot(p.Heading, p.Offset) <= 0))
+                        throw new InvalidDataException("Turn away from the boots before the escape stroke");
+                }
+                Sample(age, MinnowMotion.Departure);
+                if (school.Any(p => p.Coverage != 0))
+                    throw new InvalidDataException("Finish dispersing before the minnow visit ends");
+            }
+        }
+    }
+
     private static void KayakOtterVisit()
     {
         // Trace the centreline through the neck, head and nose of the Blender rig.
@@ -269,6 +339,7 @@ internal static class StillnessChecks
         ChickadeeVisit();
         PierTurtleVisit();
         KayakOtterVisit();
+        MinnowVisit();
         var maps = new WaterMaps(lake);
         var cast = new Casting(lake);
         var player = new Walker(lake, cast, shore);

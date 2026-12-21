@@ -128,7 +128,7 @@ internal sealed class Stillness
     {
         Guest.Turtle => 4.4f,
         Guest.Raccoon => 2.4f,
-        Guest.Minnow => .84f,
+        Guest.Minnow => MinnowMotion.Departure,
         Guest.Otter => KayakOtterMotion.Duration,
         _ => 1.45f
     };

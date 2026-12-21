@@ -1,16 +1,16 @@
 """Articulated lake visitors. Blender metres, +Y forward. Run from the repo root."""
 
 import sys
-from math import cos, sin, tau
 from pathlib import Path
 
 import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from blender_parts import ball, group, loft, mesh, path, rod  # noqa: E402
+from blender_parts import ball, group, mesh, path, rod  # noqa: E402
 from chickadee import chickadee  # noqa: E402
 from kayak_otter import kayak_otter  # noqa: E402
+from minnow import minnow  # noqa: E402
 from pier_turtle import pier_turtle  # noqa: E402
 from raccoon import raccoon  # noqa: E402
 
@@ -21,11 +21,6 @@ joints = []
 def joint(name, pivot=(0, 0, 0)):
     """Keep editable components and assign a pivot to each joined moving part."""
     joints.append((group(name), Vector(pivot)))
-
-
-def eye(x, y, z, r):
-    ball("100e0b", x, y, z, r, r, r, "Eye", 14)
-    ball("fffbea", x * 1.025, y + 0.68 * r, z + 0.56 * r, r * 0.21, r * 0.21, r * 0.21, "Glint")
 
 
 def leaf(color, points, z, name="Feather"):
@@ -96,33 +91,6 @@ def insect(monarch):
                 for x, y in points[1:-1]:
                     rod(INK, (*center, z), (x, y, z), 0.00062, 6)
 
-def minnow():
-    joint("Minnow")
-    rings = [
-        (-0.041, 0.003, 0.004),
-        (-0.025, 0.006, 0.008),
-        (0.004, 0.009, 0.013),
-        (0.027, 0.007, 0.01),
-        (0.041, 0.002, 0.004),
-    ]
-    loft(
-        "Silver flank",
-        "ddecdf",
-        [[(w * cos(i * tau / 12), y, h * sin(i * tau / 12)) for i in range(12)] for y, w, h in rings],
-        True,
-    )
-    for s in (-1, 1):
-        eye(s * 0.0066, 0.026, 0.003, 0.0027)
-        path("366658", [(s * w, y, 0.001) for y, w, h in rings], 0.0014)
-    ball("708c6e", 0, 0.001, 0.009, 0.006, 0.027, 0.004, "Back")
-    joint("MinnowTail", (0, -0.033, 0))
-    mesh(
-        "Fork",
-        "e1bc72",
-        [(0, -0.033, 0.003), (0, -0.055, 0.013), (0, -0.05, 0), (0, -0.055, -0.013), (0, -0.033, -0.003)],
-        [(0, 1, 2, 3, 4)],
-    )
-
 
 def export():
     root = Path.cwd()
@@ -184,6 +152,7 @@ if __name__ == "__main__":
     insect(True)
     joint("Raccoon")
     joint("Otter")
+    joint("Minnow")
     minnow()
     joint("Chickadee")
     insect(False)
