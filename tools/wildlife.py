@@ -7,67 +7,21 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from blender_parts import ball, group, mesh, path, rod  # noqa: E402
+from blender_parts import group  # noqa: E402
 from chickadee import chickadee  # noqa: E402
+from dragonfly import dragonfly  # noqa: E402
 from kayak_otter import kayak_otter  # noqa: E402
 from minnow import minnow  # noqa: E402
 from monarch import monarch  # noqa: E402
 from pier_turtle import pier_turtle  # noqa: E402
 from raccoon import raccoon  # noqa: E402
 
-INK = "16151b"
 joints = []
 
 
 def joint(name, pivot=(0, 0, 0)):
     """Keep editable components and assign a pivot to each joined moving part."""
     joints.append((group(name), Vector(pivot)))
-
-
-def leaf(color, points, z, name="Feather"):
-    mesh(name, color, [(x, y, z) for x, y in points], [tuple(range(len(points)))])
-
-
-def dragonfly():
-    kind = "Dragonfly"
-    joint(kind)
-    blue = "1a9fe9"
-    ball(INK, 0, 0.001, 0.008, 0.003, 0.014, 0.003, "Thorax", 14)
-    for i in range(8):
-        r = 0.0018 * (1 - i * 0.052)
-        ball(
-            INK if i == 7 else blue,
-            0,
-            -0.007 - i * 0.005,
-            0.009 + i * 0.0007,
-            r,
-            0.0026,
-            r,
-            "Abdomen",
-        )
-    for s in (-1, 1):
-        ball("148b9c", s * 0.0021, 0.012, 0.009, 0.0026, 0.003, 0.003, "Eye")
-        rod(blue, (s * 0.0027, -0.004, 0.008), (s * 0.0027, 0.008, 0.008), 0.0009)
-    for s in (-1, 1):
-        joint(kind + ("LegL" if s < 0 else "LegR"), (0, 0.003, 0.008))
-        for i in (-1, 0, 1):
-            path(
-                INK,
-                [(0, 0.003, 0.008), (s * 0.005, 0.003 + i * 0.004, 0.006), (s * 0.002, 0.003 + i * 0.006, 0)],
-                0.00048,
-            )
-        joint(kind + ("Left" if s < 0 else "Right"), (s * 0.002, 0, 0.01))
-        for front in (False, True):
-            outline = [(2, 4), (28, 12), (43, 13), (47, 10), (35, 6), (3, 0)]
-            if not front:
-                outline = [(x, -y + 1) for x, y in outline]
-            points = [(x * s * 0.001, y * 0.001) for x, y in outline]
-            z = 0.0108 if front else 0.0101
-            leaf("94c6d2", points, z, "Wing")
-            for i, (a, b) in enumerate(zip(points, points[1:])):
-                rod("24485d", (*a, z), (*b, z), 0.0004, 6)
-                if i in (1, 2, 3):
-                    rod("508894", (*points[0], z), (*b, z), 0.00022, 6)
 
 
 def export():
@@ -133,6 +87,6 @@ if __name__ == "__main__":
     joint("Minnow")
     minnow()
     joint("Chickadee")
-    dragonfly()
+    dragonfly(joint)
     joint("Turtle")
     export()
