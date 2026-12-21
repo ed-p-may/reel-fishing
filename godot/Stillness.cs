@@ -16,6 +16,7 @@ internal sealed class Stillness
     public bool Finished => spent && Kind == Guest.None;
     public float Age { get; private set; }
     public float Exit { get; private set; }
+    public float OtterEscape { get; private set; }
     public int Side { get; private set; }
     public double ShoreYaw { get; private set; }
     public const double RampX = .62, RampTop = 10.996, RampRun = 1.28, Deck = .515, Drop = .67;
@@ -70,6 +71,9 @@ internal sealed class Stillness
             };
             if (startled || Exit > 0) Exit += dt;
             else Age += dt;
+            // The paddler can accelerate even after an unhurried dive has begun.
+            if (Kind == Guest.Otter && Exit > 0 && (boat.Speed >= .025 || OtterEscape > 0))
+                OtterEscape += dt;
             if (Exit >= DepartureSeconds) Kind = Guest.None;
             return;
         }
@@ -125,7 +129,7 @@ internal sealed class Stillness
         Guest.Turtle => 4.4f,
         Guest.Raccoon => 2.4f,
         Guest.Minnow => .84f,
-        Guest.Otter => .92f,
+        Guest.Otter => KayakOtterMotion.Duration,
         _ => 1.45f
     };
 
@@ -156,10 +160,20 @@ internal sealed class Stillness
 
     private static bool OtterWater(Lake lake, Rowboat boat, int side)
     {
-        var point = FleetNavigation.Offset(boat.X, boat.Z, boat.Yaw, 1.93, 1.65 * side);
-        if (lake.Height(point.X, point.Z) > -1.25 || lake.OnDock(point.X, point.Z)) return false;
-        foreach (var other in boat.Fleet)
-            if (other != boat.Current && double.Hypot(other.X - point.X, other.Z - point.Z) < other.Spec.Length * .55) return false;
+        // Reserve the full swimmer, including the trailing tail and the forward dive.
+        // Include the tail sweep, drift and the half-step between samples.
+        const double margin = .95;
+        double along = KayakOtterMotion.Bow, across = KayakOtterMotion.Side;
+        for (int i = -1; i <= 2; i++)
+        {
+            double factor = 1 + i * .64 / double.Hypot(along, across);
+            var p = FleetNavigation.Offset(boat.X, boat.Z, boat.Yaw, along * factor, side * across * factor);
+            if (lake.Height(p.X, p.Z) > -1.25) return false;
+            foreach (var dock in lake.Docks)
+                if (dock.Contains(p.X, p.Z, margin)) return false;
+            foreach (var other in boat.Fleet)
+                if (other != boat.Current && double.Hypot(other.X - p.X, other.Z - p.Z) < other.Spec.Length * .55 + margin) return false;
+        }
         return true;
     }
 

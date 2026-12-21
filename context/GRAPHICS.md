@@ -71,7 +71,7 @@ Check the runtime material before adding geometry. An export may combine finishe
 
 For a model or motion pass, [identify the animal's source](WILDLIFE.md#model-sources) first. This rebuild covers the lake encounter rigs only.
 
-[Encounters.blend](../assets/Encounters.blend) holds nine editable armatures and their skinned meshes. Each rig is offset in Blender for inspection. Each [runtime GLB](../data/encounters/) has its root at the origin. The rubber duck and the earlier stillness visitors have separate sources.
+[Encounters.blend](../assets/Encounters.blend) holds nine editable armatures and their skinned meshes. Each rig is offset in Blender for inspection. Each [runtime GLB](../data/encounters/) has its root at the origin. The rubber duck and the stillness visitors have separate exports. The [kayak otter](../tools/kayak_otter.py) reuses the encounter generator’s `otter_body()` weights and UVs. Only its material enables the `kayak` brow and wet highlights in [Otter.gdshader](../godot/Otter.gdshader). Recheck the dock otter when changing either shared source.
 
 To regenerate the nine rigs from the repository root, protect manual changes first. This overwrites the Blender project, all nine GLBs and their shared texture.
 

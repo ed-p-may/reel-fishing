@@ -429,7 +429,7 @@ def muzzle(c, x, y, z, r):
             )
 
 
-def otter():
+def otter_body():
     c = Character("Otter")
     neck = c.joint("Neck", (0, 0.107, 0.024))
     c.joint(HEAD, (0, 0.22, 0.075), neck)
@@ -536,6 +536,11 @@ def otter():
                 [0.003, 0.0025, 0.0004],
             )
 
+    return c
+
+
+def otter():
+    c = otter_body()
     for s in SIDES:
         c.strand(
             HEAD,

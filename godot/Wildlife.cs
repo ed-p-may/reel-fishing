@@ -19,6 +19,8 @@ internal sealed class Wildlife
     private readonly RaccoonRig raccoon;
     private readonly ChickadeeRig chickadee;
     private readonly PierTurtleRig turtle;
+    private readonly KayakOtterRig otter;
+    private readonly Vector4[] wakes = new Vector4[3];
     private Guest active;
     private Node3D animal = null!;
     private Transform3D start, takeoff;
@@ -51,6 +53,7 @@ internal sealed class Wildlife
         }
         raccoon = new RaccoonRig(models[Guest.Raccoon]);
         chickadee = new ChickadeeRig(models[Guest.Chickadee]);
+        otter = new KayakOtterRig(models[Guest.Otter]);
         turtle = new PierTurtleRig(models[Guest.Turtle]);
         minnows[0] = models[Guest.Minnow];
         for (int i = 1; i < minnows.Length; i++)
@@ -71,6 +74,11 @@ internal sealed class Wildlife
 
     private void Hide()
     {
+        if (active == Guest.Otter)
+        {
+            view.OtterContact(Vector3.Zero);
+            view.AnimalWakes(Vector2.Zero, wakes);
+        }
         if (active == Guest.Minnow)
             foreach (var fish in minnows) fish.Visible = false;
         else if (active != Guest.None) animal.Visible = false;
@@ -117,7 +125,7 @@ internal sealed class Wildlife
             case Guest.Raccoon:
                 raccoon.Pose(lake, start, row.Hull, age, visit.Exit, (float)weather.Cloud);
                 break;
-            case Guest.Otter: Otter(age, exit); break;
+            case Guest.Otter: Otter(age, visit.Exit, (float)weather.Cloud); break;
             case Guest.Minnow: School(player, age, exit); break;
             case Guest.Turtle:
                 var pose = PierTurtleMotion.At(age, visit.Exit);
@@ -169,17 +177,15 @@ internal sealed class Wildlife
         wet = immersed;
     }
 
-    private void Otter(float t, float exit)
+    private void Otter(float age, float exit, float cloud)
     {
-        float rise = SmoothStep(0, 1.1f, t);
-        var point = start * new Vector3(visit.Side * (1.65f + exit * .72f),
-            -.45f * (1 - rise) + .039f * rise + .009f * Sin(t * 4) - .86f * exit, -1.93f - .35f * exit);
-        var look = (start.Origin - point) with { Y = 0 };
-        animal.GlobalTransform = new(Basis.LookingAt(look).Rotated(Vector3.Up, .15f * Sin(t * 2)), point);
-        Part("OtterHead").Rotation = new(.13f + .09f * Sin(t * 3) - exit, .23f * Sin(t * 2), .11f * Sin(t * 4));
-        Part("OtterTail").Rotation = new(0, .26f * Sin(6 * (t + visit.Exit)), 0);
-        Ripple(point, point.Y < -.07f);
-        animal.Scale = Vector3.One * (1 - SmoothStep(.75f, 1, exit));
+        var pose = KayakOtterMotion.At(age, exit, visit.OtterEscape);
+        var head = otter.Pose(start, visit.Side, pose, cloud);
+        Ripple(head, head.Y < -.035f);
+        view.OtterContact(new(head.X, head.Z, SmoothStep(-.08f, .012f, head.Y)));
+        var course = new Vector2(start.Origin.X - head.X, start.Origin.Z - head.Z).Normalized();
+        wakes[0] = new(head.X, head.Z, .53f, pose.Wake);
+        view.AnimalWakes(course, wakes);
     }
 
     private void School(Walker player, float t, float exit)

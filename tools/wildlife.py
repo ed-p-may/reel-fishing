@@ -10,10 +10,11 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_parts import ball, group, loft, mesh, path, rod  # noqa: E402
 from chickadee import chickadee  # noqa: E402
+from kayak_otter import kayak_otter  # noqa: E402
 from pier_turtle import pier_turtle  # noqa: E402
 from raccoon import raccoon  # noqa: E402
 
-INK, CREAM, DARK = "16151b", "fff0cb", "433730"
+INK, CREAM = "16151b", "fff0cb"
 joints = []
 
 
@@ -95,37 +96,6 @@ def insect(monarch):
                 for x, y in points[1:-1]:
                     rod(INK, (*center, z), (x, y, z), 0.00062, 6)
 
-def otter():
-    name = "Otter"
-    coat = "63472e"
-    joint(name)
-    ball(coat, 0, -0.165, -0.134, 0.115, 0.252, 0.121, "Body", 20)
-    ball(coat, 0, -0.042, -0.053, 0.086, 0.118, 0.12, "Neck", 18)
-    for s in (-1, 1):
-        ball(DARK, s * 0.089, 0.017, -0.147, 0.038, 0.083, 0.029, "Paw")
-    y, z = 0, 0.019
-    joint(name + "Head", (0, y, z))
-    ball(coat, 0, y, z, 0.102, 0.099, 0.096, "Crown", 24)
-    ball("b39b77", 0, y + 0.042, z - 0.039, 0.087, 0.069, 0.058, "Chin", 18)
-    for s in (-1, 1):
-        ball(coat, s * 0.089, y - 0.024, z + 0.047, 0.021, 0.019, 0.026, "Ear")
-        eye(s * 0.046, y + 0.081, z + 0.018, 0.0115)
-        ball("e6d3b1", s * 0.022, y + 0.112, z - 0.017, 0.036, 0.038, 0.026, "Muzzle", 16)
-        for i in range(5):
-            path(
-                "eedbb5",
-                [
-                    (s * 0.036, y + 0.142, z - 0.01 - i * 0.004),
-                    (s * 0.083, y + 0.155, z - 0.01 - i * 0.006),
-                    (s * (0.133 - i * 0.005), y + 0.138, z + 0.008 - i * 0.011),
-                ],
-                0.00095,
-            )
-    ball(INK, 0, y + 0.146, z + 0.001, 0.026, 0.015, 0.017, "Nose", 16)
-    joint("OtterTail", (0, -0.098, -0.16))
-    rod(coat, (0, -0.31, -0.15), (0, -0.57, -0.21), 0.043, 12)
-
-
 def minnow():
     joint("Minnow")
     rings = [
@@ -168,6 +138,7 @@ def export():
     skinned = {
         "Raccoon": (raccoon, "Silver Birch"),
         "Chickadee": (chickadee, "Birch"),
+        "Otter": (kayak_otter, "Silver Throat"),
         "Turtle": (pier_turtle, "Copperleaf"),
     }
     for name, (make, material) in skinned.items():
@@ -212,7 +183,7 @@ if __name__ == "__main__":
     bpy.context.preferences.filepaths.save_version = 0
     insect(True)
     joint("Raccoon")
-    otter()
+    joint("Otter")
     minnow()
     joint("Chickadee")
     insect(False)

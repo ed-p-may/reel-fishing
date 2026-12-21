@@ -242,6 +242,8 @@ public sealed class LakeView
         water.SetShaderParameter("animal_wakes",wakes);
     }
 
+    internal void OtterContact(Vector3 contact) => water.SetShaderParameter("otter_contact", contact);
+
     // The fine stroke patch exists only around a swimmer. Keep this ring
     // independent of both that patch and the cast's hit position.
     internal void Ripple(Vector2 point) =>
