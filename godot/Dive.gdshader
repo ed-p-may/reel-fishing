@@ -157,7 +157,8 @@ void fragment() {
     vec3 spill=vec3(0.64,0.56,0.43)*(0.29+0.46*patchLight+0.18*grain*(0.36+lace)+0.81*ripple);
     spill*=0.34+1.25*lace;
     col*=1.0+high*0.81*(1.0-up);
-    col+=spill*shelf*clamp(0.51+col.g*2.7,0.24,1.29);
+    // Keep the glints below the point where they bleach leaves and sediment.
+    col+=0.42*spill*shelf*clamp(0.24+col.g*2.7,0.14,1.29);
     col*=mix(vec3(1.0),vec3(1.22,1.07,0.91),cove);
     col+=vec3(0.056,0.056,0.018)*suspended*up*direct*(0.39+grain);
   }

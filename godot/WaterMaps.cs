@@ -51,12 +51,9 @@ public sealed class WaterMaps(Lake lake)
         return along is >= -6 and <= 29 && Math.Abs(dx * Math.Cos(yaw) + dz * Math.Sin(yaw)) < 10;
     }
 
-    public double Plants(double x, double z, int month)
+    // Strength of the mapped June 2026 milfoil beds, zero outside them.
+    public double Milfoil(double x, double z)
     {
-        double bed = lake.Depth(x, z);
-        if (bed <= 0 || bed > 20) return 0;
-        if (InSwimArea(x, z)) return 0;
-
         double mapped = 0;
         foreach (var (a, b, c, d, r) in Beds)
         {
@@ -65,6 +62,16 @@ public sealed class WaterMaps(Lake lake)
             double dx = x - a - t * u, dz = z - b - t * v;
             mapped = Math.Max(mapped, 1 - (dx * dx + dz * dz) / (r * r));
         }
+        return mapped;
+    }
+
+    public double Plants(double x, double z, int month)
+    {
+        double bed = lake.Depth(x, z);
+        if (bed <= 0 || bed > 20) return 0;
+        if (InSwimArea(x, z)) return 0;
+
+        double mapped = Milfoil(x, z);
         double slope = double.Hypot(lake.Depth(x + 6, z) - lake.Depth(x - 6, z),
             lake.Depth(x, z + 6) - lake.Depth(x, z - 6)) / 12;
         double outlet = Clamp((z - 425) / 210) * Clamp((-x - 120) / 185);

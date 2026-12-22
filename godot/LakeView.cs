@@ -7,6 +7,7 @@ public sealed class LakeView
 {
     private readonly Camera3D camera;
     private readonly WaterMaps maps;
+    private readonly Flora flora;
     internal WaterMaps Maps => maps;
     internal SkyShow Sights { get; }
     private readonly SubViewport mirror = new() {
@@ -35,6 +36,7 @@ public sealed class LakeView
         this.camera = camera;
         Sights = new SkyShow(scene, camera, lake, sky);
         maps = new WaterMaps(lake);
+        flora = new Flora(lake, maps);
         shore = new Shoreline(scene, lake, paint, ground, data);
         places = new HiddenPlaces(scene, lake);
         lighting = [ground, sky, water, below, .. shore.Materials];
@@ -120,6 +122,7 @@ public sealed class LakeView
         {
             month = easternMonth;
             water.SetShaderParameter("growth", Texture(maps.GrowthPixels(month), WaterMaps.GrowthSize, Image.Format.R8));
+            ground.SetShaderParameter("floor_map", Texture(flora.GroundPixels(month), Flora.GroundSize, Image.Format.Rgba8));
         }
         static Vector3 Direction(SkyVector v) => new((float)v.X, (float)v.Y, (float)v.Z);
         float altitude = (float)state.Sun.Altitude;
@@ -198,7 +201,7 @@ public sealed class LakeView
     public void SetDiver(Node3D scene, Lake lake, Walker player, Specimens models)
     {
         diver = player;
-        world = new DiveWorld(scene, lake, player, maps, models);
+        world = new DiveWorld(scene, lake, player, maps, flora, models);
         patch = new MeshInstance3D {
             Mesh = new PlaneMesh { Size = new(8, 8), SubdivideWidth = 127, SubdivideDepth = 127 },
             MaterialOverride = water, Layers = 2, Visible = false, ExtraCullMargin = .25f,
