@@ -65,6 +65,9 @@ public sealed class LakeView
 
         var grid = Texture(maps.DepthPixels(), WaterMaps.DepthSize, Image.Format.Rg8);
         ground.SetShaderParameter("bathy", grid);
+        var noise = NoiseTile();
+        ground.SetShaderParameter("noise_map", noise);
+        below.SetShaderParameter("noise_map", noise);
         water.SetShaderParameter("bathy", grid);
         water.SetShaderParameter("launch", new Vector4(-489, -728.4f, Mathf.Sin(1.855f), Mathf.Cos(1.855f)));
         water.SetShaderParameter("mouthA", new Vector3(580, -92, 1));
@@ -98,6 +101,32 @@ public sealed class LakeView
     private static ImageTexture Texture(byte[] data, int size, Image.Format format)
     {
         using var image = Image.CreateFromData(size, size, false, format, data);
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    // Smooth value noise that repeats after 64 cells. The lakebed and dive pass layer it many
+    // times per pixel, so sampling a tile is far cheaper than hashing each cell.
+    private static ImageTexture NoiseTile()
+    {
+        const int cells = 64, steps = 8, size = cells * steps;
+        var random = new Random(733);
+        var lattice = new byte[cells * cells * 4];
+        random.NextBytes(lattice);
+        var pixels = new byte[size * size * 4];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            int i = x / steps, j = y / steps;
+            float u = Mathf.SmoothStep(0, 1, x % steps / (float)steps), v = Mathf.SmoothStep(0, 1, y % steps / (float)steps);
+            for (int k = 0; k < 4; k++)
+            {
+                float At(int a, int b) => lattice[4 * (b % cells * cells + a % cells) + k];
+                pixels[4 * (y * size + x) + k] = (byte)(Mathf.Lerp(Mathf.Lerp(At(i, j), At(i + 1, j), u),
+                    Mathf.Lerp(At(i, j + 1), At(i + 1, j + 1), u), v) + .5f);
+            }
+        }
+        using var image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, pixels);
+        image.GenerateMipmaps();
         return ImageTexture.CreateFromImage(image);
     }
 

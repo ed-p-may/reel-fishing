@@ -24,12 +24,15 @@ uniform vec4 road_grid;
 uniform int season;
 uniform sampler2D floor_map : filter_linear, repeat_disable; // Muck, washed stone, plant cover and leaf litter.
 
+uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable; // Four tiles of value noise, 64 cells wide.
+
+float bed_noise(vec2 p){ return texture(noise_map,p/64.).r; }
+
 // Fine relief of the sediment in metres. Kinds are muck, stone and sand ripple weights.
-float bed_relief(vec2 q, vec3 kind){
-    float silt=value_noise(q*2.3)*.5+value_noise(q*7.9+5.)*.3+value_noise(q*27.)*.2;
+float bed_relief(vec2 q, vec3 kind, vec2 bend){
+    float silt=bed_noise(q*2.3)*.5+bed_noise(q*7.9+5.)*.3+bed_noise(q*27.)*.2;
     // Wave ripples fork and wander. They crest about 14 cm apart.
-    vec2 bend=vec2(value_noise(q*.41),value_noise(q*.37+19.));
-    float crest=sin(dot(q,vec2(17.,38.))+11.*bend.x+5.*value_noise(q*1.9+bend.y*3.));
+    float crest=sin(dot(q,vec2(17.,38.))+11.*bend.x+5.*bed_noise(q*1.9+bend.y*3.));
     float cobble=texture(wash_map,q*.62+.13*bend).r;
     // Snails and burrowing larvae leave small pits in soft bottom.
     vec2 cell=q*5.3, id=floor(cell);
@@ -42,22 +45,23 @@ float bed_relief(vec2 q, vec3 kind){
 vec3 lakebed(vec3 p, float range_m, inout vec3 n, out float open_bed){
     vec2 q=p.xz;
     // Fray the 7.5 m survey cells so no boundary runs straight.
-    vec2 fray=(vec2(value_noise(q*.33),value_noise(q*.29+57.))-.5)*7.+(vec2(value_noise(q*1.7),value_noise(q*1.9+13.))-.5)*1.7;
+    vec2 fray=(texture(noise_map,q*.31/64.).ba-.5)*7.+(texture(noise_map,q*1.8/64.).ba-.5)*1.7;
     vec4 site=texture(floor_map,(q+fray+1500.)/3000.);
-    float mottle=value_noise(q*.83)*.6+value_noise(q*3.1+9.)*.4;
+    float mottle=bed_noise(q*.83)*.6+bed_noise(q*3.1+9.)*.4;
     float muck=smoothstep(.22,.74,site.r+.36*(mottle-.5));
     float stone=smoothstep(.24,.66,site.g+.5*(mottle-.5))*(1.-.7*muck);
     float ripple=(1.-muck)*(1.-stone)*smoothstep(-4.2,-.9,p.y);
     float near=1.-smoothstep(9.,20.,range_m);
     vec3 kind=vec3(muck,stone,ripple);
-    float relief=bed_relief(q,kind);
+    vec2 bend=texture(noise_map,q*.39/64.).rg;
+    float relief=bed_relief(q,kind,bend);
     if(near>0.){
         float e=.012+.0022*range_m;
-        vec2 grade=vec2(bed_relief(q+vec2(e,0.),kind),bed_relief(q+vec2(0.,e),kind))-relief;
+        vec2 grade=vec2(bed_relief(q+vec2(e,0.),kind,bend),bed_relief(q+vec2(0.,e),kind,bend))-relief;
         n=normalize(n-vec3(grade.x,0.,grade.y)/e*near*1.15);
     }
-    float grain=value_noise(q*61.)*.5+value_noise(q*23.)*.5;
-    vec2 stir=.13*vec2(value_noise(q*.41),value_noise(q*.37+19.));
+    float grain=bed_noise(q*61.)*.5+bed_noise(q*23.)*.5;
+    vec2 stir=.13*bend;
     float grit=1.+7.*(texture(beach,q*.71).r-.42)+4.*(texture(beach,q.yx*2.3).r-.42);
     vec3 pebbles=texture(wash_map,q*.62+stir).rgb;
     float rock=pebbles.r;
@@ -66,15 +70,15 @@ vec3 lakebed(vec3 p, float range_m, inout vec3 n, out float open_bed){
     marl=mix(marl,vec3(.56,.49,.35)*(.86+.14*grain),smoothstep(-4.2,-.8,p.y)*.78)*grit;
     // Scattered pebbles lie proud of the finer sediment.
     vec3 washed=pow(pebbles,vec3(.4545))*(.42+3.1*rock);
-    marl=mix(marl,washed,smoothstep(.2,.31,rock)*smoothstep(.42,.66,value_noise(q*.9+3.)*.6+value_noise(q*4.1)*.4)*.8);
+    marl=mix(marl,washed,smoothstep(.2,.31,rock)*smoothstep(.42,.66,bed_noise(q*.9+3.)*.6+bed_noise(q*4.1)*.4)*.8);
     vec3 gravel=washed*mix(vec3(1.06,1.04,.98),vec3(.86,.84,.72),mottle);
-    vec3 ooze=mix(vec3(.205,.17,.10),vec3(.30,.262,.155),value_noise(q*2.7))*(.62+.42*grain+1.1*rock)*mix(1.,grit,.5);
+    vec3 ooze=mix(vec3(.205,.17,.10),vec3(.30,.262,.155),bed_noise(q*2.7))*(.62+.42*grain+1.1*rock)*mix(1.,grit,.5);
     vec3 tint=mix(mix(marl,gravel,stone),ooze,muck);
     // Diatoms and filamentous algae tint whatever the light reaches.
-    float film=smoothstep(.34,.82,value_noise(q*1.35+31.)*.45+value_noise(q*6.7)*.3+value_noise(q*19.)*.25);
+    float film=smoothstep(.34,.82,bed_noise(q*1.35+31.)*.45+bed_noise(q*6.7)*.3+bed_noise(q*19.)*.25);
     tint=mix(tint,tint*vec3(.72,.84,.48),film*.6*smoothstep(-8.5,-1.2,p.y));
     // Crumbs of plant matter gather in the troughs, darkest between ripples.
-    float crumbs=smoothstep(.57,.77,value_noise(q*17.)*.62+value_noise(q*47.)*.38+.1*muck);
+    float crumbs=smoothstep(.57,.77,bed_noise(q*17.)*.62+bed_noise(q*47.)*.38+.1*muck);
     tint=mix(tint,vec3(.13,.10,.055),crumbs*(.2+.3*site.b+.3*muck)*(1.-.6*stone));
     // Shell hash on firm bottom.
     vec2 chip=q*21.;
@@ -83,7 +87,7 @@ vec3 lakebed(vec3 p, float range_m, inout vec3 n, out float open_bed){
     float leaves=texture(forest_floor,q*.47).r;
     tint=mix(tint,vec3(.19,.128,.07)*(.45+2.*leaves),smoothstep(.28,.8,site.a+.6*(mottle-.5))*.72);
     // A closed stand shades its own floor and mats it with stems and moss.
-    float mat=smoothstep(.12,.95,site.b+.45*(value_noise(q*2.1)-.5));
+    float mat=smoothstep(.12,.95,site.b+.45*(bed_noise(q*2.1)-.5));
     tint=mix(tint,vec3(.135,.155,.066)*(.62+.8*grain),mat*.52);
     tint*=1.-.16*mat;
     tint*=.74+.52*smoothstep(.006,.034+.03*stone,relief);
