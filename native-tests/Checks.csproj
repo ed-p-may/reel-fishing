@@ -39,6 +39,7 @@
     <Compile Include="../godot/Lake.cs" />
     <Compile Include="../godot/LakeAmbience.cs" />
     <Compile Include="../godot/WaterMaps.cs" />
+    <Compile Include="../godot/Flora.cs" />
     <Compile Include="../godot/Terrain.cs" />
     <Compile Include="../godot/Shore.cs" />
     <Compile Include="../godot/Traffic.cs" />

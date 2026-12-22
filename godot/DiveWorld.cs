@@ -16,13 +16,26 @@ public sealed class DiveWorld
     private readonly ShaderMaterial motesMaterial, breathMaterial;
     private float progress;
 
+    internal Node3D Samples()
+    {
+        var set = bed.Samples();
+        foreach (var particles in (MultiMeshInstance3D[])[motes, breath])
+        {
+            var copy = (MultiMeshInstance3D)particles.Duplicate();
+            copy.Visible = true;
+            copy.Position = Vector3.Zero;
+            set.AddChild(copy);
+        }
+        return set;
+    }
+
     internal void PressPlants(Vector3 contact) => bed.Press(contact);
 
-    public DiveWorld(Node3D scene, Lake lake, Walker player, WaterMaps maps, Specimens models)
+    public DiveWorld(Node3D scene, Lake lake, Walker player, WaterMaps maps, Flora flora, Specimens models)
     {
         this.player = player;
         this.maps = maps;
-        bed = new Benthos(scene, lake, player.Finds, maps);
+        bed = new Benthos(scene, lake, player.Finds, flora);
         var library = GD.Load<PackedScene>("res://data/relics.glb").Instantiate<Node3D>();
         var places = GD.Load<PackedScene>("res://data/places.glb").Instantiate<Node3D>();
         var ruin = places.GetNode<Node3D>("Foundation");
@@ -179,6 +192,10 @@ public sealed class DiveWorld
             if (player.Swim.Scuba)
                 breath.Position += forward * .52f - Vector3.Up * .16f;
         }
-        bed.Update(eye, submerged, month);
+        bed.Update(eye, submerged, player.Swim.Swimming, month);
+        // Stems part around Lincoln. The camera pushes nothing in free flight.
+        var swim = player.Swim;
+        bed.Part(submerged && swim.Swimming ? new((float)player.X, -(float)swim.Depth, (float)player.Z,
+            .55f + .45f * (float)swim.Effort) : Vector4.Zero);
     }
 }

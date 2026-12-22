@@ -14,9 +14,14 @@
 | Sky and wetlands | Merged to main | [#30](https://github.com/ed-p-may/reel-fishing/issues/30), [#29](https://github.com/ed-p-may/reel-fishing/issues/29), [#28](https://github.com/ed-p-may/reel-fishing/issues/28), [#27](https://github.com/ed-p-may/reel-fishing/issues/27), [#26](https://github.com/ed-p-may/reel-fishing/issues/26), [#25](https://github.com/ed-p-may/reel-fishing/issues/25) | [Sightings](../context/ARCHITECTURE.md#sky-and-wetland-sightings) |
 | Stillness visits | Merged to main | [#37](https://github.com/ed-p-may/reel-fishing/issues/37), [#36](https://github.com/ed-p-may/reel-fishing/issues/36), [#35](https://github.com/ed-p-may/reel-fishing/issues/35), [#34](https://github.com/ed-p-may/reel-fishing/issues/34), [#33](https://github.com/ed-p-may/reel-fishing/issues/33), [#32](https://github.com/ed-p-may/reel-fishing/issues/32), [#31](https://github.com/ed-p-may/reel-fishing/issues/31) | [Stillness visits](../context/ARCHITECTURE.md#stillness-visits) |
 | Unmarked lakebed finds | Merged to main | [#41](https://github.com/ed-p-may/reel-fishing/issues/41), [#40](https://github.com/ed-p-may/reel-fishing/issues/40), [#39](https://github.com/ed-p-may/reel-fishing/issues/39) | [Underwater discoveries](../context/ARCHITECTURE.md#underwater-discoveries) |
+| Underwater plants and lakebed | Released in 0.13.0 | [PR 62](https://github.com/ed-p-may/reel-fishing/pull/62) | [Plants and evidence](../context/ecology/plants.md) |
 | Make fish catchable and lively | Merged to main | none | [catchable-fish](archive/catchable-fish.md) |
 
 The [Godot game](../context/README.md) is on `main`. See the [migration archive](archive/godot-port/STATUS.md#phase-11-results) for historical checks.
+
+## Mac delivery · December 22, 2026
+
+Apple notarized 0.13.0 build 14, built from commit 395e016 with the new underwater plants and lakebed. Gatekeeper accepted the signed DMG and the installed app. The installed game loaded headlessly on the M1 Max and the catch log was unchanged. Both signed-out downloads from the printed pass matched the archived DMG byte for byte. The [delivery test on Lincoln’s Mac](../context/TECH-STACK.md#delivery-and-recovery) remains open.
 
 ## Mac delivery · December 21, 2026
 

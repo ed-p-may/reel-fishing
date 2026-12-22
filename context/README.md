@@ -16,6 +16,7 @@ Reel Fishing is a Godot 4.8 C# game for Apple Silicon Macs. The project uses .NE
 | What should the game feel like and what can the player do? | [Product requirements](PRD.md) |
 | Which module owns this behavior? How do units and state fit together? | [Architecture](ARCHITECTURE.md) |
 | What do we know about fish behaviour, water temperature and oxygen? | [Stockbridge Bowl ecology research and six species briefs](ecology/README.md) |
+| Which plants grow where, and what is the evidence? | [Underwater plants and lakebed](ecology/plants.md) |
 | How are fish distributed, and which conditions do we check? | [Underwater simulation and acceptance cases](ecology/simulation.md) |
 | How well does the simulation match observations? | [Calibration](ecology/factual-audit.md) and [independent field checks](ecology/field-validation.md) |
 | How do lake sounds follow the action? | [Sound timing](ARCHITECTURE.md#sound-timing) and [recording credits](../data/sounds.md) |

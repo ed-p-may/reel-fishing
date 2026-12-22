@@ -7,6 +7,7 @@ public sealed class LakeView
 {
     private readonly Camera3D camera;
     private readonly WaterMaps maps;
+    private readonly Flora flora;
     internal WaterMaps Maps => maps;
     internal SkyShow Sights { get; }
     private readonly SubViewport mirror = new() {
@@ -35,6 +36,7 @@ public sealed class LakeView
         this.camera = camera;
         Sights = new SkyShow(scene, camera, lake, sky);
         maps = new WaterMaps(lake);
+        flora = new Flora(lake, maps);
         shore = new Shoreline(scene, lake, paint, ground, data);
         places = new HiddenPlaces(scene, lake);
         lighting = [ground, sky, water, below, .. shore.Materials];
@@ -63,6 +65,9 @@ public sealed class LakeView
 
         var grid = Texture(maps.DepthPixels(), WaterMaps.DepthSize, Image.Format.Rg8);
         ground.SetShaderParameter("bathy", grid);
+        var noise = NoiseTile();
+        ground.SetShaderParameter("noise_map", noise);
+        below.SetShaderParameter("noise_map", noise);
         water.SetShaderParameter("bathy", grid);
         water.SetShaderParameter("launch", new Vector4(-489, -728.4f, Mathf.Sin(1.855f), Mathf.Cos(1.855f)));
         water.SetShaderParameter("mouthA", new Vector3(580, -92, 1));
@@ -99,6 +104,32 @@ public sealed class LakeView
         return ImageTexture.CreateFromImage(image);
     }
 
+    // Smooth value noise that repeats after 64 cells. The lakebed and dive pass layer it many
+    // times per pixel, so sampling a tile is far cheaper than hashing each cell.
+    private static ImageTexture NoiseTile()
+    {
+        const int cells = 64, steps = 8, size = cells * steps;
+        var random = new Random(733);
+        var lattice = new byte[cells * cells * 4];
+        random.NextBytes(lattice);
+        var pixels = new byte[size * size * 4];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            int i = x / steps, j = y / steps;
+            float u = Mathf.SmoothStep(0, 1, x % steps / (float)steps), v = Mathf.SmoothStep(0, 1, y % steps / (float)steps);
+            for (int k = 0; k < 4; k++)
+            {
+                float At(int a, int b) => lattice[4 * (b % cells * cells + a % cells) + k];
+                pixels[4 * (y * size + x) + k] = (byte)(Mathf.Lerp(Mathf.Lerp(At(i, j), At(i + 1, j), u),
+                    Mathf.Lerp(At(i, j + 1), At(i + 1, j + 1), u), v) + .5f);
+            }
+        }
+        using var image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, pixels);
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
+    }
+
     private static ArrayMesh ShowerMesh()
     {
         var random = new Random(487);
@@ -120,6 +151,7 @@ public sealed class LakeView
         {
             month = easternMonth;
             water.SetShaderParameter("growth", Texture(maps.GrowthPixels(month), WaterMaps.GrowthSize, Image.Format.R8));
+            ground.SetShaderParameter("floor_map", Texture(flora.GroundPixels(month), Flora.GroundSize, Image.Format.Rgba8));
         }
         static Vector3 Direction(SkyVector v) => new((float)v.X, (float)v.Y, (float)v.Z);
         float altitude = (float)state.Sun.Altitude;
@@ -198,13 +230,36 @@ public sealed class LakeView
     public void SetDiver(Node3D scene, Lake lake, Walker player, Specimens models)
     {
         diver = player;
-        world = new DiveWorld(scene, lake, player, maps, models);
+        world = new DiveWorld(scene, lake, player, maps, flora, models);
         patch = new MeshInstance3D {
             Mesh = new PlaneMesh { Size = new(8, 8), SubdivideWidth = 127, SubdivideDepth = 127 },
             MaterialOverride = water, Layers = 2, Visible = false, ExtraCullMargin = .25f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         patch.SetInstanceShaderParameter("fine", true);
         scene.AddChild(patch);
+        Rehearse(scene, world.Samples());
+    }
+
+    // Draw each underwater material once in a hidden thumbnail while the lake loads.
+    // Otherwise the first dive waits for Metal to compile them.
+    private void Rehearse(Node3D scene, Node3D samples)
+    {
+        var stage = new SubViewport { Size = new(64, 64), OwnWorld3D = true, Msaa3D = scene.GetViewport().Msaa3D,
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+        stage.AddChild(new Camera3D { CullMask = 3, Position = new(0, -.5f, 1.6f), Current = true });
+        stage.AddChild(new WorldEnvironment { Environment = new() });
+        stage.AddChild(new DirectionalLight3D { ShadowEnabled = true, DirectionalShadowMaxDistance = 28, RotationDegrees = new(-60, 20, 0) });
+        stage.AddChild(samples);
+        stage.AddChild(new MeshInstance3D { Mesh = dive.Mesh, MaterialOverride = below, Layers = 2, ExtraCullMargin = 16384 });
+        scene.AddChild(stage);
+        int frames = 0;
+        void Step()
+        {
+            if (++frames < 8) return;
+            scene.GetTree().ProcessFrame -= Step;
+            stage.QueueFree();
+        }
+        scene.GetTree().ProcessFrame += Step;
     }
 
     public void Stroke(Vector3[] points, bool active)
