@@ -19,6 +19,8 @@ uniform float gloss = 0.25;
 varying vec4 plant;
 varying vec3 at;
 varying float lift;
+varying float clone;
+varying float range_m;
 
 float hash1(vec2 p){
     vec3 q=fract(p.xyx*vec3(0.1031,0.1030,0.0973));
@@ -94,10 +96,11 @@ void vertex(){
         leaf.y-=.45*length(leaf)*reach*plant.z*(1.0-lift);
     }
     // Keep a fine leaf about a pixel wide as it recedes.
-    float range_m=length((VIEW_MATRIX*vec4(root,1.0)).xyz);
+    range_m=length((VIEW_MATRIX*vec4(root,1.0)).xyz);
     if(COLOR.b<.7) leaf*=1.0+.028*max(0.0,range_m-5.0);
     VERTEX=stem+leaf;
     at=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
+    clone=noise2(at.xz*.21+7.0);
     if(COLOR.b>.7 && at.y>-.012) VERTEX.y-=(at.y+.012)/girth;
 }
 
@@ -125,7 +128,6 @@ void fragment(){
     vec3 tint=mix(mature,young,fresh);
     tint=mix(tint,old,smoothstep(.28,.95,age));
     // Clones in one patch share a hue. Individual leaves drift around it.
-    float clone=noise2(at.xz*.21+7.0);
     tint*=mix(vec3(.80,.92,1.10),vec3(1.30,1.04,.74),clone)*(.8+.4*COLOR.r);
     tint*=.88+.24*plant.y;
 
@@ -157,7 +159,7 @@ void fragment(){
     if(stalk) tint=mix(stem_tint,old,plant.z*.6)*(.8+.3*COLOR.r);
 
     // Marl crust and brown algae gather on older leaves, thickest low on the plant.
-    float film=noise2(at.xz*23.0+at.y*31.0)*.6+noise2(at.xz*71.0-at.y*53.0)*.4;
+    float film=range_m>14.0?.5:noise2(at.xz*23.0+at.y*31.0)*.6+noise2(at.xz*71.0-at.y*53.0)*.4;
     float crust=smoothstep(.42,.86,film+plant.w*.62-.3*lift)*plant.w;
     tint=mix(tint,vec3(.37,.375,.27),crust*.42*(pad||flower?0.0:1.0));
     tint=mix(tint,vec3(.17,.125,.05),smoothstep(.5,.9,film)*(1.0-lift)*.42*(flower?0.0:1.0));

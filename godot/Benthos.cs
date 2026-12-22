@@ -8,7 +8,9 @@ using static Godot.Mathf;
 public sealed class Benthos
 {
     private const int Reach = 4, Side = 20, Nodes = 5;
-    private const float Tile = 8, Near = 9.5f, Far = 35;
+    private const float Tile = 8, Far = 30;
+    // Knee-high carpets hand over sooner than the tall plants and vanish into the haze first.
+    private static (float Near, float Far) Range(bool carpet) => carpet ? (6, 22) : (9.5f, Far);
     // Clumps per 40 cm cell in a full stand. A lily's rhizome serves several square metres.
     private static readonly float[] Crowd = [1, 1, .85f, .8f, 1, .55f, .85f, .62f, .85f, .7f, .1f, .085f];
 
@@ -105,10 +107,11 @@ public sealed class Benthos
         foreach (var plant in plants) plant.SetShaderParameter("swimmer", swimmer);
     }
 
-    public void Update(Vector3 eye, bool submerged, int month)
+    // Lay the bed out of sight while Lincoln swims at the surface, so a dive starts on finished ground.
+    public void Update(Vector3 eye, bool submerged, bool swimming, int month)
     {
         root.Visible = submerged;
-        if (!submerged) return;
+        if (!submerged && !swimming) return;
         if (month != season)
         {
             foreach (var patch in patches.Values) patch.QueueFree();
@@ -138,7 +141,7 @@ public sealed class Benthos
         {
             if (Max(Abs(x), Abs(z)) != ring) continue;
             var key = center + new Vector2I(x, z);
-            if (patches.ContainsKey(key) || (ring > 1 && spare-- <= 0)) continue;
+            if (patches.ContainsKey(key) || ((ring > 1 || !submerged) && spare-- <= 0)) continue;
             patches.Add(key, Build(key));
         }
     }
@@ -274,8 +277,9 @@ public sealed class Benthos
         var sparse = new Dictionary<Mesh, List<Item>>();
         foreach (var (mesh, list) in items)
         {
-            bool grown = mesh.SurfaceGetMaterial(0) is ShaderMaterial material && Array.IndexOf(plants, material) >= 0;
-            tile.AddChild(Batch(mesh, list, bounds, grown, 0, grown ? Near : Far));
+            int species = Species(mesh);
+            bool grown = species >= 0;
+            tile.AddChild(Batch(mesh, list, bounds, 0, grown ? Range(Flora.Species[species].Carpet).Near : Far));
             if (!grown) continue;
             foreach (var id in clumps)
             {
@@ -286,15 +290,36 @@ public sealed class Benthos
                 break;
             }
         }
-        foreach (var (mesh, list) in sparse) tile.AddChild(Batch(mesh, list, bounds, true, Near, Far));
-        // The simple clumps also cast the soft shade beneath the detailed ones.
         foreach (var (mesh, list) in sparse)
         {
-            var shade = Batch(mesh, list, bounds, true, 0, Near);
-            shade.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
-            tile.AddChild(shade);
+            bool carpet = Flora.Species[Species(mesh)].Carpet;
+            var (near, far) = Range(carpet);
+            tile.AddChild(Batch(mesh, list, bounds, near, far));
+            // The simple clumps also cast the soft shade beneath the detailed ones.
+            if (!carpet) tile.AddChild(Shade(mesh, list, bounds, near));
         }
         return tile;
+    }
+
+    private int Species(Mesh mesh) => mesh.SurfaceGetMaterial(0) is ShaderMaterial material ? Array.IndexOf(plants, material) : -1;
+
+    private static MultiMeshInstance3D Shade(Mesh mesh, List<Item> list, Aabb bounds, float end)
+    {
+        var shade = Batch(mesh, list, bounds, 0, end);
+        shade.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
+        return shade;
+    }
+
+    // One of every kind of draw on the bed, for LakeView to prepare before the first dive.
+    internal Node3D Samples()
+    {
+        var set = new Node3D();
+        var box = new Aabb(-Vector3.One, Vector3.One * 2);
+        List<Item> one = [new(new(Basis.Identity, new(0, -.8f, 0)), new Color(.6f, .5f, .2f, .3f))];
+        foreach (var mesh in (Mesh[])[stones[0], log, shell, leaf, Clump(0, 0, false, false), Clump(0, 0, false, true)])
+            set.AddChild(Batch(mesh, one, box, 0, Far));
+        set.AddChild(Shade(Clump(0, 0, false, true), one, box, Far));
+        return set;
     }
 
     // Canopy species reach for the light. Lily stalks match the depth, with some slack.
@@ -308,7 +333,7 @@ public sealed class Benthos
         return Min(tallest, reach * Lerp(.5f, 1.32f, Pow(size, .8f))) * Pow(growth, .8f);
     }
 
-    private static MultiMeshInstance3D Batch(Mesh mesh, List<Item> list, Aabb bounds, bool grown, float begin, float end)
+    private static MultiMeshInstance3D Batch(Mesh mesh, List<Item> list, Aabb bounds, float begin, float end)
     {
         var batch = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseCustomData = mesh.SurfaceGetMaterial(0) is ShaderMaterial, UseColors = mesh.SurfaceGetMaterial(0) is not ShaderMaterial,

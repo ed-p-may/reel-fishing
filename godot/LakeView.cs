@@ -208,6 +208,29 @@ public sealed class LakeView
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         patch.SetInstanceShaderParameter("fine", true);
         scene.AddChild(patch);
+        Rehearse(scene, world.Samples());
+    }
+
+    // Draw each underwater material once in a hidden thumbnail while the lake loads.
+    // Otherwise the first dive waits for Metal to compile them.
+    private void Rehearse(Node3D scene, Node3D samples)
+    {
+        var stage = new SubViewport { Size = new(64, 64), OwnWorld3D = true, Msaa3D = scene.GetViewport().Msaa3D,
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+        stage.AddChild(new Camera3D { CullMask = 3, Position = new(0, -.5f, 1.6f), Current = true });
+        stage.AddChild(new WorldEnvironment { Environment = new() });
+        stage.AddChild(new DirectionalLight3D { ShadowEnabled = true, DirectionalShadowMaxDistance = 28, RotationDegrees = new(-60, 20, 0) });
+        stage.AddChild(samples);
+        stage.AddChild(new MeshInstance3D { Mesh = dive.Mesh, MaterialOverride = below, Layers = 2, ExtraCullMargin = 16384 });
+        scene.AddChild(stage);
+        int frames = 0;
+        void Step()
+        {
+            if (++frames < 8) return;
+            scene.GetTree().ProcessFrame -= Step;
+            stage.QueueFree();
+        }
+        scene.GetTree().ProcessFrame += Step;
     }
 
     public void Stroke(Vector3[] points, bool active)

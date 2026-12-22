@@ -147,17 +147,19 @@ void fragment(){
  bool submerged=site.y<0.0 && all(lessThanEqual(abs(site.xz),halfLake));
  float h=wp.y;
  float range_m=distance(CAMERA_POSITION_WORLD.xz,site.xz);
- vec3 land=finish_land(site,COLOR,UV,range_m);
+ bool under=submerged && CAMERA_POSITION_WORLD.y<0.0;
+ bool ramp=distance(site.xz,vec2(-489.,-728.4))<10.;
+ // The dry finish shows through only on the concrete ramp once the camera is underwater.
+ vec3 land=under && !ramp ? vec3(0.) : finish_land(site,COLOR,UV,range_m);
  vec3 bedTint=mix(vec3(0.35,0.337,0.223),vec3(0.048,0.18,0.206),smoothstep(0.0,2.8,-h));
  vec3 bump=normalize(wn);
  float open_bed=1.;
  bool below=false;
- if(submerged && CAMERA_POSITION_WORLD.y<0.0){
+ if(under){
   below=true;
   bedTint=lakebed(wp,range_m,bump,open_bed);
  }
  vec3 terrain=submerged?bedTint:land;
- bool ramp=distance(site.xz,vec2(-489.,-728.4))<10.;
  if(submerged && h>-.85 && ramp)
     terrain=mix(terrain,land,smoothstep(-.85,.0,h));
  float lit=max(0.0,dot(bump,sun));
