@@ -50,7 +50,7 @@ if [[ "$1" == import || "$1" == run ]]; then
   dotnet build godot/ReelFishing.csproj
   stamp=godot/.godot/play-inputs
   key=$(shasum -a 256 "${inputs[@]}" tools/mac.sh godot/reader/*.webp godot/project.godot \
-    native-tests/{Checks.csproj,Seasonal.cs} godot/{Casting,Ecology,FieldBook,Lake,Population,Solar,WaterColumn,WaterMaps,Weather}.cs)
+    native-tests/{Checks.csproj,Seasonal.cs} godot/{Casting,Disturbance,Ecology,FieldBook,Lake,Population,Roaming,Solar,WaterColumn,WaterMaps,Weather}.cs)
   # Also detect missing or replaced staging files and editor imports.
   play_manifest() {
     echo "$key"

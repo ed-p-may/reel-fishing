@@ -15,6 +15,7 @@
     <Compile Include="../godot/Ecology.cs" />
     <Compile Include="../godot/Population.cs" />
     <Compile Include="../godot/Disturbance.cs" />
+    <Compile Include="../godot/Roaming.cs" />
     <Compile Include="../godot/Walker.cs" />
     <Compile Include="../godot/Swimmer.cs" />
     <Compile Include="../godot/DeepPass.cs" />

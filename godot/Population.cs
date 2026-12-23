@@ -27,6 +27,7 @@ public sealed class Resident(int key, int id, double length, double phase, doubl
     public double HomeX => School.Site.X;
     public double HomeZ => School.Site.Z;
     public double HomeDepth => School.Home.Depth;
+    public double HomeBed => School.Site.Station.Bed;
     internal double Phase { get; } = phase;
     internal double Side { get; } = dx;
     internal double Offset { get; } = dz;
@@ -37,11 +38,14 @@ public sealed class Resident(int key, int id, double length, double phase, doubl
 
 internal sealed record School(
     SpeciesProfile Species, HabitatSite Site, HoldingSite Home, double Radius, double Commute,
-    double Pace, double Phase, (double Back, double Ahead) Roam, Resident[] Fish);
-
-public sealed class Population(Lake lake)
+    double Pace, double Phase, double Size, double Variety, Resident[] Fish)
 {
-    private const int Spacing = 12;
+    public Journey Trip { get; set; } = null!;
+}
+
+public sealed partial class Population(Lake lake)
+{
+    private const int Spacing = 12, Window = 9; // metres per cell, cells each side of the player
     // These targets control encounters. The sampling cells cover every third
     // row and column of survey water.
     private static readonly int[] EncounterTargets = [800, 5500, 360, 520, 4000, 5200];
@@ -51,8 +55,6 @@ public sealed class Population(Lake lake)
     private static readonly double[] Signal = [1, 1.08, .99, .67, 1.1, .74];
     private static readonly double[] Motion = [.94, 1.08, 1.04, .86, .93];
     private static readonly double[] VerticalReach = [5.2, 2.8, 4.5, 5.5, 4, 2];
-    // Furthest a school wanders from home along the contour, in metres.
-    private static readonly double[] Wander = [30, 24, 0, 12, 20, 12];
     private const double
         NightSight = .5, // share of daylight sight that every species keeps in the dark
         Notice = 1.5, // a fish turns toward a lure from this multiple of its striking distance
@@ -66,8 +68,7 @@ public sealed class Population(Lake lake)
     private readonly List<Resident> near = [];
     private readonly Dictionary<int, double> resting = [];
     private readonly Dictionary<int, Inspection> inspections = [];
-    private readonly Dictionary<int, Alarm> alarms = [];
-    private readonly double[] travel = new double[6];
+    private readonly double[] travel = new double[6], rates = new double[6], gaits = [1, 1, 1, 1, 1, 1];
     private SpeciesProfile[] profiles = [];
     private EcologyConditions? current;
     private EcologyConditions live;
@@ -134,6 +135,9 @@ public sealed class Population(Lake lake)
             profiles = GetProfiles(Environment);
             Balance();
             cells.Clear();
+            foreach (var s in profiles) gaits[s.Id] = Gait(s);
+            foreach (var (key, trip) in journeys)
+                if (time - trip.Seen > 60) journeys.Remove(key);
         }
 
         // Ease school cohesion and integrate angular travel continuously across samples.
@@ -147,13 +151,17 @@ public sealed class Population(Lake lake)
         {
             double lightCycle = .32 + .68 * Clamp(s.Score, 0, 1);
             double cooling = s.Id == 0 ? 1 : (1 - s.Cold * (s.Id == 2 ? .48 : .64)) / (1 - s.Cold * .42);
-            travel[s.Id] += dt * Max(lightCycle * cooling, s.Id == 2 ? 0 : Idle);
+            rates[s.Id] = Max(lightCycle * cooling, s.Id == 2 ? 0 : Idle) * gaits[s.Id];
+            travel[s.Id] += dt * rates[s.Id];
         }
 
         int cx = (int)Floor(x / Spacing), cz = (int)Floor(z / Spacing);
         near.Clear();
-        for (int i = cx - 9; i <= cx + 9; i++)
-        for (int j = cz - 9; j <= cz + 9; j++)
+        // A fresh lake has every school at home, so only later frames look further out.
+        int window = Window + (time > 0 ? Outer : 0);
+        bool Inside(double wx, double wz) => Abs((int)Floor(wx / Spacing) - cx) <= Window && Abs((int)Floor(wz / Spacing) - cz) <= Window;
+        for (int i = cx - window; i <= cx + window; i++)
+        for (int j = cz - window; j <= cz + window; j++)
         {
             int index = i * 1000 + j;
             if (!cells.TryGetValue(index, out var schools))
@@ -164,6 +172,9 @@ public sealed class Population(Lake lake)
             for (int k = 0; k < schools.Count; k++)
             {
                 var school = schools[k];
+                if (dt > 0) Travel(school, daylight.Value, dt);
+                bool outer = Abs(i - cx) > Window || Abs(j - cz) > Window;
+                if (outer && (school.Trip.Leg == 0 || !Inside(school.Trip.Here.X, school.Trip.Here.Z))) continue;
                 foreach (var fish in school.Fish)
                 {
                     if (fish.Key == hooked?.Key || resting.ContainsKey(fish.Key)) continue;
@@ -269,35 +280,6 @@ public sealed class Population(Lake lake)
         return (reach, commute);
     }
 
-    // Stay over similar depth and weeds so a wandering school keeps to its habitat.
-    private (double Back, double Ahead) RoamRoute(SpeciesProfile s, HabitatSite site, HoldingSite home, double radius, double commute)
-    {
-        // Trout in a cool inlet pocket stay in the plume.
-        if (home.Nest || home.Spawning || s.Id == 0 && site.Station.Inflow > .08) return default;
-        double cos = Cos(site.Bearing), sin = Sin(site.Bearing), bed = site.Station.Bed;
-        double room = Max(2, bed * .2);
-        bool Clear(double along, double across)
-        {
-            double x = site.X + cos * along - sin * across, z = site.Z + sin * along + cos * across;
-            double depth = lake.Depth(x, z);
-            if (s.Id == 0) return depth > home.Depth + .55;
-            return depth > Max(3, home.Depth + .65) && Abs(depth - bed) < room &&
-                Abs(Column.Plants(x, z, s.State.Month) - site.Station.Cover) < .35;
-        }
-        double March(int way, double from)
-        {
-            double far = 0, side = radius * .36;
-            for (double d = 2; d <= Wander[s.Id]; d += 2)
-            {
-                double along = way * (from + d);
-                if (!Clear(along + way * radius, 0) || !Clear(along, side) || !Clear(along, -side)) break;
-                far = d;
-            }
-            return far;
-        }
-        return (March(-1, 0), March(1, commute));
-    }
-
     private IReadOnlyList<School> Place(int i, int j, IReadOnlyList<List<(double Quality, double Count)>>? samples = null)
     {
         uint seed = unchecked((uint)(i + 1234) * 73856093u ^ (uint)(j + 528) * 19349663u);
@@ -333,8 +315,10 @@ public sealed class Population(Lake lake)
                 if (place is not HoldingSite nest || (n != 0 && !nest.Nest)) continue;
                 var fish = Members(s, nest, size, i * 1000 + j, n, ref draw);
                 var path = id == 0 ? TroutRoute(site, home, radius, phase < PI ? 17 * s.Summer : 0) : (radius, 0.0);
-                var school = new School(s, patch, nest, path.Item1, path.Item2, nest.Nest ? .09 : pace, phase + angle,
-                    RoamRoute(s, patch, nest, path.Item1, path.Item2), fish);
+                // Trout hemmed in by a bank keep swimming at their own speed round the smaller loop.
+                double tempo = id == 0 ? pace * radius / Max(path.Item1, 2.5) : pace;
+                var school = new School(s, patch, nest, path.Item1, path.Item2, nest.Nest ? .09 : tempo, phase + angle, size, variety, fish);
+                school.Trip = Resume(school);
                 foreach (var f in fish) f.School = school;
                 (schools ??= []).Add(school);
             }
@@ -358,66 +342,6 @@ public sealed class Population(Lake lake)
         return true;
     }
 
-    // Call before Advance while Lincoln is in the water. A frightened fish ignores lures until it settles.
-    public void Disturb(Intruder body)
-    {
-        foreach (var fish in near)
-        {
-            if (Abs(fish.X - body.X) > 6 || Abs(fish.Z - body.Z) > 6) continue;
-            double reach = Alarm.Reach(fish.Id, fish.Nest, body.Speed);
-            double distance = body.Distance(fish.X, fish.Z, fish.Depth * .3048);
-            if (alarms.TryGetValue(fish.Key, out var alarm))
-            {
-                // Stay wary while he lingers. Bolt again if he follows.
-                if (distance < 2 * reach) alarm.Until = Max(alarm.Until, time + (fish.Nest ? 2 : 15));
-                if (distance >= reach || time < alarm.Began || alarm.Bursting(time)) continue;
-            }
-            else if (distance >= reach) continue;
-            var (x, z) = body.Closest(fish.X, fish.Z);
-            double heading = double.Hypot(fish.X - x, fish.Z - z) > .05 ? Atan2(fish.Z - z, fish.X - x) : fish.Yaw;
-            bool below = fish.Depth * .3048 >= (body.Top + body.Bottom) / 2;
-            if (fish.Nest)
-            {
-                Startle(fish, heading, below, 0);
-                continue;
-            }
-            foreach (var mate in fish.School.Fish)
-            {
-                double apart = double.Hypot(mate.X - fish.X, mate.Z - fish.Z);
-                if (mate.Seen != time || apart > 9) continue;
-                if (mate != fish && alarms.TryGetValue(mate.Key, out var other) && (time < other.Began || other.Bursting(time))) continue;
-                Startle(mate, heading, below, apart * .05);
-            }
-        }
-    }
-
-    private void Startle(Resident fish, double heading, bool below, double delay)
-    {
-        int id = fish.Id;
-        var s = profiles[id];
-        var draw = new RandomDraw(unchecked((uint)fish.Key * 2654435761u ^ (uint)(long)(time * 60)));
-        double cold = id == 0 ? TroutCold(fish.Water.Temp) : s.Cold;
-        double length = (fish.Nest ? 1.6 : Alarm.Run[id]) * (1 - .5 * cold) * (.8 + .4 * draw.Next());
-        double jitter = (draw.Next() - .5) * .4, best = double.NegativeInfinity, clear = 0, course = heading;
-        // Turn from the bank. Weed fish prefer a line into cover.
-        double shelter = id is 2 or 5 ? .9 : id == 3 ? .4 : 0;
-        foreach (double turn in (ReadOnlySpan<double>)[0, .5, -.5, 1, -1, 1.45, -1.45])
-        {
-            double way = heading + jitter + turn, open = 0;
-            for (double d = .5; d <= length && lake.Depth(fish.X + d * Cos(way), fish.Z + d * Sin(way)) > 1.8; d += .5) open = d;
-            double score = 2 * open / length + Cos(turn) + shelter *
-                Column.Plants(fish.X + open * Cos(way), fish.Z + open * Sin(way), s.State.Month);
-            if (score > best) (best, clear, course) = (score, open, way);
-        }
-        alarms[fish.Key] = new()
-        {
-            Began = time + delay, Until = time + delay + Alarm.Wait(id, fish.Nest, draw.Next()),
-            Heading = course, Length = Max(.1, clear), Left = clear,
-            Speed = Alarm.Burst[id] * fish.Length * .0254 * (1 - .45 * cold), Drop = below ? 1.5 : -1.5,
-        };
-        inspections.Remove(fish.Key);
-    }
-
     private static void Locate(Resident fish, double x, double z, double feet, double bed, double bearing, WaterSample env)
     {
         fish.X = x;
@@ -431,27 +355,25 @@ public sealed class Population(Lake lake)
     private bool Position(School group, Resident fish, double travel, double dispersion, double daylight, double dt, Resident? previous)
     {
         var s = group.Species;
-        var site = group.Site;
         var home = group.Home;
         double dispersed = s.Id == 1 && !home.Spawning ? dispersion : 0;
         double theta = group.Phase + travel * group.Pace + dispersed * fish.Phase;
-        double a = site.Bearing;
+        var trip = group.Trip;
+        var here = trip.Here;
+        double a = here.Bearing;
         // Daylight moves some summer trout along the contour. For other fish an
         // obstruction steers a long excursion into a holding loop.
-        double along = group.Radius * Sin(theta) + group.Commute * daylight;
-        // Schools set out from home and wander both ways over several minutes.
-        double heading = Cos(group.Phase) < 0 ? -1 : 1;
-        double swing = Wander[s.Id] == 0 ? 0 : heading * Sin(travel * s.Speed * .7 / Wander[s.Id]);
-        double roam = swing * (swing < 0 ? group.Roam.Back : group.Roam.Ahead);
-        double across = group.Radius * .36 * Cos(theta);
+        double radius = here.Radius * trip.Spread;
+        double along = radius * Sin(theta) + (trip.Leg == 0 ? group.Commute * daylight : 0);
+        double across = radius * .36 * Cos(theta);
         double cos = Cos(a), sin = Sin(a);
-        double homeX = site.X + cos * roam, homeZ = site.Z + sin * roam;
+        double homeX = here.X, homeZ = here.Z;
         double dx = cos * along - sin * across, dz = sin * along + cos * across;
-        double minBed = s.Id == 0 ? home.Depth + .55 : 1.4;
+        double minBed = s.Id == 0 ? here.Depth + .55 : 1.4;
         double clearance = s.Id == 0 ? double.PositiveInfinity : Min(lake.Depth(homeX + dx, homeZ + dz),
             lake.Depth(homeX + dx * .5, homeZ + dz * .5));
         double free = Fade(minBed - .3, minBed + 1.7, clearance);
-        double turn = (1 - free) * Min(1.5, group.Radius);
+        double turn = (1 - free) * Min(1.5, radius);
         double u = free * along + turn * Sin(theta);
         double v = free * across + turn * (.3 * Cos(theta) - .45);
         double cx = homeX + cos * u - sin * v, cz = homeZ + sin * u + cos * v;
@@ -501,7 +423,7 @@ public sealed class Population(Lake lake)
             // Bound actual speed through a turn, a weather refresh or a change of route.
             double vx = x - previous.X, vz = z - previous.Z;
             double distance = double.Hypot(vx, vz);
-            double step = Min(1 - Exp(-dt / .35), dt * s.Speed * 1.35 / Max(1e-9, distance));
+            double step = Min(1 - Exp(-dt / .35), dt * s.Speed * 1.35 * gaits[s.Id] / Max(1e-9, distance));
             x = previous.X + vx * step;
             z = previous.Z + vz * step;
             bearing = distance > 1e-6 ? Atan2(vz, vx) : previous.Yaw;
@@ -515,10 +437,10 @@ public sealed class Population(Lake lake)
         double bed = lake.Depth(x, z);
         double rise = group.Commute != 0 ? 1.6 * s.Summer * (1 - daylight) * (1 - .3 * s.State.SolarGain) : 0;
         double vertical = fish.Lift * 1.5 + .23 * Sin(fish.Phase + travel * .61);
-        double homeGap = site.Station.Bed - home.Depth;
+        double homeGap = here.Bed - here.Depth;
         bool bottom = s.Id == 1 && homeGap < 3;
         if (bed < 1.2) return HoldPosition(group, fish, previous);
-        double target = bottom || home.Nest ? Min(bed - homeGap, home.Depth + 1) : home.Depth;
+        double target = bottom || home.Nest ? Min(bed - homeGap, here.Depth + 1) : here.Depth;
         double desired = home.Nest ? bed - .7 + .15 * vertical :
             target + vertical - Min(rise, Max(0, target - s.Lo));
         double climb = dt;
@@ -532,8 +454,8 @@ public sealed class Population(Lake lake)
         if (Viability(s.Id, env) == 0)
         {
             // Keep the portion of a rise or dive that remains in usable water.
-            double safe = Clamp(previous?.Depth ?? home.Depth, .35, bed - .45);
-            if (Viability(s.Id, Sample(state, local, safe)) == 0) safe = Min(home.Depth, bed - .45);
+            double safe = Clamp(previous?.Depth ?? here.Depth, .35, bed - .45);
+            if (Viability(s.Id, Sample(state, local, safe)) == 0) safe = Min(here.Depth, bed - .45);
             if (Viability(s.Id, Sample(state, local, safe)) == 0) return HoldPosition(group, fish, previous);
             for (int i = 0; i < 5; i++)
             {

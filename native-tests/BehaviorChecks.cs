@@ -14,7 +14,9 @@ internal static class BehaviorChecks
     public static void Run(Lake lake)
     {
         Disturbance(lake);
-        Console.WriteLine("Fish behaviour passed: alarm distance, escape, recovery, nests, lures and refresh.");
+        Roaming(lake);
+        Preferences(lake);
+        Console.WriteLine("Fish behaviour passed: alarm, escape, recovery, nests, refresh, roaming, seasonal pace and shoreward shifts.");
     }
 
     private static void Require(bool condition, string message)
@@ -134,5 +136,64 @@ internal static class BehaviorChecks
         Require(walker.Wake(false) is { HalfLength: > 0, Speed: > .5 }, "Swimming did not disturb fish.");
         for (int i = 0; i < 180; i++) walker.Tick(1 / 60.0, 0, 0, false, false);
         Require(walker.Wake(false) is { Speed: < .05 } && walker.Wake(true) is { Speed: > 2 }, "Floating still or jumping in had the wrong strength.");
+    }
+
+    // Schools travel between spots, keep to usable water and never jump, including when the weather reading changes.
+    private static void Roaming(Lake lake)
+    {
+        var dock = lake.DockStart;
+        var pace = new Dictionary<bool, double>();
+        foreach (bool warm in new[] { true, false })
+        {
+            var conditions = warm ? Summer : Winter;
+            var pop = At(lake, conditions, dock.X, dock.Z);
+            var start = pop.Fish.ToDictionary(f => f.Key, f => (f.X, f.Z, f.Id, f.Nest, f.Length));
+            var last = start.ToDictionary(p => p.Key, p => (p.Value.X, p.Value.Z));
+            var far = start.ToDictionary(p => p.Key, _ => 0.0);
+            var path = start.ToDictionary(p => p.Key, _ => 0.0);
+            var idle = start.ToDictionary(p => p.Key, _ => 0);
+            const double dt = .25;
+            for (int i = 0; i < 3600; i++)
+            {
+                pop.Advance(conditions with { Weather = conditions.Weather with { Read = i / 400 } }, dock.X, dock.Z, dt);
+                foreach (var f in pop.Fish)
+                {
+                    Require(f.Depth < f.Bed && Ecology.Viability(f.Id, f.Water) > 0, "A travelling fish left usable water.");
+                    if (!start.TryGetValue(f.Key, out var from)) continue;
+                    double step = double.Hypot(f.X - last[f.Key].X, f.Z - last[f.Key].Z);
+                    Require(step < dt * (f.Id == 0 ? 1 : .7), $"Species {f.Id} jumped {step:0.00} m.");
+                    idle[f.Key] = step < .001 ? idle[f.Key] + 1 : 0;
+                    Require(idle[f.Key] < 120, $"Species {f.Id} froze for 30 s.");
+                    path[f.Key] += step;
+                    far[f.Key] = Max(far[f.Key], double.Hypot(f.X - from.X, f.Z - from.Z));
+                    last[f.Key] = (f.X, f.Z);
+                }
+            }
+            double Median(Dictionary<int, double> values, int id) => values.Where(p => start[p.Key].Id == id && !start[p.Key].Nest)
+                .Select(p => p.Value / (values == path ? start[p.Key].Length * .0254 * 900 : 1)).Order().ToArray() is { Length: > 0 } v ? v[v.Length / 2] : double.NaN;
+            foreach (int id in new[] { 3, 4, 5 })
+                Require(Median(far, id) > (warm ? 12 : 5), $"Species {id} stayed within {Median(far, id):0.0} m in {(warm ? "summer" : "winter")}.");
+            Require(Median(path, 2) < .3, "Pickerel no longer hold still.");
+            pace[warm] = Median(path, 3);
+        }
+        Require(pace[true] > 1.4 * pace[false] && pace[true] < 1.5 && pace[false] > .2,
+            $"Bass swam {pace[true]:0.00} body lengths a second in summer and {pace[false]:0.00} in winter.");
+    }
+
+    // Bass move toward the bank at dusk and off it after a cold front.
+    private static void Preferences(Lake lake)
+    {
+        var front = Summer with { Weather = Summer.Weather with { Trend = -10, Winds = [30, 34, 35], Wind = 26 } };
+        var bed = new[] { Summer with { Altitude = .07 }, front }.Select(conditions =>
+        {
+            var beds = lake.Docks.Where((_, i) => i % 5 == 0).AsParallel().SelectMany(d =>
+            {
+                var pop = At(lake, conditions, d.X, d.Z);
+                for (int i = 0; i < 1800; i++) pop.Advance(conditions, d.X, d.Z, .5);
+                return pop.Fish.Where(f => f.Id == 3 && !f.Nest).Select(f => f.Bed - f.HomeBed).ToArray();
+            }).ToArray();
+            return beds.Average();
+        }).ToArray();
+        Require(bed[0] < bed[1] - .5, $"Bass moved {bed[0]:0.0} ft deeper at dusk and {bed[1]:0.0} ft after a cold front.");
     }
 }
