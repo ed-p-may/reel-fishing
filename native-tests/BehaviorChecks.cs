@@ -16,6 +16,8 @@ internal static class BehaviorChecks
         Disturbance(lake);
         Roaming(lake);
         Preferences(lake);
+        Homecoming(lake);
+        Shallows(lake);
         Console.WriteLine("Fish behaviour passed: alarm, escape, recovery, nests, refresh, roaming, seasonal pace and shoreward shifts.");
     }
 
@@ -197,5 +199,60 @@ internal static class BehaviorChecks
             return beds.Average();
         }).ToArray();
         Require(bed[0] < bed[1] - .5, $"Bass moved {bed[0]:0.0} ft deeper at dusk and {bed[1]:0.0} ft after a cold front.");
+    }
+
+    // Spawning runs and a cool inlet call schools home. They must swim there without vanishing or sticking on a shoal.
+    private static void Homecoming(Lake lake)
+    {
+        var march = Summer with { Month = 4, Day = 8 };
+        var run = Summer with { Month = 5, Day = 6 };
+        var wet = run with { Weather = run.Weather with { Precip = [1.5, 1.5, 1.5], Today = 1 } };
+        var places = lake.Docks.Where((_, i) => i % 4 == 0).Select(d => (d.X, d.Z)).Append((540.0, -110.0)).ToArray();
+        var faults = places.AsParallel().SelectMany(place => new[] { (march, run), (run, wet) }.SelectMany(change =>
+        {
+            var (x, z) = place;
+            var pop = At(lake, change.Item1, x, z);
+            for (int i = 0; i < 1200; i++) pop.Advance(change.Item1, x, z, .5);
+            var last = pop.Fish.ToDictionary(f => f.Key, f => (f.X, f.Z));
+            var still = new Dictionary<int, int>();
+            var found = new List<string>();
+            for (int i = 0; i < 1200; i++)
+            {
+                pop.Advance(change.Item2, x, z, .5);
+                foreach (var f in pop.Fish)
+                {
+                    if (last.TryGetValue(f.Key, out var p))
+                    {
+                        still[f.Key] = double.Hypot(f.X - p.X, f.Z - p.Z) < .001 ? still.GetValueOrDefault(f.Key) + 1 : 0;
+                        if (still[f.Key] == 90) found.Add($"species {f.Id} stuck {double.Hypot(f.X - f.HomeX, f.Z - f.HomeZ):0} m from home near {x:0}, {z:0}");
+                    }
+                    last[f.Key] = (f.X, f.Z);
+                }
+            }
+            return found;
+        })).ToArray();
+        Require(faults.Length == 0, $"{faults.Length} fish stopped on the way home: {string.Join("; ", faults.Take(3))}.");
+    }
+
+    // Fish in water barely deep enough to swim still bolt from a wader.
+    private static void Shallows(Lake lake)
+    {
+        int tried = 0, fled = 0;
+        foreach (var conditions in new[] { Summer, Nesting, Summer with { Month = 4, Day = 12 } })
+        foreach (var dock in lake.Docks.Where((_, i) => i % 4 == 0))
+        {
+            var pop = At(lake, conditions, dock.X, dock.Z);
+            foreach (int key in pop.Fish.Where(f => f.Bed < 2.6 && !f.Nest).Select(f => f.Key).Take(3).ToArray())
+            {
+                var fresh = At(lake, conditions, dock.X, dock.Z);
+                var fish = fresh.Fish.First(f => f.Key == key);
+                var (x, z) = (fish.X, fish.Z);
+                var wader = new Intruder(x - .5 * Cos(fish.Yaw), z - .5 * Sin(fish.Yaw), 0, 0, 0, fish.Bed * .3048, 1.2);
+                for (int i = 0; i < 60; i++) { fresh.Disturb(wader); fresh.Advance(conditions, dock.X, dock.Z, 1 / 30.0); }
+                tried++;
+                if (double.Hypot(fish.X - x, fish.Z - z) > .8) fled++;
+            }
+        }
+        Require(tried > 10 && fled > .9 * tried, $"Only {fled} of {tried} fish in the shallows fled a wader.");
     }
 }

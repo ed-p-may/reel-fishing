@@ -410,7 +410,7 @@ public sealed partial class Population(Lake lake)
             double step = Min(alarm.Left, dt * alarm.Speed * (.35 + .65 * alarm.Left / alarm.Length) *
                 Max(.1, Cos(alarm.Heading - bearing)));
             double nextX = previous.X + step * Cos(bearing), nextZ = previous.Z + step * Sin(bearing);
-            bool blocked = lake.Depth(nextX, nextZ) <= 1.6;
+            bool blocked = lake.Depth(nextX, nextZ) <= Alarm.Shallowest;
             if (blocked) (nextX, nextZ) = (previous.X, previous.Z);
             alarm.Left = blocked || alarm.Left - step < .02 ? 0 : alarm.Left - step;
             (alarm.AwayX, alarm.AwayZ) = (nextX - x, nextZ - z);

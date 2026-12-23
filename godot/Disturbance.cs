@@ -33,7 +33,9 @@ internal sealed class Alarm
     // Body lengths per second at the start of the burst.
     internal static readonly double[] Burst = [7, 8, 8, 5, 8, 10];
     private static readonly double[] Settle = [70, 45, 60, 55, 50, 30];
-    internal const double TurnRate = 12, Longest = 4;
+    internal const double TurnRate = 12, Longest = 4; // radians per second, seconds
+    internal const double Shallowest = 1.3; // feet of water a fleeing fish will cross
+    internal const double Again = 1; // seconds before a cornered fish tries another way
     private const double OrdinaryPace = 1.1;
 
     internal double Began, Until, Heading, Length, Left, Speed, Level;
@@ -66,7 +68,7 @@ public sealed partial class Population
             {
                 // Stay wary while he lingers. Bolt again if he follows.
                 if (distance < 2 * reach) alarm.Until = Max(alarm.Until, time + (fish.Nest ? 2 : 15));
-                if (distance >= reach || time < alarm.Began || alarm.Bursting(time)) continue;
+                if (distance >= reach || time < alarm.Began + Alarm.Again || alarm.Bursting(time)) continue;
             }
             else if (distance >= reach) continue;
             var (x, z) = body.Closest(fish.X, fish.Z);
@@ -81,7 +83,7 @@ public sealed partial class Population
             {
                 double apart = double.Hypot(mate.X - fish.X, mate.Z - fish.Z);
                 if (mate.Seen != time || apart > 9) continue;
-                if (mate != fish && alarms.TryGetValue(mate.Key, out var other) && (time < other.Began || other.Bursting(time))) continue;
+                if (mate != fish && alarms.TryGetValue(mate.Key, out var other) && (time < other.Began + Alarm.Again || other.Bursting(time))) continue;
                 Startle(mate, heading, below, apart * .05);
             }
         }
@@ -97,10 +99,10 @@ public sealed partial class Population
         double jitter = (draw.Next() - .5) * .4, best = double.NegativeInfinity, clear = 0, course = heading;
         // Turn from the bank. Weed fish prefer a line into cover.
         double shelter = id is 2 or 5 ? .9 : id == 3 ? .4 : 0;
-        foreach (double turn in (ReadOnlySpan<double>)[0, .5, -.5, 1, -1, 1.45, -1.45])
+        foreach (double turn in (ReadOnlySpan<double>)[0, .5, -.5, 1, -1, 1.5, -1.5])
         {
             double way = heading + jitter + turn, open = 0;
-            for (double d = .5; d <= length && lake.Depth(fish.X + d * Cos(way), fish.Z + d * Sin(way)) > 1.8; d += .5) open = d;
+            for (double d = .25; d <= length && lake.Depth(fish.X + d * Cos(way), fish.Z + d * Sin(way)) > Alarm.Shallowest; d += .25) open = d;
             double score = 2 * open / length + Cos(turn) + shelter *
                 Column.Plants(fish.X + open * Cos(way), fish.Z + open * Sin(way), s.State.Month);
             if (score > best) (best, clear, course) = (score, open, way);

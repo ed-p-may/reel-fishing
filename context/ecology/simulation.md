@@ -54,4 +54,4 @@ For a visual check, compare fish positions underwater and in the cast profile du
 
 ## Known simplifications
 
-Plant cover updates in monthly steps, weather refreshes can add or remove a school, a school further than about 170 m away waits at home until Lincoln comes near, detection uses light at the fish rather than lure-vs-background contrast, spawning perch still take a nighttime feeding penalty while moving, and summer perch climb slopes more often than they suspend far off bottom.
+Plant cover updates in monthly steps, weather refreshes can add or remove a school, a school further than about 170 m away pauses until Lincoln comes near, detection uses light at the fish rather than lure-vs-background contrast, spawning perch still take a nighttime feeding penalty while moving, and summer perch climb slopes more often than they suspend far off bottom.

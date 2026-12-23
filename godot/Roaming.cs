@@ -11,7 +11,7 @@ internal sealed class Journey
     internal double Length, Gone, Until, Seen;
     internal double Spread = 1; // share of the usual loop, drawn in while travelling
     internal int Leg;
-    internal bool Travelling;
+    internal bool Travelling, Homeward;
 }
 
 internal readonly record struct Spot(double X, double Z, double Bearing, double Bed, double Depth, double Radius);
@@ -61,8 +61,14 @@ public sealed partial class Population
             // Schools are already part way through a stay when the player arrives.
             journeys[key] = trip = new() { Here = HomeOf(school), Seen = time, Until = time + StayFor(school.Species, draw.Next()) * (.2 + .8 * draw.Next()) };
         }
-        if (Settled(school)) (trip.Leg, trip.Travelling) = (0, false); // Spawners swim back to their home bank.
         if (trip.Leg == 0) trip.Here = HomeOf(school);
+        else if (Settled(school))
+        {
+            // Spawners swim back to their home bank, or stay where they are if a shoal is in the way.
+            if (trip.Travelling && trip.Homeward) return trip;
+            trip.Travelling = false;
+            if (Passable(school, trip.Here, HomeOf(school))) Send(trip, trip.Here, HomeOf(school), true);
+        }
         else if (trip.Travelling)
         {
             if (Hold(school, trip.Bound.X, trip.Bound.Z) is { } bound) trip.Bound = bound.Spot;
@@ -84,8 +90,9 @@ public sealed partial class Population
     private double LoopAt(School school, HabitatSite site, HoldingSite home) => school.Species.Id == 0
         ? TroutRoute(site, home, Max(4, school.Radius), 0).Radius : school.Radius;
 
-    private static void Send(Journey trip, Spot from, Spot bound)
+    private static void Send(Journey trip, Spot from, Spot bound, bool homeward = false)
     {
+        trip.Homeward = homeward;
         trip.From = trip.Here = from;
         trip.Bound = bound;
         trip.Length = Max(.01, double.Hypot(bound.X - trip.Here.X, bound.Z - trip.Here.Z));
@@ -128,6 +135,7 @@ public sealed partial class Population
             if (f >= 1)
             {
                 trip.Travelling = false;
+                if (trip.Homeward && Settled(school)) trip.Leg = 0;
                 var draw = new RandomDraw(unchecked((uint)school.Fish[0].Key * 2246822519u + (uint)trip.Leg * 40503u));
                 draw.Next();
                 trip.Until = time + StayFor(s, draw.Next());

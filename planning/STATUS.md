@@ -1,6 +1,6 @@
 # Active work
 
-- DATE: 2026-12-21
+- DATE: 2026-12-22
 - STATUS: Merged to main
 - AUTHOR: Codex, Claude
 - ISSUE: #11
@@ -15,6 +15,7 @@
 | Stillness visits | Merged to main | [#37](https://github.com/ed-p-may/reel-fishing/issues/37), [#36](https://github.com/ed-p-may/reel-fishing/issues/36), [#35](https://github.com/ed-p-may/reel-fishing/issues/35), [#34](https://github.com/ed-p-may/reel-fishing/issues/34), [#33](https://github.com/ed-p-may/reel-fishing/issues/33), [#32](https://github.com/ed-p-may/reel-fishing/issues/32), [#31](https://github.com/ed-p-may/reel-fishing/issues/31) | [Stillness visits](../context/ARCHITECTURE.md#stillness-visits) |
 | Unmarked lakebed finds | Merged to main | [#41](https://github.com/ed-p-may/reel-fishing/issues/41), [#40](https://github.com/ed-p-may/reel-fishing/issues/40), [#39](https://github.com/ed-p-may/reel-fishing/issues/39) | [Underwater discoveries](../context/ARCHITECTURE.md#underwater-discoveries) |
 | Underwater plants and lakebed | Released in 0.13.0 | [PR 62](https://github.com/ed-p-may/reel-fishing/pull/62) | [Plants and evidence](../context/ecology/plants.md) |
+| Let fish travel and flee | Merged to main | none | [travelling-fish](archive/travelling-fish.md) |
 | Make fish catchable and lively | Merged to main | none | [catchable-fish](archive/catchable-fish.md) |
 
 The [Godot game](../context/README.md) is on `main`. See the [migration archive](archive/godot-port/STATUS.md#phase-11-results) for historical checks.
