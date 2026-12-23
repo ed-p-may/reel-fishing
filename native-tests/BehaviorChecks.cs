@@ -207,6 +207,7 @@ internal static class BehaviorChecks
         var march = Summer with { Month = 4, Day = 8 };
         var run = Summer with { Month = 5, Day = 6 };
         var wet = run with { Weather = run.Weather with { Precip = [1.5, 1.5, 1.5], Today = 1 } };
+        int away = 0, arrived = 0;
         var places = lake.Docks.Where((_, i) => i % 4 == 0).Select(d => (d.X, d.Z)).Append((540.0, -110.0)).ToArray();
         var faults = places.AsParallel().SelectMany(place => new[] { (march, run), (run, wet) }.SelectMany(change =>
         {
@@ -214,6 +215,8 @@ internal static class BehaviorChecks
             var pop = At(lake, change.Item1, x, z);
             for (int i = 0; i < 1200; i++) pop.Advance(change.Item1, x, z, .5);
             var last = pop.Fish.ToDictionary(f => f.Key, f => (f.X, f.Z));
+            pop.Advance(change.Item2, x, z, .5);
+            var called = pop.Fish.Where(f => f.Spawning && f.Id <= 2 && f.School.Trip.Leg > 0).Select(f => f.Key).ToHashSet();
             var still = new Dictionary<int, int>();
             var found = new List<string>();
             for (int i = 0; i < 1200; i++)
@@ -229,9 +232,12 @@ internal static class BehaviorChecks
                     last[f.Key] = (f.X, f.Z);
                 }
             }
+            var home = pop.Fish.Count(f => called.Contains(f.Key) && f.School.Trip.Leg == 0 && double.Hypot(f.X - f.HomeX, f.Z - f.HomeZ) < 25);
+            lock (places) { away += called.Count; arrived += home; }
             return found;
         })).ToArray();
         Require(faults.Length == 0, $"{faults.Length} fish stopped on the way home: {string.Join("; ", faults.Take(3))}.");
+        Require(away > 10 && arrived > .6 * away, $"Only {arrived} of {away} spawners called home arrived within ten minutes.");
     }
 
     // Fish in water barely deep enough to swim still bolt from a wader.
