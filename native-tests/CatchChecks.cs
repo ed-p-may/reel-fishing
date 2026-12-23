@@ -20,10 +20,10 @@ internal static class CatchChecks
             if (Casting.LeaderDrop(id, 14) <= 0)
                 throw new InvalidDataException("Only largemouth bass use a lip grip.");
 
-        Replay(lake, .5, "catch", 449);
+        Replay(lake, .3, "catch", 453);
         Replay(lake, -.7, "return", 554);
-        Replay(lake, -.8, "snap", 212);
-        Replay(lake, .5, "miss", 460);
+        Replay(lake, -.9, "snap", 194);
+        Replay(lake, .3, "miss", 468);
         Console.WriteLine("Dock replays passed: moving profile mark, strike, hook, catch, missed bite, empty retrieve and break.");
     }
 
@@ -32,7 +32,8 @@ internal static class CatchChecks
         var weather = new WeatherState(null, null, 3, null, 0, .1, false, false, false, "", 0, null, [], [], [], 0, 0, "Fixture");
         var conditions = new EcologyConditions(7, 25, weather, 1);
         var population = new Population(lake);
-        var cast = new Casting(lake, population, () => 0);
+        // Schools now cross every cast from this dock, so fish refuse the lure on the empty retrieve.
+        var cast = new Casting(lake, population, () => outcome == "return" ? 1 - 1e-12 : 0);
         var (x, z, yaw, _) = lake.DockStart;
         yaw += offset;
         var events = new List<(string, int)>();
@@ -54,7 +55,7 @@ internal static class CatchChecks
             if (cast.State == CastState.Fish)
             {
                 if (cast.Elapsed > 10 && !cast.Reel) cast.Press();
-                if (offset == .5 && population.Fish.FirstOrDefault(f => f.Key == -23437089) is { } fish &&
+                if (offset == .3 && population.Fish.FirstOrDefault(f => f.Key == -23437098) is { } fish &&
                     Casting.ProfileDistance(fish, x, z, yaw, cast.CastDistance) is double d)
                 {
                     double sample = Math.Round(d * 140 / cast.CastDistance) * cast.CastDistance / 140;
@@ -68,8 +69,8 @@ internal static class CatchChecks
             }
             if (cast.State == CastState.Bite && outcome != "miss")
             {
-                if (offset == .5 && (!moved || marked == null || cast.Hooked != marked ||
-                    Math.Abs(cast.StrikeDepth - 6.978780) > 1e-6 || cast.StrikeMove != "Slow reel" || marked.Length != 7.7))
+                if (offset == .3 && (!moved || marked == null || cast.Hooked != marked ||
+                    Math.Abs(cast.StrikeDepth - 7.028838) > 1e-6 || cast.StrikeMove != "Slow reel" || marked.Length != 8))
                     throw new InvalidDataException($"Profile and strike disagree at {tick}, mark {marked?.Key}, strike {cast.Hooked?.Key}, moved {moved}.");
                 cast.Press();
             }
@@ -79,7 +80,7 @@ internal static class CatchChecks
         var expected = new List<(string, int)> { ("cast", 0), ("splash", 15) };
         if (outcome != "return")
         {
-            int bite = offset == .5 ? 419 : 170;
+            int bite = offset == .3 ? 427 : 152;
             expected.Add(("bite", bite));
             if (outcome != "miss") expected.Add(("hook", bite));
         }

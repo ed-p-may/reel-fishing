@@ -636,7 +636,7 @@ internal static class StillnessChecks
         {
             var population = new Population(lake);
             int tick = 0;
-            cast = new Casting(lake, population, () => tick < 207 ? .999 : 0) { Lure = 3 };
+            cast = new Casting(lake, population, () => tick < 217 ? .999 : 0) { Lure = 3 };
             player = new Walker(lake, cast, shore);
             boat = new Rowboat(lake, cast, player, 42);
             visit = new(new Rolls(outing, 1));

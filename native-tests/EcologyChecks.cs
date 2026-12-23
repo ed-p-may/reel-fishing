@@ -161,12 +161,13 @@ internal static class EcologyChecks
         var w = new EcologyConditions(6, 14, Calm with { Cloud = .1 }, .7);
         const double x = 500.446, z = -437.535;
         const int key = 24577800;
+        // Recaptured when schools began travelling between spots and trout kept their speed round tight loops.
         (double X, double Z, double Depth, double Bearing)[] poses =
         [
             (498.4857861227965, -435.7253721813999, 21.779601834785765, -4.249658933089442),
-            (498.4642539597376, -435.58057450828034, 22.1970604884934, 1.5538571706210547),
-            (498.5003850220359, -435.3780120857058, 21.86009905776999, 1.3053348140556145),
-            (498.59269650300473, -435.13193581817745, 21.907791509136693, 1.1546099736669428),
+            (498.94213279307405, -434.54671901987314, 22.158463186131293, 0.9708974850765354),
+            (500.0485410037188, -433.60363521004604, 22.035810514700817, 0.3335748890200199),
+            (500.159475112834, -434.28228676565885, 21.74490578193316, -1.967005151133323),
         ];
         Resident? resident = null;
         double previousX = 0, previousZ = 0;
@@ -244,8 +245,8 @@ internal static class EcologyChecks
             "The resident population did not include all four markings.");
         Require(first.Key == -21037200 && first.Length == 11 && pop.Fish.Count == 291,
             "L: seeded dock placement or order changed.");
-        Near(first.X, -408.52923613569317, 1e-8, "L: first trout X");
-        Near(first.Depth, 20.72315466332819, 1e-8, "L: first trout depth");
+        Near(first.X, -408.5429915842808, 1e-8, "L: first trout X");
+        Near(first.Depth, 20.722222920739135, 1e-8, "L: first trout depth");
         var fish = pop.Encounter(0, 0, true, first.X, first.Z, first.Depth, first.Bed, 0, .05, Zero);
         Require(ReferenceEquals(first, fish) && draws == 2, "L: the aligned lure missed the displayed resident.");
         pop.Release();

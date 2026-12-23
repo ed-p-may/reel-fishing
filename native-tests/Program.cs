@@ -33,6 +33,7 @@ ShoreChecks.Run(lake, args.Length == 0 ? "data" : args[0]);
 FleetChecks.Run(lake);
 BookChecks.Run();
 EcologyChecks.Run(lake);
+BehaviorChecks.Run(lake);
 CatchChecks.Run(lake);
 AdviceChecks.Run(lake);
 Seasonal.Run(lake, args.Length == 0 ? null : args[0]);

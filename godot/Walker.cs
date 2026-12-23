@@ -35,6 +35,14 @@ public sealed class Walker(Lake lake, Casting cast, Shore? shore = null)
         return ground;
     }
     public static double Stride(double run, double sprint) => 1.82 + (1.18 + sprint) * run;
+    // What nearby fish notice. Null on land and on a dock.
+    public Intruder? Wake(bool splash)
+    {
+        double speed = splash ? 2.5 : Swim.Rising ? 2 : double.Hypot(vx, vz);
+        if (Swim.Swimming) return new(X, Z, SwimHeading, .8, Max(0, Swim.Depth - .25), Swim.Depth + .35, speed);
+        double water = WaterAt(X, Z);
+        return water > .1 ? new(X, Z, Yaw, 0, 0, water, speed) : null;
+    }
     internal double WaterAt(double x, double z) => cast.OnDock(x, z) ? 0 : Max(0, -lake.Height(x, z));
     private static double Approach(double a, double b, double rate, double dt) =>
         b + (a - b) * Exp(-rate * dt);
