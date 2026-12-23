@@ -22,7 +22,7 @@ The [Godot game](../context/README.md) is on `main`. See the [migration archive]
 
 ## Mac delivery · December 23, 2026
 
-Apple notarized 0.14.0 build 15, built from commit dfb2375 with the traveling and fleeing fish. Gatekeeper accepted the signed DMG and a copy of the app taken from it, and that copy loaded headlessly on the M1 Max. Both signed-out downloads from the printed pass matched the archived DMG byte for byte. The app in Applications on the development Mac was left at 0.13.0. The [delivery test on Lincoln’s Mac](../context/TECH-STACK.md#delivery-and-recovery) remains open.
+Apple notarized 0.14.0 build 15, built from commit dfb2375 with the traveling and fleeing fish. Gatekeeper accepted the signed DMG and a copy of the app taken from it, and that copy loaded headlessly on the M1 Max. Both signed-out downloads from the printed pass matched the archived DMG byte for byte. The app in Applications on the development Mac was then updated to this build, and the catch log was unchanged. The [delivery test on Lincoln’s Mac](../context/TECH-STACK.md#delivery-and-recovery) remains open.
 
 ## Mac delivery · December 22, 2026
 
