@@ -15,15 +15,13 @@ Phases 1 and 2 are ready for review. Phases 3 and 4 record the rest of Ed's requ
 | --- | --- |
 | Effect on fishing | Ed chose a subtle effect on December 23, 2026. |
 | Box size | No limit on saved lures. |
-| Quick change | Always six, picked from the box. |
+| Quick change | Always six, picked from the box. Ed chose on December 23, 2026 to keep them where the six lures are now, on the tackle page (**T**), and to keep choosing them the same way. Hover or Tab turns a lure in the light. Selecting it ties it on and closes the page. |
 | Original lures | The six originals stay in the box and cannot be edited or deleted. Fishing notes recommend them by name. "Duplicate" makes an editable copy. |
 | Saves | Local and offline, like the catch log. |
 
-**Open for Ed: where the quick six goes.** This plan puts it at the top of the tackle page (**T**), where the six lures are now. The alternative is a strip on the fishing view. Number keys 1 to 3 already handle travel. Keys 4 to 9 are free, so a strip could use those or a click.
-
 ## What Lincoln can do
 
-1. Press **T**. The quick six are at the top with the whole box below, starting with the original six.
+1. Press **T**. The quick six look and work as the six lures do today. The whole box is below them. On first use the quick six are the originals.
 2. Choose **Build a lure**, pick one of the six bodies, then change its parts. A large 3D preview turns as he works.
 3. Name it and save it. It goes into the box, and he can swap it into any of the six quick slots.
 4. Catch a fish. The log shows the lure's name, even if he later renames or deletes it.
@@ -59,6 +57,7 @@ Fish behave exactly as they do today.
 - All existing ecology, casting and catch checks pass with their fixtures unchanged.
 - Hidden Metal captures show every body and pattern in the builder and on the line, above and below water.
 - The player guide, architecture page and update checklist describe the box, and the checklist backs up `tackle.json` beside `catches.json`.
+- With the original six in place, choosing a lure takes the same steps as today, including bringing the line in when switching.
 - The page works by keyboard, pointer and trackpad, and opening it with 50 lures does not stall.
 
 ## Phase 2: Color affects sight
