@@ -1,6 +1,6 @@
 # Active work
 
-- DATE: 2026-12-22
+- DATE: 2026-12-23
 - STATUS: Merged to main
 - AUTHOR: Codex, Claude
 - ISSUE: #11
@@ -15,10 +15,14 @@
 | Stillness visits | Merged to main | [#37](https://github.com/ed-p-may/reel-fishing/issues/37), [#36](https://github.com/ed-p-may/reel-fishing/issues/36), [#35](https://github.com/ed-p-may/reel-fishing/issues/35), [#34](https://github.com/ed-p-may/reel-fishing/issues/34), [#33](https://github.com/ed-p-may/reel-fishing/issues/33), [#32](https://github.com/ed-p-may/reel-fishing/issues/32), [#31](https://github.com/ed-p-may/reel-fishing/issues/31) | [Stillness visits](../context/ARCHITECTURE.md#stillness-visits) |
 | Unmarked lakebed finds | Merged to main | [#41](https://github.com/ed-p-may/reel-fishing/issues/41), [#40](https://github.com/ed-p-may/reel-fishing/issues/40), [#39](https://github.com/ed-p-may/reel-fishing/issues/39) | [Underwater discoveries](../context/ARCHITECTURE.md#underwater-discoveries) |
 | Underwater plants and lakebed | Released in 0.13.0 | [PR 62](https://github.com/ed-p-may/reel-fishing/pull/62) | [Plants and evidence](../context/ecology/plants.md) |
-| Let fish travel and flee | Merged to main | none | [travelling-fish](archive/travelling-fish.md) |
+| Let fish travel and flee | Released in 0.14.0 | [PR 63](https://github.com/ed-p-may/reel-fishing/pull/63) | [travelling-fish](archive/travelling-fish.md) |
 | Make fish catchable and lively | Merged to main | none | [catchable-fish](archive/catchable-fish.md) |
 
 The [Godot game](../context/README.md) is on `main`. See the [migration archive](archive/godot-port/STATUS.md#phase-11-results) for historical checks.
+
+## Mac delivery · December 23, 2026
+
+Apple notarized 0.14.0 build 15, built from commit dfb2375 with the traveling and fleeing fish. Gatekeeper accepted the signed DMG and a copy of the app taken from it, and that copy loaded headlessly on the M1 Max. Both signed-out downloads from the printed pass matched the archived DMG byte for byte. The app in Applications on the development Mac was left at 0.13.0. The [delivery test on Lincoln’s Mac](../context/TECH-STACK.md#delivery-and-recovery) remains open.
 
 ## Mac delivery · December 22, 2026
 
