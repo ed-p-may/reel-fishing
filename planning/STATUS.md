@@ -7,6 +7,7 @@
 
 | Item | State | Issue | Plan |
 | --- | --- | --- | --- |
+| Lure builder | Scoped | none | [lure-builder](features/lure-builder.md) |
 | Town Beach scuba kit | Merged to main | [#11](https://github.com/ed-p-may/reel-fishing/issues/11) | [Character pipeline](../context/CHARACTER-PIPELINE.md#4-cloth-simulated-garments-and-hidden-skin-stripping) |
 | Hidden places and night lights | Merged to main | [#17](https://github.com/ed-p-may/reel-fishing/issues/17), [#16](https://github.com/ed-p-may/reel-fishing/issues/16), [#14](https://github.com/ed-p-may/reel-fishing/issues/14), [#18](https://github.com/ed-p-may/reel-fishing/issues/18) | [Scenery](../context/GRAPHICS.md#hidden-places) |
 | Lake mysteries | Merged to main | [#12](https://github.com/ed-p-may/reel-fishing/issues/12), [#13](https://github.com/ed-p-may/reel-fishing/issues/13), [#15](https://github.com/ed-p-may/reel-fishing/issues/15) | [Encounters](../context/ARCHITECTURE.md#lake-encounters) |
