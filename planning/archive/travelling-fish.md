@@ -36,7 +36,7 @@ Medians for fish within 26 m of 12 docks at noon, visible from above, over ten m
 | Oct noon | 0.28, 85% | 0.44, 100% | 0.33, 96% | 0.32, 96% |
 | Oct 7 pm | 0.06, 60% | 0.25, 95% | 0.17, 74% | 0.18, 74% |
 
-Each figure covers 20 sessions at the start dock or 27 lakewide, so differences of 15 points are within noise. The start dock sessions share one layout of fish. Lakewide midday rates stay near the [target](../../context/DECISIONS.md) of a bite every three to five casts. The start dock is now easier than that at midday, most of all in October. The run predates the final escape tuning, which does not affect a dock. It does not cover casting while wading, where fish at Lincoln's feet now flee.
+Each figure covers 20 sessions at the start dock or 27 lakewide, so differences of 15 points are within noise. The start dock sessions share one layout of fish. Lakewide midday rates stay near the [target](../../context/DECISIONS.md) of a bite every three to five casts. The start dock is now easier than that at midday, most of all in October. Ed chose to keep it easy. The run predates the final escape tuning, which does not affect a dock. It does not cover casting while wading, where fish at Lincoln's feet now flee.
 
 ## Fixtures
 
