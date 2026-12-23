@@ -434,6 +434,7 @@ public sealed partial class Fishing
             }
             else player.Tick(dt, forward, turn, jog || boost, held.Contains(Key.Alt), pitch, orbit);
             WaterTransition(wasSwimming, jumping, dt);
+            if (!boat.Aboard && !boat.Transferring && player.Wake(jumping) is { } wake) population.Disturb(wake);
         }
         if (conditions is { } sky) population.Advance(sky, player.X, player.Z, dt);
         bool lift = (lifting || held.Contains(Key.F)) && cast.State == CastState.Fish;

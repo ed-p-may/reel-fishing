@@ -66,6 +66,7 @@ public sealed class Population(Lake lake)
     private readonly List<Resident> near = [];
     private readonly Dictionary<int, double> resting = [];
     private readonly Dictionary<int, Inspection> inspections = [];
+    private readonly Dictionary<int, Alarm> alarms = [];
     private readonly double[] travel = new double[6];
     private SpeciesProfile[] profiles = [];
     private EcologyConditions? current;
@@ -121,6 +122,8 @@ public sealed class Population(Lake lake)
             if (until <= time) resting.Remove(key);
         foreach (var (key, look) in inspections)
             if (time - look.Last > 12) inspections.Remove(key);
+        foreach (var (key, alarm) in alarms)
+            if (alarm.Until <= time) alarms.Remove(key);
 
         Dictionary<int, Resident>? last = null;
         if (current is not EcologyConditions previous || Changed(previous, conditions))
@@ -355,6 +358,66 @@ public sealed class Population(Lake lake)
         return true;
     }
 
+    // Call before Advance while Lincoln is in the water. A frightened fish ignores lures until it settles.
+    public void Disturb(Intruder body)
+    {
+        foreach (var fish in near)
+        {
+            if (Abs(fish.X - body.X) > 6 || Abs(fish.Z - body.Z) > 6) continue;
+            double reach = Alarm.Reach(fish.Id, fish.Nest, body.Speed);
+            double distance = body.Distance(fish.X, fish.Z, fish.Depth * .3048);
+            if (alarms.TryGetValue(fish.Key, out var alarm))
+            {
+                // Stay wary while he lingers. Bolt again if he follows.
+                if (distance < 2 * reach) alarm.Until = Max(alarm.Until, time + (fish.Nest ? 2 : 15));
+                if (distance >= reach || time < alarm.Began || alarm.Bursting(time)) continue;
+            }
+            else if (distance >= reach) continue;
+            var (x, z) = body.Closest(fish.X, fish.Z);
+            double heading = double.Hypot(fish.X - x, fish.Z - z) > .05 ? Atan2(fish.Z - z, fish.X - x) : fish.Yaw;
+            bool below = fish.Depth * .3048 >= (body.Top + body.Bottom) / 2;
+            if (fish.Nest)
+            {
+                Startle(fish, heading, below, 0);
+                continue;
+            }
+            foreach (var mate in fish.School.Fish)
+            {
+                double apart = double.Hypot(mate.X - fish.X, mate.Z - fish.Z);
+                if (mate.Seen != time || apart > 9) continue;
+                if (mate != fish && alarms.TryGetValue(mate.Key, out var other) && (time < other.Began || other.Bursting(time))) continue;
+                Startle(mate, heading, below, apart * .05);
+            }
+        }
+    }
+
+    private void Startle(Resident fish, double heading, bool below, double delay)
+    {
+        int id = fish.Id;
+        var s = profiles[id];
+        var draw = new RandomDraw(unchecked((uint)fish.Key * 2654435761u ^ (uint)(long)(time * 60)));
+        double cold = id == 0 ? TroutCold(fish.Water.Temp) : s.Cold;
+        double length = (fish.Nest ? 1.6 : Alarm.Run[id]) * (1 - .5 * cold) * (.8 + .4 * draw.Next());
+        double jitter = (draw.Next() - .5) * .4, best = double.NegativeInfinity, clear = 0, course = heading;
+        // Turn from the bank. Weed fish prefer a line into cover.
+        double shelter = id is 2 or 5 ? .9 : id == 3 ? .4 : 0;
+        foreach (double turn in (ReadOnlySpan<double>)[0, .5, -.5, 1, -1, 1.45, -1.45])
+        {
+            double way = heading + jitter + turn, open = 0;
+            for (double d = .5; d <= length && lake.Depth(fish.X + d * Cos(way), fish.Z + d * Sin(way)) > 1.8; d += .5) open = d;
+            double score = 2 * open / length + Cos(turn) + shelter *
+                Column.Plants(fish.X + open * Cos(way), fish.Z + open * Sin(way), s.State.Month);
+            if (score > best) (best, clear, course) = (score, open, way);
+        }
+        alarms[fish.Key] = new()
+        {
+            Began = time + delay, Until = time + delay + Alarm.Wait(id, fish.Nest, draw.Next()),
+            Heading = course, Length = Max(.1, clear), Left = clear,
+            Speed = Alarm.Burst[id] * fish.Length * .0254 * (1 - .45 * cold), Drop = below ? 1.5 : -1.5,
+        };
+        inspections.Remove(fish.Key);
+    }
+
     private static void Locate(Resident fish, double x, double z, double feet, double bed, double bearing, WaterSample env)
     {
         fish.X = x;
@@ -401,7 +464,9 @@ public sealed class Population(Lake lake)
         }
         double x = cx + cos * side - sin * outward, z = cz + sin * side + cos * outward;
         double bearing = a + Atan2(-.36 * Sin(theta), Cos(theta));
-        var bait = previous is not null && inspections.TryGetValue(fish.Key, out var look) && look.Noticed == lastTime
+        var alarm = previous is null ? null : alarms.GetValueOrDefault(fish.Key);
+        bool bolting = alarm?.Bursting(time) == true;
+        var bait = previous is not null && alarm is null && inspections.TryGetValue(fish.Key, out var look) && look.Noticed == lastTime
             ? look.Bait : ((double X, double Z, double Depth)?)null;
         if (bait is { } lure)
         {
@@ -415,8 +480,24 @@ public sealed class Population(Lake lake)
             x = previous.X + vx * step / Max(1e-9, distance);
             z = previous.Z + vz * step / Max(1e-9, distance);
         }
+        else if (bolting)
+        {
+            // Swim along the turning body, fastest at the start.
+            double toward = IEEERemainder(alarm!.Heading - previous!.Yaw, 2 * PI);
+            bearing = previous.Yaw + Clamp(toward, -Alarm.TurnRate * dt, Alarm.TurnRate * dt);
+            double step = Min(alarm.Left, dt * alarm.Speed * (.2 + .8 * alarm.Left / alarm.Length) *
+                Max(.1, Cos(alarm.Heading - bearing)));
+            double nextX = previous.X + step * Cos(bearing), nextZ = previous.Z + step * Sin(bearing);
+            bool blocked = lake.Depth(nextX, nextZ) <= 1.6;
+            if (blocked) (nextX, nextZ) = (previous.X, previous.Z);
+            alarm.Left = blocked || alarm.Left - step < .02 ? 0 : alarm.Left - step;
+            (alarm.AwayX, alarm.AwayZ) = (nextX - x, nextZ - z);
+            (x, z) = (nextX, nextZ);
+        }
         else if (previous is not null)
         {
+            // A wary fish keeps its distance until the alarm passes.
+            if (alarm is not null && time >= alarm.Began) (x, z) = (x + alarm.AwayX, z + alarm.AwayZ);
             // Bound actual speed through a turn, a weather refresh or a change of route.
             double vx = x - previous.X, vz = z - previous.Z;
             double distance = double.Hypot(vx, vz);
@@ -428,7 +509,8 @@ public sealed class Population(Lake lake)
         if (previous is not null)
         {
             double turned = IEEERemainder(bearing - previous.Yaw, 2 * PI);
-            if (Abs(turned) > TurnRate * dt) bearing = previous.Yaw + Sign(turned) * TurnRate * dt;
+            double limit = (bolting ? Alarm.TurnRate : TurnRate) * dt;
+            if (Abs(turned) > limit) bearing = previous.Yaw + Sign(turned) * limit;
         }
         double bed = lake.Depth(x, z);
         double rise = group.Commute != 0 ? 1.6 * s.Summer * (1 - daylight) * (1 - .3 * s.State.SolarGain) : 0;
@@ -441,6 +523,7 @@ public sealed class Population(Lake lake)
             target + vertical - Min(rise, Max(0, target - s.Lo));
         double climb = dt;
         if (bait is { } offer) (desired, climb) = (offer.Depth + .6 * fish.Lift, 2.5 * dt);
+        if (bolting) (desired, climb) = (previous!.Depth + alarm!.Drop, 4 * dt);
         double dive = previous is not null ? Clamp(desired, previous.Depth - climb, previous.Depth + climb) : desired;
         double feet = Clamp(dive, .35, bed - .45);
         var state = s.State;
@@ -467,7 +550,7 @@ public sealed class Population(Lake lake)
         {
             double speed = Sqrt((x-previous.X)*(x-previous.X) + (z-previous.Z)*(z-previous.Z)) / (dt * fish.Length * .0254);
             double yawRate = IEEERemainder(bearing - previous.Yaw, 2 * PI) / dt;
-            float blend = (float)Min(1, dt * 6);
+            float blend = (float)Min(1, dt * (bolting ? 15 : 6));
             fish.Drive = float.Lerp(previous.Drive, (float)Min(1, speed / Dash), blend);
             fish.Turn = float.Lerp(previous.Turn, (float)Clamp(yawRate / TurnRate, -1, 1), blend);
             // Integrate frequency rather than multiplying absolute time by a
@@ -588,7 +671,7 @@ public sealed class Population(Lake lake)
         double roll = -double.LogP1(-rng()) / (dt * .46);
         foreach (var fish in near)
         {
-            if (Abs(fish.X - x) > 9 || Abs(fish.Z - z) > 9) continue;
+            if (Abs(fish.X - x) > 9 || Abs(fish.Z - z) > 9 || alarms.ContainsKey(fish.Key)) continue;
             var s = profiles[fish.Id];
             if (Viability(s.Id, target) == 0) continue;
             double patience = fish.Id == 3 ? coldPause : 0;
