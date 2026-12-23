@@ -29,14 +29,14 @@ internal sealed class Alarm
 {
     // Distance in metres that alarms each species when Lincoln swims at an ordinary pace.
     private static readonly double[] Flight = [1.5, 1.25, .85, 1.3, 1.25, 1.1];
-    internal static readonly double[] Run = [9, 5, 6, 5, 5, 2.8];
+    internal static readonly double[] Run = [9, 5.5, 6, 5, 5, 3.6];
     // Body lengths per second at the start of the burst.
-    internal static readonly double[] Burst = [5, 5, 6, 3.2, 4.5, 5];
+    internal static readonly double[] Burst = [7, 8, 8, 5, 8, 10];
     private static readonly double[] Settle = [70, 45, 60, 55, 50, 30];
     internal const double TurnRate = 12, Longest = 4;
     private const double OrdinaryPace = 1.1;
 
-    internal double Began, Until, Heading, Length, Left, Speed, Drop;
+    internal double Began, Until, Heading, Length, Left, Speed, Level;
     // How far the fish ended up from its route.
     internal double AwayX, AwayZ;
 
@@ -109,7 +109,7 @@ public sealed partial class Population
         {
             Began = time + delay, Until = time + delay + Alarm.Wait(id, fish.Nest, draw.Next()),
             Heading = course, Length = Max(.1, clear), Left = clear,
-            Speed = Alarm.Burst[id] * fish.Length * .0254 * (1 - .45 * cold), Drop = below ? 1.5 : -1.5,
+            Speed = Alarm.Burst[id] * fish.Length * .0254 * (1 - .45 * cold), Level = fish.Depth + (below ? 1.5 : -1.5),
         };
         inspections.Remove(fish.Key);
     }

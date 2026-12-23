@@ -54,7 +54,7 @@ internal static class BehaviorChecks
                 pop.Advance(conditions, x, z, 1 / hz);
                 Require(fish.Drive < .7, $"Species {id} fled a swimmer 3 m away.");
                 pop.Disturb(Swimmer(fish, .8, 1.1));
-                var (sx, sz) = (fish.X, fish.Z);
+                var (sx, sz, level) = (fish.X, fish.Z, fish.Depth);
                 double far = 0, speed = 0, turn = 0;
                 for (int i = 0; i < 4 * hz; i++)
                 {
@@ -63,9 +63,11 @@ internal static class BehaviorChecks
                     Require(fish.Depth < fish.Bed && Ecology.Viability(id, fish.Water) > 0, $"Species {id} fled into bad water.");
                     speed = Max(speed, double.Hypot(fish.X - px, fish.Z - pz) * hz);
                     turn = Max(turn, Abs(IEEERemainder(fish.Yaw - yaw, 2 * PI)) * hz);
+                    Require(Abs(fish.Depth - level) < 4, $"Species {id} changed depth by {Abs(fish.Depth - level):0.0} ft in its escape.");
+                    if (i == (int)hz) Require(double.Hypot(fish.X - sx, fish.Z - sz) > (id == 3 ? .7 : 1), $"Species {id} was slow to leave.");
                     far = Max(far, double.Hypot(fish.X - sx, fish.Z - sz));
                 }
-                Require(far > (id == 5 ? 1.2 : 2), $"Species {id} moved only {far:0.0} m from a swimmer at {hz} Hz.");
+                Require(far > 2, $"Species {id} moved only {far:0.0} m from a swimmer at {hz} Hz.");
                 Require(speed < Alarm.Burst[id] * fish.Length * .0254 * 1.01 + .01 && turn < Alarm.TurnRate + .01,
                     $"Species {id} jumped away at {speed:0.0} m/s.");
                 Require(pop.Encounter(0, 0, true, fish.X, fish.Z, fish.Depth, fish.Bed, 0, .05, () => 0) != fish,

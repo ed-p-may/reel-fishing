@@ -407,7 +407,7 @@ public sealed partial class Population(Lake lake)
             // Swim along the turning body, fastest at the start.
             double toward = IEEERemainder(alarm!.Heading - previous!.Yaw, 2 * PI);
             bearing = previous.Yaw + Clamp(toward, -Alarm.TurnRate * dt, Alarm.TurnRate * dt);
-            double step = Min(alarm.Left, dt * alarm.Speed * (.2 + .8 * alarm.Left / alarm.Length) *
+            double step = Min(alarm.Left, dt * alarm.Speed * (.35 + .65 * alarm.Left / alarm.Length) *
                 Max(.1, Cos(alarm.Heading - bearing)));
             double nextX = previous.X + step * Cos(bearing), nextZ = previous.Z + step * Sin(bearing);
             bool blocked = lake.Depth(nextX, nextZ) <= 1.6;
@@ -445,7 +445,7 @@ public sealed partial class Population(Lake lake)
             target + vertical - Min(rise, Max(0, target - s.Lo));
         double climb = dt;
         if (bait is { } offer) (desired, climb) = (offer.Depth + .6 * fish.Lift, 2.5 * dt);
-        if (bolting) (desired, climb) = (previous!.Depth + alarm!.Drop, 4 * dt);
+        if (bolting) (desired, climb) = (alarm!.Level, 4 * dt);
         double dive = previous is not null ? Clamp(desired, previous.Depth - climb, previous.Depth + climb) : desired;
         double feet = Clamp(dive, .35, bed - .45);
         var state = s.State;
