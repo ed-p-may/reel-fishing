@@ -43,7 +43,7 @@ Batch cameras, lighting and animation phases in one process per build where poss
 
 The [Mac helper](../tools/hidden-metal.m) compiles with Apple Clang into a temporary directory. It suppresses Godot 4.8’s launch activation and window ordering before the first scene, only in the test process. The launcher checks the engine version and guard headlessly first. It leaves the exported bundle and normal play unchanged. Recheck these assumptions when updating the Mac template.
 
-Once Ed approves a study, follow the [wildlife retention steps](WILDLIFE.md#after-approval) for any subject. Record the commit behind each build so the comparison can be rebuilt, then delete the private app copies. Each takes about 300 MB.
+Once Ed approves a study, follow the [wildlife retention steps](WILDLIFE.md#after-approval) for any subject. Commit the source behind each build, record the commit and confirm it rebuilds. Then delete that study’s private app copies. Each takes about 300 MB.
 
 ## Performance checks
 
