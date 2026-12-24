@@ -96,8 +96,10 @@ tools/release.sh "dist/Reel Fishing.app"
 
 ### Delivery check
 
-The printed pass and QR code share the Dropbox file `dist/releases/Reel Fishing.dmg`. Keep each numbered DMG as a separate archive. For an authorized update, back up the live file and replace its contents in place so the shared file ID survives. Verify both URLs from `_private/gift/Reel-Fishing-Download-Links.txt` without signing in. The old version number in the URLs stays the same.
+The printed pass and QR code share the Dropbox file `dist/releases/Reel Fishing.dmg`. For an authorized update, first confirm with `shasum -a 256` that the live file matches its numbered DMG. That numbered DMG is the backup. If they differ, copy the live file before going on. Then replace its contents in place so the shared file ID survives. Verify both URLs from `_private/gift/Reel-Fishing-Download-Links.txt` without signing in. The old version number in the URLs stays the same.
 
 Share only the verified DMG with permission. Compare a signed-out download byte for byte with the release. Test first launch on Lincoln’s Mac with normal security settings and no development tools. Check Finder and Dock launch, trackpad, sound, sleep and wake, offline play, an outing, saving and an update.
 
-Quit the game before replacing it. Keep the working app and a private copy of `~/Library/Application Support/Reel Fishing/catches.json` if present. Check the oldest and newest catches after relaunch. If necessary preserve the new save separately, restore the previous app and its compatible save, then reopen the log. Weather data is disposable.
+Quit the game before replacing it. Keep a private copy of `~/Library/Application Support/Reel Fishing/catches.json` if present. The previous numbered DMG holds the previous app, so save a copy of the installed app only if no DMG matches it. Check the oldest and newest catches after relaunch. If necessary preserve the new save separately, restore the previous app and its compatible save, then reopen the log. Weather data is disposable.
+
+After both downloads and the installed app pass, keep the live DMG and the numbered DMGs for the current and previous builds in `dist/releases/`. Also keep the DMG that matches the build installed on each Mac, including Lincoln’s. If his build is unknown, ask Ed before deleting any. List older DMGs and any app copies left in `_private/release/`, then delete them with Ed’s approval. Keep every catch log backup. Each app copy takes about 300 MB and each DMG about 200 MB, and Dropbox syncs them all.
